@@ -30,6 +30,10 @@ import {
 } from '../lib/profileAvatar';
 import { withTimeout } from '../lib/withTimeout';
 import ProfileSavedSection, { ProfileSavedContentTab } from '../components/ProfileSavedSection';
+import ProfileStoresSection from '../components/ProfileStoresSection';
+
+type ProfileTab = ProfileSavedContentTab | 'stores';
+const TAB_ORDER: ProfileTab[] = ['lists', 'favorites', 'stores'];
 
 const MAX_USERNAME_LENGTH = 50;
 const MAX_NAME_LENGTH = 100;
@@ -56,7 +60,7 @@ export default function ProfileScreen() {
   const [measuredPagerWidth, setMeasuredPagerWidth] = useState<number | null>(null);
   const pagerWidth = measuredPagerWidth ?? windowWidth;
 
-  const [savedTab, setSavedTab] = useState<ProfileSavedContentTab>('lists');
+  const [savedTab, setSavedTab] = useState<ProfileTab>('lists');
   const [menuOpen, setMenuOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [username, setUsername] = useState(profile?.username ?? '');
@@ -96,18 +100,18 @@ export default function ProfileScreen() {
   useEffect(() => {
     if (pagerWidth <= 0) return;
     pagerRef.current?.scrollTo({
-      x: savedTab === 'lists' ? 0 : pagerWidth,
+      x: TAB_ORDER.indexOf(savedTab) * pagerWidth,
       animated: false,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- savedTab omitted: taps/swipes should not re-trigger this snap
   }, [pagerWidth]);
 
   const goToTab = useCallback(
-    (tab: ProfileSavedContentTab) => {
+    (tab: ProfileTab) => {
       setSavedTab(tab);
       if (pagerWidth > 0) {
         pagerRef.current?.scrollTo({
-          x: tab === 'lists' ? 0 : pagerWidth,
+          x: TAB_ORDER.indexOf(tab) * pagerWidth,
           animated: true,
         });
       }
@@ -120,7 +124,7 @@ export default function ProfileScreen() {
       if (pagerWidth <= 0) return;
       const x = e.nativeEvent.contentOffset.x;
       const page = Math.round(x / pagerWidth);
-      setSavedTab(page <= 0 ? 'lists' : 'favorites');
+      setSavedTab(TAB_ORDER[Math.min(Math.max(page, 0), TAB_ORDER.length - 1)]);
     },
     [pagerWidth],
   );
@@ -320,6 +324,17 @@ export default function ProfileScreen() {
             color={savedTab === 'favorites' ? colors.text : colors.textSecondary}
           />
         </Pressable>
+        <Pressable
+          onPress={() => goToTab('stores')}
+          style={[s.subTab, savedTab === 'stores' && s.subTabActive]}
+          accessibilityLabel="Stores"
+        >
+          <Ionicons
+            name={savedTab === 'stores' ? 'storefront' : 'storefront-outline'}
+            size={26}
+            color={savedTab === 'stores' ? colors.text : colors.textSecondary}
+          />
+        </Pressable>
       </View>
 
       <View
@@ -342,6 +357,9 @@ export default function ProfileScreen() {
             </View>
             <View style={{ width: pagerWidth, flex: 1 }}>
               <ProfileSavedSection contentTab="favorites" />
+            </View>
+            <View style={{ width: pagerWidth, flex: 1 }}>
+              <ProfileStoresSection />
             </View>
           </ScrollView>
         ) : null}
