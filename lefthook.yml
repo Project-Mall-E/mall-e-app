@@ -10,3 +10,6 @@ pre-commit:
     spelling:
       glob: '*.{js,ts,jsx,tsx}'
       run: npx cspell {all_files}
+    coderabbit:
+      glob: '*.{js,ts,jsx,tsx}'
+      run: bash scripts/coderabbit-precommit.sh
