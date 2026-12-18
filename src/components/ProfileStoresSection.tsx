@@ -12,12 +12,20 @@ export default function ProfileStoresSection() {
   const s = makeStyles(colors);
   // Keep a store listed after an unfollow so one tap undoes it. Without this, removing the
   // last store leaves no way to follow again: Home only shows products from followed stores.
-  const [listed, setListed] = useState<string[]>(subscribedStores);
+  // Only stores unfollowed during this session are remembered, so nothing is seeded before
+  // the saved follow list has loaded.
+  const [unfollowed, setUnfollowed] = useState<string[]>([]);
   const shown = [
-    ...listed,
-    ...subscribedStores.filter((store) => !listed.includes(store)),
+    ...subscribedStores,
+    ...unfollowed.filter((store) => !subscribedStores.includes(store)),
   ];
-  if (shown.length !== listed.length) setListed(shown);
+
+  const handlePress = (store: string, following: boolean) => {
+    if (following) {
+      setUnfollowed((prev) => (prev.includes(store) ? prev : [...prev, store]));
+    }
+    toggleStoreSubscription(store);
+  };
 
   if (shown.length === 0) {
     return (
@@ -49,7 +57,8 @@ export default function ProfileStoresSection() {
             </Text>
             <Pressable
               style={[s.followingButton, !following && s.followButton]}
-              onPress={() => toggleStoreSubscription(store)}
+              onPress={() => handlePress(store, following)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               accessibilityRole="button"
               accessibilityLabel={
                 following
