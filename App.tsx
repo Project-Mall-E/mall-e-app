@@ -12,23 +12,21 @@ import { StatusBar } from 'expo-status-bar';
 import { AuthProvider } from './src/context/AuthContext';
 import { UserProvider } from './src/context/UserContext';
 import RootNavigator from './src/navigation/RootNavigator';
-import { setSessionFromUrl } from './src/lib/authRedirect';
+import { isAuthDeepLink, setSessionFromUrl } from './src/lib/authRedirect';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { ThemedToast } from './src/components/ThemedToast';
-
-const AUTH_SCHEME = 'com.celestialdragonfly.malle';
 
 function useAuthDeepLink() {
   useEffect(() => {
     const handleUrl = (event: { url: string }) => {
-      if (event.url.startsWith(`${AUTH_SCHEME}:`)) {
+      if (isAuthDeepLink(event.url)) {
         setSessionFromUrl(event.url);
       }
     };
 
     const subscription = Linking.addEventListener('url', handleUrl);
     Linking.getInitialURL().then(url => {
-      if (url?.startsWith(`${AUTH_SCHEME}:`)) {
+      if (isAuthDeepLink(url)) {
         setSessionFromUrl(url);
       }
     });

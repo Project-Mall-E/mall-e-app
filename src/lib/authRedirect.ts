@@ -1,5 +1,15 @@
 import { supabase } from './supabase';
 
+/** Deep link scheme registered in app.json, AndroidManifest.xml and Info.plist. */
+export const AUTH_SCHEME = 'com.celestialdragonfly.malle';
+
+/** Where Supabase sends the user after email confirmation or magic link sign-in. */
+export const AUTH_REDIRECT_URL = `${AUTH_SCHEME}://auth/callback`;
+
+export function isAuthDeepLink(url: string | null | undefined): url is string {
+  return !!url && url.startsWith(`${AUTH_SCHEME}:`);
+}
+
 /**
  * Parses a Supabase auth redirect URL (hash or query) and sets the session.
  * Used when the app is opened from email confirmation or magic link.
