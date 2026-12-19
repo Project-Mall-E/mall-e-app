@@ -7,7 +7,7 @@ const reactPlugin = require("eslint-plugin-react");
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ["dist/*"],
+    ignores: ["dist/*", "supabase/functions/**"],
   },
   {
     files: ["**/*.test.{ts,tsx}", "jest.setup.js"],

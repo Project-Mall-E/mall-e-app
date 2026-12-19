@@ -5,9 +5,7 @@ import {
   Text,
   StyleSheet,
   Pressable,
-  TextInput,
   ScrollView,
-  ActivityIndicator,
   RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -17,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useProducts } from '../hooks/useProducts';
 import { useSupabaseProductSearch } from '../hooks/useSupabaseProductSearch';
 import { useUser } from '../context/UserContext';
+import SearchBar from '../components/SearchBar';
 import { useTheme, lightColors } from '../context/ThemeContext';
 import EmptyState from '../components/EmptyState';
 import DiscoverySection from '../components/DiscoverySection';
@@ -133,7 +132,7 @@ const SearchScreen = () => {
   const navigation = useNavigation<NavigationProp>();
   const { subscribedStores, toggleStoreSubscription } = useUser();
   const { products, getAllStores, loading, refreshProducts } = useProducts();
-  const { colors, dark } = useTheme();
+  const { colors } = useTheme();
   const [activeFilter, setActiveFilter] = useState<FilterType>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [discoveryShuffleKey, setDiscoveryShuffleKey] = useState(0);
@@ -157,6 +156,17 @@ const SearchScreen = () => {
     const tagged = applyTagFilter(pool, DISCOVERY_DEFAULT_TAGS);
     return shufflePick(tagged, DISCOVERY_ROW_LIMIT, discoveryShuffleKey);
   }, [products, subscribedStores, discoveryShuffleKey]);
+
+  const moreRow = useMemo(() => {
+    const seen = new Set([...newItemsRow, ...discoverShopsRow].map(p => p.item_link));
+    return shufflePick(
+      filteredForTags.filter(p => !seen.has(p.item_link)),
+      DISCOVERY_ROW_LIMIT,
+      discoveryShuffleKey
+    );
+  }, [filteredForTags, newItemsRow, discoverShopsRow, discoveryShuffleKey]);
+
+  const discoveryLoading = loading && products.length === 0;
 
   const getFilteredStores = () =>
     !searchQuery.trim() ? [] : allStores.filter(s => {
@@ -212,7 +222,6 @@ const SearchScreen = () => {
   ]);
 
   const queryActive = searchQuery.trim() !== '';
-  const searchPillBg = dark ? colors.surfaceRaised : colors.inputBg;
 
   const listHeader = useMemo(() => {
     if (activeFilter !== 'all') return null;
@@ -326,24 +335,7 @@ const SearchScreen = () => {
       ) : null}
 
       <View style={[styles.searchWrapper, { backgroundColor: colors.background }]}>
-        <View style={[styles.searchContainer, { backgroundColor: searchPillBg }]}>
-          <Ionicons name="search" size={20} color={colors.textTertiary} style={styles.searchIcon} />
-          <TextInput
-            style={[styles.searchInput, { color: colors.text }]}
-            placeholder="Search for products across all stores..."
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            placeholderTextColor={colors.textTertiary}
-            returnKeyType="search"
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          {queryActive ? (
-            <Pressable onPress={() => setSearchQuery('')} style={styles.clearButton} hitSlop={8}>
-              <Ionicons name="close-circle" size={22} color={colors.textTertiary} />
-            </Pressable>
-          ) : null}
-        </View>
+        <SearchBar value={searchQuery} onChangeText={setSearchQuery} placeholder="Search all stores" />
       </View>
 
       {queryActive ? (
@@ -394,31 +386,35 @@ const SearchScreen = () => {
             />
           }
         >
-          {loading && products.length === 0 ? (
-            <View style={styles.discoveryLoading}>
-              <ActivityIndicator size="large" color={colors.tabActive} />
-              <Text style={[styles.discoveryLoadingText, { color: colors.textSecondary }]}>Loading picks…</Text>
-            </View>
-          ) : (
-            <View style={styles.discoverySections}>
+          <View style={styles.discoverySections}>
+            <DiscoverySection
+              eyebrow="For you"
+              title="New Items"
+              products={newItemsRow}
+              onProductPress={handleProductPress}
+              loading={discoveryLoading}
+              emptyMessage="No products yet. Pull to refresh."
+            />
+            <DiscoverySection
+              title="From shops you don't follow"
+              products={discoverShopsRow}
+              onProductPress={handleProductPress}
+              loading={discoveryLoading}
+              emptyMessage={
+                products.length === 0
+                  ? 'No products yet. Pull to refresh.'
+                  : "You're following every shop we have — nice! We are constantly adding new stores and products, so check back soon."
+              }
+            />
+            {discoveryLoading || moreRow.length > 0 ? (
               <DiscoverySection
-                eyebrow="For you"
-                title="New Items"
-                products={newItemsRow}
+                title="More to explore"
+                products={moreRow}
                 onProductPress={handleProductPress}
-                emptyMessage={products.length === 0 ? 'No products yet. Pull to refresh.' : undefined}
+                loading={discoveryLoading}
               />
-              {products.length > 0 ? (
-                <DiscoverySection
-                  eyebrow="For you"
-                  title="Discover New Shops"
-                  products={discoverShopsRow}
-                  onProductPress={handleProductPress}
-                  emptyMessage="You're following every shop we have — nice! We are constantly adding new stores and products, so check back soon."
-                />
-              ) : null}
-            </View>
-          )}
+            ) : null}
+          </View>
         </ScrollView>
       ) : (
         <View style={styles.content}>{renderSearchResults()}</View>
@@ -432,17 +428,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   header: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 8 },
   title: { fontSize: 28, fontWeight: '700', letterSpacing: 0.3 },
-  searchWrapper: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 },
-  searchContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 26,
-  },
-  searchIcon: { marginRight: 10 },
-  searchInput: { flex: 1, fontSize: 13, minHeight: 24 },
-  clearButton: { padding: 4 },
+  searchWrapper: { flexDirection: 'row', paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12 },
   filterContainer: { paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   filterScrollContent: { paddingHorizontal: 16, gap: 8 },
   filterPill: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20 },
@@ -451,14 +437,6 @@ const styles = StyleSheet.create({
   content: { flex: 1 },
   discoveryScrollContent: { paddingTop: 8, paddingBottom: 32 },
   discoverySections: { paddingHorizontal: 16 },
-  discoveryLoading: {
-    paddingTop: 80,
-    paddingBottom: 80,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-  },
-  discoveryLoadingText: { fontSize: 15 },
   section: { marginTop: 8, marginBottom: 8 },
   sectionTitle: { fontSize: 20, fontWeight: '700', paddingHorizontal: 20, marginBottom: 12 },
   storesList: { marginHorizontal: 16, borderRadius: 12, overflow: 'hidden' },

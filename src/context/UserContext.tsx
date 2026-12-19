@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Product, List, UserData } from '../types';
 
@@ -17,6 +17,8 @@ interface UserContextType {
   deleteList: (listId: string) => void;
   addToList: (listId: string, product: Product) => void;
   removeFromList: (listId: string, product: Product) => void;
+  /** Clears saved stores, favorites and lists (memory and storage), e.g. after account deletion. */
+  resetUserData: () => void;
 }
 
 const UserContext = createContext<UserContextType | undefined>(undefined);
@@ -29,6 +31,8 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
   const [lists, setLists] = useState<List[]>([]);
   const [followingIds, setFollowingIds] = useState<Set<string>>(new Set());
   const currentUserId: string | null = null;
+  // Set by resetUserData so a storage read that is still pending cannot restore old data.
+  const resetRequested = useRef(false);
 
   useEffect(() => {
     loadUserData();
@@ -37,7 +41,7 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
   const loadUserData = async () => {
     try {
       const data = await AsyncStorage.getItem(STORAGE_KEY);
-      if (data) {
+      if (data && !resetRequested.current) {
         const userData: UserData = JSON.parse(data);
         setSubscribedStores(userData.subscribedStores || ['AmericanEagle']);
 
@@ -57,7 +61,9 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
             lists: userData.lists || [],
             favoritesNewestFirst: true,
           };
-          await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+          if (!resetRequested.current) {
+            await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+          }
         }
       }
     } catch (error) {
@@ -82,6 +88,15 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     saveUserData();
   }, [saveUserData]);
+
+  const resetUserData = () => {
+    resetRequested.current = true;
+    AsyncStorage.removeItem(STORAGE_KEY).catch(() => {});
+    setSubscribedStores(['AmericanEagle']);
+    setFavorites([]);
+    setLists([]);
+    setFollowingIds(new Set());
+  };
 
   const toggleStoreSubscription = (storeName: string) => {
     setSubscribedStores(prev =>
@@ -178,6 +193,7 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
         deleteList,
         addToList,
         removeFromList,
+        resetUserData,
       }}
     >
       {children}

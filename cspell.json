@@ -1,7 +1,8 @@
 {
   "version": "0.2",
   "words": [
-    "Subviews", 
+    "Subviews",
+    "wordmark",
     "doomscrolling",
     "Pressable", 
     "questionmark",
@@ -11,6 +12,8 @@
     "malle",
     "viewability",
     "styleseeker",
-    "favorited"
+    "favorited",
+    "PGRST",
+    "apikey"
   ]
 }
