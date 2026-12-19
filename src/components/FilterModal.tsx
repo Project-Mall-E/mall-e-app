@@ -54,13 +54,15 @@ const FilterModal: React.FC<FilterModalProps> = ({
     }
   };
 
-  const handleSelectAll = () => {
+  const hasFilter = selectedStores.length > 0;
+
+  const handleReset = () => {
     onStoresChange([]);
   };
 
-  const handleClearAll = () => {
-    onStoresChange([...displayStores]);
-  };
+  const matchCount = hasFilter
+    ? displayStores.filter(store => selectedStores.includes(store)).length
+    : displayStores.length;
 
   return (
     <Modal
@@ -93,11 +95,18 @@ const FilterModal: React.FC<FilterModalProps> = ({
           )}
 
           <View style={s.actionsRow}>
-            <Pressable style={s.actionButton} onPress={handleSelectAll}>
-              <Text style={s.actionButtonText}>Show All</Text>
-            </Pressable>
-            <Pressable style={s.actionButton} onPress={handleClearAll}>
-              <Text style={s.actionButtonText}>Clear Filters</Text>
+            <Text style={s.matchText}>
+              {matchCount} of {displayStores.length} stores selected
+            </Text>
+            <Pressable
+              style={[s.actionButton, !hasFilter && s.actionButtonDisabled]}
+              onPress={handleReset}
+              disabled={!hasFilter}
+              accessibilityRole="button"
+              accessibilityLabel="Reset filter. Show all stores."
+              accessibilityState={{ disabled: !hasFilter }}
+            >
+              <Text style={s.actionButtonText}>Reset</Text>
             </Pressable>
           </View>
 
@@ -193,14 +202,22 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
     },
     actionsRow: {
       flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
       paddingHorizontal: 20,
       paddingVertical: 12,
       gap: 12,
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
     },
+    matchText: {
+      fontSize: 14,
+      color: colors.textSecondary,
+    },
+    actionButtonDisabled: {
+      opacity: 0.4,
+    },
     actionButton: {
-      flex: 1,
       paddingHorizontal: 16,
       paddingVertical: 10,
       backgroundColor: colors.surface,
