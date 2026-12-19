@@ -26,6 +26,7 @@ import {
   DISCOVERY_ROW_LIMIT,
 } from '../utils/discoveryFeed';
 import { RootStackParamList, Product } from '../types';
+import { formatStoreName } from '../utils/storeName';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type FilterType = 'all' | 'stores' | 'products';
@@ -79,7 +80,7 @@ const SearchStoresHeader = memo(function SearchStoresHeader({
                         color={isSubscribed ? colors.tabActive : colors.textTertiary}
                       />
                     </View>
-                    <Text style={[headerStyles.storeName, { color: colors.text }]}>{store}</Text>
+                    <Text style={[headerStyles.storeName, { color: colors.text }]}>{formatStoreName(store)}</Text>
                   </View>
                   <Pressable
                     style={headerStyles.subscribeButton}
@@ -168,7 +169,10 @@ const SearchScreen = () => {
   const discoveryLoading = loading && products.length === 0;
 
   const getFilteredStores = () =>
-    !searchQuery.trim() ? [] : allStores.filter(s => s.toLowerCase().includes(searchQuery.toLowerCase()));
+    !searchQuery.trim() ? [] : allStores.filter(s => {
+      const q = searchQuery.trim().toLowerCase();
+      return s.toLowerCase().includes(q) || formatStoreName(s).toLowerCase().includes(q);
+    });
 
   const filteredStores = getFilteredStores();
 
@@ -282,7 +286,7 @@ const SearchScreen = () => {
                           color={isSubscribed ? colors.tabActive : colors.textTertiary}
                         />
                       </View>
-                      <Text style={[styles.storeName, { color: colors.text }]}>{store}</Text>
+                      <Text style={[styles.storeName, { color: colors.text }]}>{formatStoreName(store)}</Text>
                     </View>
                     <Pressable
                       style={styles.subscribeButton}

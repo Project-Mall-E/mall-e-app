@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useUser } from '../context/UserContext';
 import { useProducts } from '../hooks/useProducts';
 import { useTheme } from '../context/ThemeContext';
+import { formatStoreName } from '../utils/storeName';
 
 interface FilterModalProps {
   visible: boolean;
@@ -123,7 +124,7 @@ const FilterModal: React.FC<FilterModalProps> = ({
                 >
                   <View style={s.storeInfo}>
                     <View style={s.storeNameRow}>
-                      <Text style={s.storeName}>{store}</Text>
+                      <Text style={s.storeName}>{formatStoreName(store)}</Text>
                       {isSubscribed ? (
                         <View style={s.subscribedBadge}>
                           <Ionicons name="checkmark-circle" size={12} color={colors.tabActive} />
