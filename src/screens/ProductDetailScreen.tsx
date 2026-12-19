@@ -18,6 +18,7 @@ import { Image } from 'expo-image';
 import { RouteProp, useRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useUser } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
 import StoreFollowButton from '../components/StoreFollowButton';
@@ -30,6 +31,7 @@ const ProductDetailScreen = () => {
   const route = useRoute<ProductDetailRouteProp>();
   const { product } = route.params;
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const s = makeStyles(colors);
   const {
     isFavorite,
@@ -120,7 +122,7 @@ const ProductDetailScreen = () => {
           />
         </View>
 
-        <View style={s.content}>
+        <View style={[s.content, { paddingBottom: 20 + insets.bottom }]}>
           <View style={s.headerSection}>
             <View style={s.storeContainer}>
               <StoreFollowButton store={product.store} color={colors.textSecondary} />
@@ -183,7 +185,7 @@ const ProductDetailScreen = () => {
         onRequestClose={() => setShowListModal(false)}
       >
         <View style={s.modalOverlay}>
-          <View style={s.modalContent}>
+          <View style={[s.modalContent, { paddingBottom: insets.bottom }]}>
             <View style={s.modalHeader}>
               <Text style={s.modalTitle}>Add to List</Text>
               <Pressable onPress={() => setShowListModal(false)}>

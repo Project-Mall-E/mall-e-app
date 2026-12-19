@@ -10,6 +10,7 @@ import {
   Switch,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useUser } from '../context/UserContext';
 import { useProducts } from '../hooks/useProducts';
 import { useTheme } from '../context/ThemeContext';
@@ -30,6 +31,7 @@ const FilterModal: React.FC<FilterModalProps> = ({
   showSubscribedOnly = false,
 }) => {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const s = makeStyles(colors);
   const { subscribedStores } = useUser();
   const { getAllStores } = useProducts();
@@ -132,7 +134,10 @@ const FilterModal: React.FC<FilterModalProps> = ({
             })}
           </ScrollView>
 
-          <Pressable style={s.applyButton} onPress={onClose}>
+          <Pressable
+            style={[s.applyButton, { marginBottom: 16 + insets.bottom }]}
+            onPress={onClose}
+          >
             <Text style={s.applyButtonText}>
               Apply {selectedStores.length > 0 ? `(${selectedStores.length})` : ''}
             </Text>
