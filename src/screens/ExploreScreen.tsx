@@ -60,7 +60,7 @@ const ExploreScreen = () => {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.filterWrap, { top: insets.top + 8 }]} pointerEvents="box-none">
+      <View style={[styles.filterWrap, { top: insets.top + 12 }]} pointerEvents="box-none">
         <Pressable
           style={[
             styles.filterButton,
@@ -71,6 +71,8 @@ const ExploreScreen = () => {
             selectedStores.length > 0 && { backgroundColor: colors.tabActive, borderColor: 'rgba(255,255,255,0.25)' },
           ]}
           onPress={() => setShowFilter(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Filter stores"
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
           <Ionicons name="options-outline" size={24} color={filterIconColor} />
@@ -105,12 +107,12 @@ const ExploreScreen = () => {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  filterWrap: { position: 'absolute', right: 12, zIndex: 10 },
+  filterWrap: { position: 'absolute', right: 16, zIndex: 10 },
   feedContainer: { flex: 1 },
   filterButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     borderWidth: StyleSheet.hairlineWidth,
     justifyContent: 'center',
     alignItems: 'center',

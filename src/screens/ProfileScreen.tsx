@@ -5,12 +5,8 @@ import {
   Text,
   StyleSheet,
   Pressable,
-  TextInput,
   ActivityIndicator,
-  Modal,
   ScrollView,
-  Alert,
-  Platform,
   useWindowDimensions,
   NativeSyntheticEvent,
   NativeScrollEvent,
@@ -20,9 +16,12 @@ import * as ImagePicker from 'expo-image-picker';
 import Toast from 'react-native-toast-message';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../types';
+import EditProfileModal from '../components/EditProfileModal';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { supabase } from '../lib/supabase';
 import {
   uploadProfileAvatar,
   PROFILE_AVATAR_UPLOAD_TIMEOUT_MS,
@@ -47,9 +46,6 @@ const TAB_META: Record<
   stores: { label: 'Stores', icon: 'storefront', iconOutline: 'storefront-outline' },
 };
 
-const MAX_USERNAME_LENGTH = 50;
-const MAX_NAME_LENGTH = 100;
-
 const PLACEHOLDER_AVATAR = require('../../assets/profile-placeholder.png');
 
 const PROFILE_PHOTO_ERROR_TOAST_MS = 5500;
@@ -65,7 +61,8 @@ function showProfilePhotoErrorToast(title: string, message: string) {
 }
 
 export default function ProfileScreen() {
-  const { user, profile, signOut, refreshProfile } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { colors } = useTheme();
   const { width: windowWidth } = useWindowDimensions();
   const pagerRef = useRef<ScrollView>(null);
@@ -73,14 +70,11 @@ export default function ProfileScreen() {
   const pagerWidth = measuredPagerWidth ?? windowWidth;
 
   const [savedTab, setSavedTab] = useState<ProfileTab>('lists');
-  const [menuOpen, setMenuOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [username, setUsername] = useState(profile?.username ?? '');
   const [firstName, setFirstName] = useState(profile?.first_name ?? '');
   const [lastName, setLastName] = useState(profile?.last_name ?? '');
-  const [saving, setSaving] = useState(false);
   const [avatarUploading, setAvatarUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setUsername(profile?.username ?? '');
@@ -141,49 +135,7 @@ export default function ProfileScreen() {
     [pagerWidth],
   );
 
-  const openEditFromMenu = () => {
-    setMenuOpen(false);
-    setEditOpen(true);
-    setError(null);
-  };
-
-  const handleSave = async () => {
-    if (!user?.id) return;
-    setError(null);
-    if (username.length > MAX_USERNAME_LENGTH) {
-      setError(`Username must be ${MAX_USERNAME_LENGTH} characters or less.`);
-      return;
-    }
-    if (firstName.length > MAX_NAME_LENGTH || lastName.length > MAX_NAME_LENGTH) {
-      setError('Names must be 100 characters or less.');
-      return;
-    }
-    setSaving(true);
-    const { error: err } = await supabase
-      .from('profiles')
-      .update({
-        username: username.trim() || null,
-        first_name: firstName.trim() || null,
-        last_name: lastName.trim() || null,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', user.id);
-    setSaving(false);
-    if (err) {
-      const dup =
-        err.code === '23505' ||
-        err.message?.toLowerCase().includes('duplicate') ||
-        err.message?.includes('profiles_username_unique');
-      if (dup) {
-        setError('That username is already taken. Try another.');
-      } else {
-        setError(err.message);
-      }
-      return;
-    }
-    await refreshProfile();
-    setEditOpen(false);
-  };
+  const openEdit = () => setEditOpen(true);
 
   const pickProfilePhoto = async () => {
     if (!user?.id || avatarUploading) return;
@@ -259,20 +211,6 @@ export default function ProfileScreen() {
     }
   };
 
-  const confirmSignOut = () => {
-    Alert.alert('Sign out', 'Are you sure you want to sign out?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Sign out',
-        style: 'destructive',
-        onPress: () => {
-          setMenuOpen(false);
-          signOut();
-        },
-      },
-    ]);
-  };
-
   const s = makeStyles(colors);
 
   return (
@@ -280,9 +218,9 @@ export default function ProfileScreen() {
       <View style={s.topBar}>
         <View style={s.topBarSpacer} />
         <Pressable
-          onPress={() => setMenuOpen(true)}
+          onPress={() => navigation.navigate('Settings')}
           style={s.iconButton}
-          accessibilityLabel="Open profile menu"
+          accessibilityLabel="Open settings"
           accessibilityRole="button"
         >
           <Ionicons name="menu" size={26} color={colors.text} />
@@ -321,7 +259,7 @@ export default function ProfileScreen() {
           <Text style={s.username}>Add a username so friends can find you</Text>
         )}
         <Pressable
-          onPress={openEditFromMenu}
+          onPress={openEdit}
           style={({ pressed }) => [s.editButton, pressed && s.avatarPressablePressed]}
           accessibilityRole="button"
           accessibilityLabel="Edit profile"
@@ -383,97 +321,7 @@ export default function ProfileScreen() {
         ) : null}
       </View>
 
-      <Modal
-        visible={menuOpen}
-        animationType="slide"
-        presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'}
-        onRequestClose={() => setMenuOpen(false)}
-      >
-        <SafeAreaView style={[s.sheet, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
-          <View style={s.sheetHeader}>
-            <Text style={[s.sheetTitle, { color: colors.text }]}>Account</Text>
-            <Pressable onPress={() => setMenuOpen(false)} style={s.iconButton}>
-              <Ionicons name="close" size={28} color={colors.text} />
-            </Pressable>
-          </View>
-          <ScrollView contentInsetAdjustmentBehavior="automatic" style={s.sheetBody}>
-            <Text style={[s.sheetLabel, { color: colors.textTertiary }]}>Email</Text>
-            <Text style={[s.sheetValue, { color: colors.text }]}>{user?.email ?? '—'}</Text>
-            <Pressable style={s.sheetAction} onPress={openEditFromMenu}>
-              <Ionicons name="create-outline" size={22} color={colors.tabActive} />
-              <Text style={[s.sheetActionText, { color: colors.tabActive }]}>Edit profile</Text>
-            </Pressable>
-            <Pressable style={s.sheetAction} onPress={confirmSignOut}>
-              <Ionicons name="log-out-outline" size={22} color={colors.error} />
-              <Text style={[s.sheetActionText, { color: colors.error }]}>Sign out</Text>
-            </Pressable>
-          </ScrollView>
-        </SafeAreaView>
-      </Modal>
-
-      <Modal
-        visible={editOpen}
-        animationType="slide"
-        presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'}
-        onRequestClose={() => !saving && setEditOpen(false)}
-      >
-        <SafeAreaView style={[s.sheet, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
-          <View style={s.sheetHeader}>
-            <Text style={[s.sheetTitle, { color: colors.text }]}>Edit profile</Text>
-            <Pressable onPress={() => !saving && setEditOpen(false)} style={s.iconButton} disabled={saving}>
-              <Ionicons name="close" size={28} color={colors.text} />
-            </Pressable>
-          </View>
-          <ScrollView
-            contentInsetAdjustmentBehavior="automatic"
-            contentContainerStyle={s.editScrollContent}
-            keyboardShouldPersistTaps="handled"
-          >
-            {error ? (
-              <View style={s.errorBox}>
-                <Text style={s.errorText}>{error}</Text>
-              </View>
-            ) : null}
-            <TextInput
-              style={[s.input, { backgroundColor: colors.inputBg, color: colors.inputText }]}
-              placeholder="Username"
-              placeholderTextColor={colors.textTertiary}
-              value={username}
-              onChangeText={setUsername}
-              autoCapitalize="none"
-              autoCorrect={false}
-              editable={!saving}
-            />
-            <TextInput
-              style={[s.input, { backgroundColor: colors.inputBg, color: colors.inputText }]}
-              placeholder="First name"
-              placeholderTextColor={colors.textTertiary}
-              value={firstName}
-              onChangeText={setFirstName}
-              editable={!saving}
-            />
-            <TextInput
-              style={[s.input, { backgroundColor: colors.inputBg, color: colors.inputText }]}
-              placeholder="Last name"
-              placeholderTextColor={colors.textTertiary}
-              value={lastName}
-              onChangeText={setLastName}
-              editable={!saving}
-            />
-            <Pressable
-              style={[s.saveButton, saving && s.buttonDisabled]}
-              onPress={handleSave}
-              disabled={saving}
-            >
-              {saving ? (
-                <ActivityIndicator color={colors.inverseText} />
-              ) : (
-                <Text style={s.saveButtonText}>Save</Text>
-              )}
-            </Pressable>
-          </ScrollView>
-        </SafeAreaView>
-      </Modal>
+      <EditProfileModal visible={editOpen} onClose={() => setEditOpen(false)} />
     </SafeAreaView>
   );
 }
@@ -590,48 +438,4 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
     pagerScroll: {
       flex: 1,
     },
-    sheet: {
-      flex: 1,
-    },
-    sheetHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 8,
-      paddingVertical: 8,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.border,
-    },
-    sheetTitle: { fontSize: 20, fontWeight: '700' },
-    sheetBody: { flex: 1, padding: 24 },
-    sheetLabel: { fontSize: 13, marginBottom: 4 },
-    sheetValue: { fontSize: 16, marginBottom: 24 },
-    sheetAction: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      paddingVertical: 16,
-    },
-    sheetActionText: { fontSize: 17, fontWeight: '600' },
-    editScrollContent: { padding: 24, gap: 16 },
-    errorBox: {
-      backgroundColor: colors.errorBg,
-      padding: 12,
-      borderRadius: 12,
-    },
-    errorText: { color: colors.error, fontSize: 14 },
-    input: {
-      padding: 16,
-      borderRadius: 12,
-      fontSize: 16,
-    },
-    saveButton: {
-      backgroundColor: colors.tabActive,
-      padding: 16,
-      borderRadius: 12,
-      alignItems: 'center',
-      marginTop: 8,
-    },
-    saveButtonText: { color: colors.inverseText, fontSize: 17, fontWeight: '600' },
-    buttonDisabled: { opacity: 0.6 },
   });

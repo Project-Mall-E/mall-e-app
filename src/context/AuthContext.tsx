@@ -37,7 +37,11 @@ async function fetchProfile(userId: string): Promise<Profile | null> {
     .select('id, username, first_name, last_name, avatar_url, created_at, updated_at')
     .eq('id', userId)
     .single();
-  if (error) return null;
+  // PGRST116: no profile row yet. Any other error is a failed query, so let the caller see it.
+  if (error) {
+    if (error.code === 'PGRST116') return null;
+    throw new Error(error.message);
+  }
   return data as Profile;
 }
 
@@ -117,7 +121,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
     setSession(null);
     setUser(null);
     setProfile(null);

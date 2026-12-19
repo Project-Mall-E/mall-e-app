@@ -8,11 +8,14 @@ import {
   ListRenderItemInfo,
 } from 'react-native';
 import { Image } from 'expo-image';
+import { Ionicons } from '@expo/vector-icons';
 import { Product } from '../types';
 import { useTheme } from '../context/ThemeContext';
+import { useUser } from '../context/UserContext';
 
 const THUMB_HEIGHT = 200;
 const THUMB_WIDTH = Math.round(THUMB_HEIGHT * 0.65);
+const SKELETON_COUNT = 4;
 
 type DiscoverySectionProps = {
   title: string;
@@ -20,6 +23,7 @@ type DiscoverySectionProps = {
   products: Product[];
   onProductPress: (product: Product) => void;
   emptyMessage?: string;
+  loading?: boolean;
 };
 
 const ThumbItem = memo(function ThumbItem({
@@ -30,26 +34,72 @@ const ThumbItem = memo(function ThumbItem({
   onPress: (p: Product) => void;
 }) {
   const { colors } = useTheme();
+  const { isFavorite, toggleFavorite } = useUser();
+  const favorite = isFavorite(product);
   const handlePress = useCallback(() => {
     onPress(product);
   }, [onPress, product]);
+  const handleFavorite = useCallback(() => {
+    toggleFavorite(product);
+  }, [toggleFavorite, product]);
 
   return (
-    <Pressable
-      onPress={handlePress}
-      style={[styles.thumbWrap, { backgroundColor: colors.surfaceRaised }]}
-      accessibilityRole="button"
-      accessibilityLabel={product.item_name}
-    >
-      <Image
-        source={{ uri: product.item_image_link }}
-        style={styles.thumbImage}
-        contentFit="cover"
-        transition={120}
-      />
-    </Pressable>
+    <View style={styles.card}>
+      <Pressable
+        onPress={handlePress}
+        accessibilityRole="button"
+        accessibilityLabel={product.item_name}
+      >
+        <View style={[styles.thumbWrap, { backgroundColor: colors.surfaceRaised }]}>
+          <Image
+            source={{ uri: product.item_image_link }}
+            style={styles.thumbImage}
+            contentFit="cover"
+            transition={120}
+          />
+        </View>
+        <Text style={[styles.store, { color: colors.textTertiary }]} numberOfLines={1}>
+          {product.store}
+        </Text>
+        <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
+          {product.item_name}
+        </Text>
+        <Text style={[styles.price, { color: colors.text }]} numberOfLines={1}>
+          {product.price}
+        </Text>
+      </Pressable>
+      <Pressable
+        onPress={handleFavorite}
+        style={styles.heart}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={favorite ? 'Remove from favorites' : 'Add to favorites'}
+      >
+        <Ionicons
+          name={favorite ? 'heart' : 'heart-outline'}
+          size={18}
+          color={favorite ? colors.error : colors.inverseText}
+        />
+      </Pressable>
+    </View>
   );
 });
+
+const SkeletonItem = memo(function SkeletonItem() {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.card} testID="discovery-skeleton">
+      <View style={[styles.thumbWrap, { backgroundColor: colors.border }]} />
+      <View style={[styles.skeletonLine, { backgroundColor: colors.border, width: '60%' }]} />
+      <View style={[styles.skeletonLine, { backgroundColor: colors.border, width: '90%' }]} />
+      <View style={[styles.skeletonLine, { backgroundColor: colors.border, width: '40%' }]} />
+    </View>
+  );
+});
+
+const SKELETON_ITEMS = Array.from({ length: SKELETON_COUNT }, (_, i) => i);
+
+const Separator = () => <View style={styles.separator} />;
 
 const DiscoverySection = memo(function DiscoverySection({
   title,
@@ -57,6 +107,7 @@ const DiscoverySection = memo(function DiscoverySection({
   products,
   onProductPress,
   emptyMessage,
+  loading = false,
 }: DiscoverySectionProps) {
   const { colors } = useTheme();
 
@@ -82,7 +133,13 @@ const DiscoverySection = memo(function DiscoverySection({
           {title}
         </Text>
       </View>
-      {products.length === 0 ? (
+      {loading ? (
+        <View style={styles.skeletonRow}>
+          {SKELETON_ITEMS.map(i => (
+            <SkeletonItem key={i} />
+          ))}
+        </View>
+      ) : products.length === 0 ? (
         emptyMessage ? (
           <Text style={[styles.emptyMessage, { color: colors.textTertiary }]}>{emptyMessage}</Text>
         ) : null
@@ -94,7 +151,7 @@ const DiscoverySection = memo(function DiscoverySection({
           keyExtractor={keyExtractor}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.rowContent}
-          ItemSeparatorComponent={() => <View style={{ width: 8 }} />}
+          ItemSeparatorComponent={Separator}
         />
       )}
     </View>
@@ -122,12 +179,31 @@ const styles = StyleSheet.create({
   rowContent: {
     paddingVertical: 2,
   },
+  separator: { width: 12 },
+  card: { width: THUMB_WIDTH },
   thumbWrap: {
     width: THUMB_WIDTH,
     height: THUMB_HEIGHT,
     borderRadius: 12,
     overflow: 'hidden',
+    marginBottom: 8,
   },
+  heart: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(80, 80, 80, 0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  store: { fontSize: 11, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.3 },
+  name: { fontSize: 14, fontWeight: '600', lineHeight: 18, marginTop: 2 },
+  price: { fontSize: 14, fontWeight: '700', marginTop: 2 },
+  skeletonRow: { flexDirection: 'row', gap: 12, paddingVertical: 2 },
+  skeletonLine: { height: 10, borderRadius: 5, marginTop: 8 },
   thumbImage: {
     width: '100%',
     height: '100%',

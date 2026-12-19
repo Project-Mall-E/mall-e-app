@@ -7,6 +7,7 @@ import EmptyState from "./EmptyState";
 import { useUser } from "../context/UserContext";
 import { useTheme } from "../context/ThemeContext";
 import { RootStackParamList } from "../types";
+import { formatStoreName } from '../utils/storeName';
 
 /** Lists the stores the user follows, with a button to unfollow each one. */
 export default function ProfileStoresSection() {
@@ -50,10 +51,10 @@ export default function ProfileStoresSection() {
         return (
           <View key={store} style={s.row}>
             <View style={s.avatar}>
-              <Text style={s.avatarText}>{store.charAt(0).toUpperCase()}</Text>
+              <Text style={s.avatarText}>{formatStoreName(store).charAt(0)}</Text>
             </View>
             <Text style={s.name} numberOfLines={1}>
-              {store}
+              {formatStoreName(store)}
             </Text>
             <Pressable
               style={[s.followingButton, !following && s.followButton]}
@@ -62,8 +63,8 @@ export default function ProfileStoresSection() {
               accessibilityRole="button"
               accessibilityLabel={
                 following
-                  ? `Following ${store}. Tap to unfollow.`
-                  : `Follow ${store}`
+                  ? `Following ${formatStoreName(store)}. Tap to unfollow.`
+                  : `Follow ${formatStoreName(store)}`
               }
             >
               <Text style={[s.followingText, !following && s.followText]}>

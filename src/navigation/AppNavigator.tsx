@@ -10,6 +10,7 @@ import ExploreScreen from '../screens/ExploreScreen';
 import SearchScreen from '../screens/SearchScreen';
 import ProductDetailScreen from '../screens/ProductDetailScreen';
 import ProfileScreen from '../screens/ProfileScreen';
+import SettingsScreen from '../screens/SettingsScreen';
 import { RootStackParamList, BottomTabParamList } from '../types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -79,6 +80,17 @@ const AppNavigator = () => {
         component={ProductDetailScreen}
         options={{
           title: 'Product Details',
+          headerBackTitle: 'Back',
+          headerStyle: { backgroundColor: colors.headerBg },
+          headerTintColor: colors.headerText,
+          headerTitleStyle: { fontWeight: '700', color: colors.headerText },
+        }}
+      />
+      <Stack.Screen
+        name="Settings"
+        component={SettingsScreen}
+        options={{
+          title: 'Settings',
           headerBackTitle: 'Back',
           headerStyle: { backgroundColor: colors.headerBg },
           headerTintColor: colors.headerText,

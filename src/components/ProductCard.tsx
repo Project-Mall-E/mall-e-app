@@ -1,5 +1,5 @@
 import React, { memo, useCallback } from 'react';
-import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Product } from '../types';
@@ -10,6 +10,7 @@ import {
   PRODUCT_CARD_IMAGE,
   PRODUCT_CARD_TEXT,
 } from './productCardLayout';
+import { formatStoreName } from '../utils/storeName';
 
 /** Platform-typical long-press delay (matches RN `Pressable` default; ~400–500ms is common on iOS/Android). */
 const LONG_PRESS_REMOVE_MS = 500;
@@ -26,12 +27,6 @@ interface ProductCardProps {
   favoriteRemoveEditMode?: boolean;
   onFavoriteRemoveEditModeChange?: (editing: boolean) => void;
 }
-
-const brandFontFamily = Platform.select({
-  ios: 'Georgia',
-  android: 'serif',
-  default: 'serif',
-});
 
 const titleBlockHeight =
   PRODUCT_CARD_TEXT.titleLineHeight * PRODUCT_CARD_TEXT.titleMaxLines;
@@ -136,7 +131,7 @@ const ProductCard = memo(function ProductCard({
       </View>
       <View style={s.info}>
         <Text style={s.storeName} numberOfLines={1}>
-          {product.store}
+          {formatStoreName(product.store)}
         </Text>
         <Text style={s.itemName} numberOfLines={2}>
           {product.item_name}
@@ -146,6 +141,8 @@ const ProductCard = memo(function ProductCard({
           {product.tags.slice(0, 2).map(tag => (
             <Pressable
               key={tag}
+              accessibilityRole="button"
+              accessibilityLabel={`Search for ${tag}`}
               style={s.tag}
               onPress={() => onTagPress?.(tag)}
             >
@@ -214,6 +211,8 @@ const makeStyles = (
       borderRadius: 16,
       borderCurve: 'continuous',
       backgroundColor: 'rgba(80, 80, 80, 0.55)',
+      borderWidth: 1.5,
+      borderColor: 'rgba(255, 255, 255, 0.85)',
       justifyContent: 'center',
       alignItems: 'center',
     },
@@ -221,11 +220,10 @@ const makeStyles = (
       paddingTop: PRODUCT_CARD_TEXT.infoPaddingTop,
     },
     storeName: {
-      fontFamily: brandFontFamily,
       fontSize: 12,
       color: colors.text,
-      textTransform: 'uppercase',
-      letterSpacing: 0.4,
+      fontWeight: '600',
+      letterSpacing: 0.2,
       lineHeight: PRODUCT_CARD_TEXT.storeLineHeight,
       height: PRODUCT_CARD_TEXT.storeLineHeight,
       marginBottom: PRODUCT_CARD_TEXT.storeMarginBottom,
