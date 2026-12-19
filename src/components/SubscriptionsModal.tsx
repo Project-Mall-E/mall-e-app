@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useUser } from '../context/UserContext';
 import { useProducts } from '../hooks/useProducts';
 import { useTheme } from '../context/ThemeContext';
+import { formatStoreName } from '../utils/storeName';
 
 interface SubscriptionsModalProps {
   visible: boolean;
@@ -120,7 +121,7 @@ const SubscriptionsModal: React.FC<SubscriptionsModalProps> = ({
                   <View key={store} style={s.storeItem}>
                     <View style={s.storeInfo}>
                       <Ionicons name="storefront" size={24} color={colors.tabActive} />
-                      <Text style={s.storeName}>{store}</Text>
+                      <Text style={s.storeName}>{formatStoreName(store)}</Text>
                     </View>
                     <Pressable style={s.actionButton} onPress={() => handleToggle(store)}>
                       <Ionicons name="checkmark-circle" size={28} color={colors.tabActive} />
@@ -146,7 +147,7 @@ const SubscriptionsModal: React.FC<SubscriptionsModalProps> = ({
                   <View key={store} style={s.storeItem}>
                     <View style={s.storeInfo}>
                       <Ionicons name="storefront-outline" size={24} color={colors.textTertiary} />
-                      <Text style={[s.storeName, s.storeNameInactive]}>{store}</Text>
+                      <Text style={[s.storeName, s.storeNameInactive]}>{formatStoreName(store)}</Text>
                     </View>
                     <Pressable style={s.actionButton} onPress={() => handleToggle(store)}>
                       <Ionicons name="add-circle-outline" size={28} color={colors.tabActive} />

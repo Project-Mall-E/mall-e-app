@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Product } from '../types';
 import { useUser } from '../context/UserContext';
+import { formatStoreName } from '../utils/storeName';
 
 interface ProductFeedCardProps {
   product: Product;
@@ -51,7 +52,7 @@ const ProductFeedCard: React.FC<ProductFeedCardProps> = ({
         <LinearGradient colors={['transparent', 'rgba(0,0,0,0.3)', 'rgba(0,0,0,0.8)']} style={styles.gradient} />
         <View style={styles.topActions}>
           <Pressable style={[styles.storeTag, isSubscribed && styles.storeTagSubscribed]} onPress={handleSubscribeToggle}>
-            <Text style={styles.storeText}>{product.store}</Text>
+            <Text style={styles.storeText}>{formatStoreName(product.store)}</Text>
             <Ionicons name={isSubscribed ? 'checkmark-circle' : 'add-circle-outline'} size={14} color="#FFF" />
           </Pressable>
         </View>
@@ -87,7 +88,7 @@ const ProductFeedCard: React.FC<ProductFeedCardProps> = ({
         <View style={styles.topActions}>
           <Pressable style={[styles.storeTag, styles.featuredTag, isSubscribed && styles.storeTagSubscribed]} onPress={handleSubscribeToggle}>
             <Ionicons name="flame" size={14} color={isSubscribed ? '#FFF' : '#FF3B30'} />
-            <Text style={styles.storeText}>{product.store}</Text>
+            <Text style={styles.storeText}>{formatStoreName(product.store)}</Text>
             <Ionicons name={isSubscribed ? 'checkmark-circle' : 'add-circle-outline'} size={16} color="#FFF" />
           </Pressable>
         </View>
@@ -122,7 +123,7 @@ const ProductFeedCard: React.FC<ProductFeedCardProps> = ({
         <View style={styles.compactContent}>
           <View style={styles.compactTop}>
             <Pressable style={[styles.storeTag, styles.compactTag, isSubscribed && styles.storeTagSubscribed]} onPress={handleSubscribeToggle}>
-              <Text style={[styles.storeText, styles.compactStoreText]}>{product.store}</Text>
+              <Text style={[styles.storeText, styles.compactStoreText]}>{formatStoreName(product.store)}</Text>
               <Ionicons name={isSubscribed ? 'checkmark-circle' : 'add-circle-outline'} size={12} color="#FFF" />
             </Pressable>
             <Pressable style={[styles.actionButton, styles.compactAction]} onPress={handleFavoriteToggle}>
@@ -150,7 +151,7 @@ const ProductFeedCard: React.FC<ProductFeedCardProps> = ({
           <View style={styles.wideContent}>
             <View style={styles.wideTop}>
               <Pressable style={[styles.storeTag, isSubscribed && styles.storeTagSubscribed]} onPress={handleSubscribeToggle}>
-                <Text style={styles.storeText}>{product.store}</Text>
+                <Text style={styles.storeText}>{formatStoreName(product.store)}</Text>
                 <Ionicons name={isSubscribed ? 'checkmark-circle' : 'add-circle-outline'} size={14} color="#FFF" />
               </Pressable>
               <Pressable style={styles.actionButton} onPress={handleFavoriteToggle}>
@@ -185,7 +186,7 @@ const styles = StyleSheet.create({
   storeTag: { backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 6 },
   storeTagSubscribed: { backgroundColor: 'rgba(0,122,255,0.8)' },
   featuredTag: { backgroundColor: 'rgba(0,0,0,0.8)', paddingHorizontal: 14, paddingVertical: 8 },
-  storeText: { color: '#FFF', fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1 },
+  storeText: { color: '#FFF', fontSize: 12, fontWeight: '700', letterSpacing: 0.5 },
   bottomInfo: { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', paddingHorizontal: 20, paddingTop: 20 },
   featuredInfo: { paddingHorizontal: 24, paddingTop: 24 },
   productInfo: { flex: 1, marginRight: 16 },
