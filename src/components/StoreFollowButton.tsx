@@ -3,6 +3,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, TextStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useUser } from '../context/UserContext';
+import { formatStoreName } from '../utils/storeName';
 
 type Props = {
   store: string;
@@ -20,15 +21,16 @@ const StoreFollowButton = ({ store, color, nameStyle }: Props) => {
       style={styles.button}
       onPress={() => toggleStoreSubscription(store)}
       accessibilityRole="button"
-      accessibilityLabel={following ? `Unfollow ${store}` : `Follow ${store}`}
+      accessibilityLabel={following ? `Unfollow ${formatStoreName(store)}` : `Follow ${formatStoreName(store)}`}
       accessibilityState={{ selected: following }}
     >
-      <Text style={[styles.name, { color }, nameStyle]}>{store}</Text>
+      <Text style={[styles.name, { color }, nameStyle]}>{formatStoreName(store)}</Text>
       <Ionicons
         name={following ? 'checkmark-circle' : 'add-circle-outline'}
         size={20}
         color={color}
       />
+      {following ? <Text style={[styles.status, { color }]}>Following</Text> : null}
     </Pressable>
   );
 };
@@ -41,11 +43,14 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     gap: 8,
   },
+  status: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
   name: {
     fontSize: 13,
     fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 1,
+    letterSpacing: 0.5,
   },
 });
 

@@ -10,9 +10,11 @@ import {
   Switch,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useUser } from '../context/UserContext';
 import { useProducts } from '../hooks/useProducts';
 import { useTheme } from '../context/ThemeContext';
+import { formatStoreName } from '../utils/storeName';
 
 interface FilterModalProps {
   visible: boolean;
@@ -30,6 +32,7 @@ const FilterModal: React.FC<FilterModalProps> = ({
   showSubscribedOnly = false,
 }) => {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const s = makeStyles(colors);
   const { subscribedStores } = useUser();
   const { getAllStores } = useProducts();
@@ -54,13 +57,15 @@ const FilterModal: React.FC<FilterModalProps> = ({
     }
   };
 
-  const handleSelectAll = () => {
+  const hasFilter = selectedStores.length > 0;
+
+  const handleReset = () => {
     onStoresChange([]);
   };
 
-  const handleClearAll = () => {
-    onStoresChange([...displayStores]);
-  };
+  const matchCount = hasFilter
+    ? displayStores.filter(store => selectedStores.includes(store)).length
+    : displayStores.length;
 
   return (
     <Modal
@@ -93,11 +98,18 @@ const FilterModal: React.FC<FilterModalProps> = ({
           )}
 
           <View style={s.actionsRow}>
-            <Pressable style={s.actionButton} onPress={handleSelectAll}>
-              <Text style={s.actionButtonText}>Show All</Text>
-            </Pressable>
-            <Pressable style={s.actionButton} onPress={handleClearAll}>
-              <Text style={s.actionButtonText}>Clear Filters</Text>
+            <Text style={s.matchText}>
+              {matchCount} of {displayStores.length} stores selected
+            </Text>
+            <Pressable
+              style={[s.actionButton, !hasFilter && s.actionButtonDisabled]}
+              onPress={handleReset}
+              disabled={!hasFilter}
+              accessibilityRole="button"
+              accessibilityLabel="Reset filter. Show all stores."
+              accessibilityState={{ disabled: !hasFilter }}
+            >
+              <Text style={s.actionButtonText}>Reset</Text>
             </Pressable>
           </View>
 
@@ -111,14 +123,15 @@ const FilterModal: React.FC<FilterModalProps> = ({
                   key={store}
                   style={s.storeItem}
                   onPress={() => handleStoreToggle(store)}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: isSelected }}
+                  accessibilityLabel={isSubscribed ? `${store}, following` : store}
                 >
                   <View style={s.storeInfo}>
                     <View style={s.storeNameRow}>
-                      <Text style={s.storeName}>{store}</Text>
+                      <Text style={s.storeName}>{formatStoreName(store)}</Text>
                       {isSubscribed ? (
-                        <View style={s.subscribedBadge}>
-                          <Ionicons name="checkmark-circle" size={12} color={colors.tabActive} />
-                        </View>
+                        <Text style={s.followingLabel}>Following</Text>
                       ) : null}
                     </View>
                   </View>
@@ -132,7 +145,10 @@ const FilterModal: React.FC<FilterModalProps> = ({
             })}
           </ScrollView>
 
-          <Pressable style={s.applyButton} onPress={onClose}>
+          <Pressable
+            style={[s.applyButton, { marginBottom: 16 + insets.bottom }]}
+            onPress={onClose}
+          >
             <Text style={s.applyButtonText}>
               Apply {selectedStores.length > 0 ? `(${selectedStores.length})` : ''}
             </Text>
@@ -193,14 +209,22 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
     },
     actionsRow: {
       flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
       paddingHorizontal: 20,
       paddingVertical: 12,
       gap: 12,
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
     },
+    matchText: {
+      fontSize: 14,
+      color: colors.textSecondary,
+    },
+    actionButtonDisabled: {
+      opacity: 0.4,
+    },
     actionButton: {
-      flex: 1,
       paddingHorizontal: 16,
       paddingVertical: 10,
       backgroundColor: colors.surface,
@@ -238,14 +262,10 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
       fontWeight: '600',
       color: colors.text,
     },
-    subscribedBadge: {
-      width: 18,
-      height: 18,
-      borderRadius: 9,
-      borderCurve: 'continuous',
-      backgroundColor: colors.accentMuted,
-      justifyContent: 'center',
-      alignItems: 'center',
+    followingLabel: {
+      color: colors.tabActive,
+      fontSize: 12,
+      fontWeight: '600',
     },
     checkbox: {
       width: 24,

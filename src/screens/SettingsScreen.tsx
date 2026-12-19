@@ -1,0 +1,214 @@
+import React, { useState } from "react";
+import { ScrollView, Linking, View, Text, StyleSheet } from "react-native";
+import Constants from "expo-constants";
+import Toast from "react-native-toast-message";
+import { useAuth } from "../context/AuthContext";
+import { useTheme } from "../context/ThemeContext";
+import { useUser } from "../context/UserContext";
+import { confirmAction } from "../lib/confirm";
+import SettingsSection from "../components/SettingsSection";
+import SettingsRow from "../components/SettingsRow";
+import EditProfileModal from "../components/EditProfileModal";
+import ChangePasswordModal from "../components/ChangePasswordModal";
+import ThemePickerModal, { THEME_LABELS } from "../components/ThemePickerModal";
+import { SUPPORT_EMAIL, TERMS_URL, PRIVACY_URL } from "../config/appLinks";
+import { requestAccountDeletion } from "../lib/accountDeletion";
+
+function showError(title: string, message: string) {
+  Toast.show({
+    type: "error",
+    text1: title,
+    text2: message,
+    position: "bottom",
+    visibilityTime: 5500,
+  });
+}
+
+async function openUrl(url: string, failTitle: string) {
+  try {
+    await Linking.openURL(url);
+  } catch {
+    showError(failTitle, "No app on this device can open that link.");
+  }
+}
+
+/** True when the signed-in user has a password (not only Apple or Google sign-in). */
+function hasPassword(identities: { provider: string }[] | undefined): boolean {
+  if (!identities || identities.length === 0) return true;
+  return identities.some((i) => i.provider === "email");
+}
+
+export default function SettingsScreen() {
+  const { user, signOut } = useAuth();
+  const { colors, themePreference } = useTheme();
+  const { resetUserData } = useUser();
+  const [editOpen, setEditOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const logOut = async () => {
+    setBusy(true);
+    try {
+      await signOut();
+    } catch (e) {
+      showError(
+        "Could not log out",
+        e instanceof Error && e.message ? e.message : "Try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmLogOut = () =>
+    confirmAction(
+      "Log out",
+      "Are you sure you want to log out?",
+      "Log out",
+      logOut,
+    );
+
+  const deleteAccount = async () => {
+    setBusy(true);
+    const { error } = await requestAccountDeletion();
+    if (error) {
+      setBusy(false);
+      showError("Could not delete account", error);
+      return;
+    }
+    resetUserData();
+    try {
+      await signOut();
+    } catch (e) {
+      showError(
+        "Account deleted",
+        e instanceof Error && e.message
+          ? `Could not sign out: ${e.message}`
+          : "Could not sign out. Close the app and open it again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmDelete = () =>
+    confirmAction(
+      "Delete account",
+      "This permanently deletes your account and all of your data.",
+      "Continue",
+      () =>
+        confirmAction(
+          "Are you absolutely sure?",
+          "This cannot be undone.",
+          "Delete my account",
+          deleteAccount,
+        ),
+    );
+
+  const version = Constants.expoConfig?.version ?? "—";
+
+  return (
+    <ScrollView
+      style={{ backgroundColor: colors.background }}
+      contentContainerStyle={styles.content}
+      contentInsetAdjustmentBehavior="automatic"
+    >
+      <SettingsSection title="Account">
+        <SettingsRow
+          icon="create-outline"
+          label="Edit profile"
+          chevron
+          onPress={() => setEditOpen(true)}
+        />
+        <SettingsRow
+          icon="mail-outline"
+          label="Email"
+          value={user?.email ?? "—"}
+        />
+        {hasPassword(user?.identities) ? (
+          <SettingsRow
+            icon="key-outline"
+            label="Change password"
+            chevron
+            onPress={() => setPasswordOpen(true)}
+          />
+        ) : null}
+      </SettingsSection>
+
+      <SettingsSection title="Appearance">
+        <SettingsRow
+          icon="contrast-outline"
+          label="Theme"
+          value={THEME_LABELS[themePreference]}
+          chevron
+          onPress={() => setThemeOpen(true)}
+        />
+      </SettingsSection>
+
+      <SettingsSection title="Help and about">
+        <SettingsRow
+          icon="help-buoy-outline"
+          label="Contact support"
+          chevron
+          onPress={() =>
+            openUrl(`mailto:${SUPPORT_EMAIL}`, "Could not open email")
+          }
+        />
+        <SettingsRow
+          icon="document-text-outline"
+          label="Terms of Service"
+          chevron
+          onPress={() => openUrl(TERMS_URL, "Could not open link")}
+        />
+        <SettingsRow
+          icon="shield-checkmark-outline"
+          label="Privacy Policy"
+          chevron
+          onPress={() => openUrl(PRIVACY_URL, "Could not open link")}
+        />
+        <SettingsRow
+          icon="information-circle-outline"
+          label="Version"
+          value={version}
+        />
+      </SettingsSection>
+
+      <SettingsSection>
+        <SettingsRow
+          icon="log-out-outline"
+          label="Log out"
+          destructive
+          disabled={busy}
+          onPress={confirmLogOut}
+        />
+        <SettingsRow
+          icon="trash-outline"
+          label="Delete account"
+          destructive
+          disabled={busy}
+          onPress={confirmDelete}
+        />
+      </SettingsSection>
+
+      <View style={styles.footer}>
+        <Text style={{ color: colors.textTertiary, fontSize: 12 }}>Mall-E</Text>
+      </View>
+
+      <EditProfileModal visible={editOpen} onClose={() => setEditOpen(false)} />
+      <ChangePasswordModal
+        visible={passwordOpen}
+        onClose={() => setPasswordOpen(false)}
+      />
+      <ThemePickerModal
+        visible={themeOpen}
+        onClose={() => setThemeOpen(false)}
+      />
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { paddingBottom: 40 },
+  footer: { alignItems: "center", marginTop: 24 },
+});

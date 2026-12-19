@@ -50,6 +50,7 @@ export type RootStackParamList = {
   ProductDetail: { product: Product };
   UserProfile: { userId: string };
   ListDetail: { list: PublicList };
+  Settings: undefined;
 };
 
 export type AuthStackParamList = {
