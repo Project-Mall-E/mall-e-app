@@ -411,6 +411,18 @@ npm start -- --clear
 
 ## Testing the App
 
+### Automated tests
+
+Tests use Jest (`jest-expo` preset) and React Native Testing Library. `AsyncStorage` and Supabase are mocked in `jest.setup.js`.
+
+```bash
+npm test                 # run all tests once
+npm test -- --watch      # re-run on change
+npm test -- UserContext  # run files that match a name
+```
+
+Test files sit next to the code as `*.test.ts(x)`. The same command runs in the pre-commit hook and in CI (`.github/workflows/test.yml`). Tests do not replace device screenshots for UX changes.
+
 ### Quick Feature Test Checklist:
 
 - [ ] **Home Screen**: Shows products from subscribed stores (default: AmericanEagle)

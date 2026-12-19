@@ -10,6 +10,16 @@ module.exports = defineConfig([
     ignores: ["dist/*"],
   },
   {
+    files: ["**/*.test.{ts,tsx}", "jest.setup.js"],
+    languageOptions: {
+      globals: {
+        jest: "readonly", describe: "readonly", it: "readonly", test: "readonly",
+        expect: "readonly", beforeEach: "readonly", afterEach: "readonly",
+        beforeAll: "readonly", afterAll: "readonly",
+      },
+    },
+  },
+  {
     plugins: {
       "@typescript-eslint": tseslint,
       react: reactPlugin,

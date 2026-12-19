@@ -13,3 +13,6 @@ pre-commit:
     coderabbit:
       glob: '*.{js,ts,jsx,tsx}'
       run: bash scripts/coderabbit-precommit.sh
+    tests:
+      glob: '*.{ts,tsx}'
+      run: npm test -- --passWithNoTests --bail
