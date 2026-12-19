@@ -8,9 +8,9 @@ import {
   NativeSyntheticEvent,
   StyleSheet,
   View,
-  Text,
 } from 'react-native';
 
+import EmptyState from './EmptyState';
 import ProductCard from './ProductCard';
 import { ProductCardSkeleton } from './ProductCardSkeleton';
 import { Product } from '../types';
@@ -79,6 +79,8 @@ interface ProductGridProps {
   refreshing?: boolean;
   onRefresh?: () => void;
   emptyMessage?: string;
+  /** Replaces the default empty state (for a state with a hint and a next-step button). */
+  emptyComponent?: ReactElement | null;
   /** Shown above grid / skeleton / empty (single scroll, avoids nested ScrollViews). */
   listHeaderComponent?: ReactElement | null;
   listFooterComponent?: ReactElement | null;
@@ -101,6 +103,7 @@ const ProductGrid: React.FC<ProductGridProps> = ({
   refreshing = false,
   onRefresh,
   emptyMessage = 'No products found',
+  emptyComponent = null,
   listHeaderComponent = null,
   listFooterComponent = null,
   numColumns = 2,
@@ -152,9 +155,7 @@ const ProductGrid: React.FC<ProductGridProps> = ({
 
   const emptyComp =
     products.length === 0 && !loading ? (
-      <View style={s.emptyWrap}>
-        <Text style={s.emptyText}>{emptyMessage}</Text>
-      </View>
+      emptyComponent ?? <EmptyState icon="cube-outline" title={emptyMessage} />
     ) : null;
 
   const scrollProps = onScroll != null ? { onScroll, scrollEventThrottle } : {};
@@ -236,7 +237,7 @@ const ProductGrid: React.FC<ProductGridProps> = ({
   );
 };
 
-const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').useTheme>['colors']) =>
+const makeStyles = (_colors: ReturnType<typeof import('../context/ThemeContext').useTheme>['colors']) =>
   StyleSheet.create({
     list: { flex: 1 },
     container: {
@@ -261,16 +262,6 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
       flexDirection: 'row',
       alignItems: 'stretch',
       gap: 8,
-    },
-    emptyWrap: {
-      paddingVertical: 48,
-      paddingHorizontal: 24,
-      alignItems: 'center',
-    },
-    emptyText: {
-      fontSize: 16,
-      color: colors.textSecondary,
-      textAlign: 'center',
     },
   });
 

@@ -18,6 +18,7 @@ import { useProducts } from '../hooks/useProducts';
 import { useSupabaseProductSearch } from '../hooks/useSupabaseProductSearch';
 import { useUser } from '../context/UserContext';
 import { useTheme, lightColors } from '../context/ThemeContext';
+import EmptyState from '../components/EmptyState';
 import DiscoverySection from '../components/DiscoverySection';
 import ProductGrid from '../components/ProductGrid';
 import {
@@ -228,16 +229,16 @@ const SearchScreen = () => {
 
   const renderSearchResults = () => {
     if (!hasResults) {
+      // A failed product search says nothing about a stores-only search.
+      const showProductError = searchError != null && showProducts;
       return (
-        <View style={styles.emptyState}>
-          <View style={[styles.emptyIconContainer, { backgroundColor: colors.surfaceRaised }]}>
-            <Ionicons name="sad-outline" size={48} color={colors.textTertiary} />
-          </View>
-          <Text style={[styles.emptyTitle, { color: colors.text }]}>No results found</Text>
-          <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
-            {searchError ? productEmptyMessage : 'Try a different search term'}
-          </Text>
-        </View>
+        <EmptyState
+          icon="search-outline"
+          title={showProductError ? 'Search could not load' : `No results for "${searchQuery.trim()}"`}
+          hint={showProductError ? productEmptyMessage : 'Check the spelling or try a different word.'}
+          actionLabel="Clear search"
+          onAction={() => setSearchQuery('')}
+        />
       );
     }
 
@@ -454,23 +455,6 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   discoveryLoadingText: { fontSize: 15 },
-  emptyState: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: 100,
-    paddingHorizontal: 40,
-  },
-  emptyIconContainer: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  emptyTitle: { fontSize: 22, fontWeight: '700', marginBottom: 8, textAlign: 'center' },
-  emptySubtitle: { fontSize: 15, textAlign: 'center', lineHeight: 20 },
   section: { marginTop: 8, marginBottom: 8 },
   sectionTitle: { fontSize: 20, fontWeight: '700', paddingHorizontal: 20, marginBottom: 12 },
   storesList: { marginHorizontal: 16, borderRadius: 12, overflow: 'hidden' },

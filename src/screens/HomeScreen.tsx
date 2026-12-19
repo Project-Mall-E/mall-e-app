@@ -6,6 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import ProductGrid from '../components/ProductGrid';
+import EmptyState from '../components/EmptyState';
 import FilterModal from '../components/FilterModal';
 import { useProducts } from '../hooks/useProducts';
 import { useUser } from '../context/UserContext';
@@ -70,7 +71,15 @@ const HomeScreen = () => {
     return list;
   }, [products, subscribedStores, selectedStores, searchQuery, queryActive, searchProducts]);
 
-  const emptyMessage = queryActive ? 'No products match your search' : undefined;
+  const emptyComponent = queryActive ? (
+    <EmptyState
+      icon="search-outline"
+      title={`No products match "${searchQuery.trim()}"`}
+      hint="Check the spelling or try a different word."
+      actionLabel="Clear search"
+      onAction={() => setSearchQuery('')}
+    />
+  ) : undefined;
 
   const handleTagPress = useCallback((_tag: string) => {
     navigation.navigate('MainTabs', { screen: 'Search' });
@@ -149,7 +158,7 @@ const HomeScreen = () => {
         products={displayProducts}
         onProductPress={handleProductPress}
         onTagPress={handleTagPress}
-        emptyMessage={emptyMessage}
+        emptyComponent={emptyComponent}
         listHeaderComponent={listHeaderComponent}
         onScroll={onScroll}
       />

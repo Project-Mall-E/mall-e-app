@@ -14,6 +14,7 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import EmptyState from './EmptyState';
 import ProductGrid from './ProductGrid';
 import { useUser } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
@@ -53,6 +54,10 @@ export default function ProfileSavedSection({ contentTab }: Props) {
     [navigation],
   );
 
+  const goToExplore = useCallback(() => {
+    navigation.navigate('MainTabs', { screen: 'Explore' });
+  }, [navigation]);
+
   const handleCreateList = () => {
     if (newListName.trim()) {
       createList(newListName.trim());
@@ -90,7 +95,15 @@ export default function ProfileSavedSection({ contentTab }: Props) {
           contentPaddingBottom={
             favoriteRemoveEditMode && favorites.length > 0 ? FAVORITES_DONE_SCROLL_INSET : undefined
           }
-          emptyMessage="No favorites yet. Tap the heart icon on products to add them here."
+          emptyComponent={
+            <EmptyState
+              icon="heart-outline"
+              title="No favorites yet"
+              hint="Tap the heart on a product to save it here."
+              actionLabel="Browse products"
+              onAction={goToExplore}
+            />
+          }
         />
         {favoriteRemoveEditMode ? (
           <View
@@ -138,7 +151,15 @@ export default function ProfileSavedSection({ contentTab }: Props) {
         <ProductGrid
           products={list.products}
           onProductPress={handleProductPress}
-          emptyMessage="No products in this list yet."
+          emptyComponent={
+            <EmptyState
+              icon="list-outline"
+              title="This list is empty"
+              hint="Add products to it from their detail page."
+              actionLabel="Browse products"
+              onAction={goToExplore}
+            />
+          }
         />
       </View>
     );
@@ -146,7 +167,11 @@ export default function ProfileSavedSection({ contentTab }: Props) {
 
   return (
     <>
-      <ScrollView style={s.listsContainer} contentInsetAdjustmentBehavior="automatic">
+      <ScrollView
+        style={s.listsContainer}
+        contentContainerStyle={s.listsContent}
+        contentInsetAdjustmentBehavior="automatic"
+      >
         <Pressable
           style={[s.createListButton, { borderColor: colors.tabActive }]}
           onPress={() => setShowNewListModal(true)}
@@ -156,13 +181,11 @@ export default function ProfileSavedSection({ contentTab }: Props) {
         </Pressable>
 
         {lists.length === 0 ? (
-          <View style={s.emptyState}>
-            <Ionicons name="list-outline" size={64} color={colors.textTertiary} />
-            <Text style={[s.emptyTitle, { color: colors.text }]}>No lists yet</Text>
-            <Text style={[s.emptySubtitle, { color: colors.textSecondary }]}>
-              Create lists to organize your favorite products
-            </Text>
-          </View>
+          <EmptyState
+            icon="list-outline"
+            title="No lists yet"
+            hint="Create lists to organize your favorite products."
+          />
         ) : (
           <View style={s.listsGrid}>
             {lists.map(list => (
@@ -265,6 +288,7 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
     listCount: { fontSize: 14, marginTop: 2 },
     deleteButton: { padding: 4 },
     listsContainer: { flex: 1, paddingHorizontal: 16 },
+    listsContent: { flexGrow: 1 },
     createListButton: {
       padding: 20,
       borderRadius: 12,
@@ -296,15 +320,6 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
     listCardCount: { fontSize: 18, fontWeight: '700' },
     listCardName: { fontSize: 16, fontWeight: '600', marginBottom: 8 },
     listCardDate: { fontSize: 12 },
-    emptyState: {
-      flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
-      padding: 32,
-      marginTop: 48,
-    },
-    emptyTitle: { fontSize: 20, fontWeight: '600', marginTop: 16, marginBottom: 8 },
-    emptySubtitle: { fontSize: 14, textAlign: 'center' },
     modalOverlay: {
       flex: 1,
       backgroundColor: 'rgba(0,0,0,0.5)',

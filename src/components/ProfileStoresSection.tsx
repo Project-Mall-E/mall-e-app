@@ -1,12 +1,16 @@
 // src/components/ProfileStoresSection.tsx
 import React, { useState } from "react";
 import { View, Text, StyleSheet, Pressable, ScrollView } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { useNavigation } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import EmptyState from "./EmptyState";
 import { useUser } from "../context/UserContext";
 import { useTheme } from "../context/ThemeContext";
+import { RootStackParamList } from "../types";
 
 /** Lists the stores the user follows, with a button to unfollow each one. */
 export default function ProfileStoresSection() {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { subscribedStores, toggleStoreSubscription } = useUser();
   const { colors } = useTheme();
   const s = makeStyles(colors);
@@ -29,17 +33,13 @@ export default function ProfileStoresSection() {
 
   if (shown.length === 0) {
     return (
-      <View style={s.emptyState}>
-        <Ionicons
-          name="storefront-outline"
-          size={64}
-          color={colors.textTertiary}
-        />
-        <Text style={s.emptyTitle}>No stores yet</Text>
-        <Text style={s.emptySubtitle}>
-          Stores you follow will show up here.
-        </Text>
-      </View>
+      <EmptyState
+        icon="storefront-outline"
+        title="No stores yet"
+        hint="Stores you follow will show up here."
+        actionLabel="Find stores"
+        onAction={() => navigation.navigate("MainTabs", { screen: "Search" })}
+      />
     );
   }
 
@@ -111,24 +111,5 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       borderColor: colors.tabActive,
     },
     followText: { color: colors.inverseText },
-    emptyState: {
-      flex: 1,
-      justifyContent: "center",
-      alignItems: "center",
-      padding: 32,
-      marginTop: 48,
-    },
-    emptyTitle: {
-      color: colors.text,
-      fontSize: 20,
-      fontWeight: "600",
-      marginTop: 16,
-      marginBottom: 8,
-    },
-    emptySubtitle: {
-      color: colors.textSecondary,
-      fontSize: 14,
-      textAlign: "center",
-    },
   });
 }
