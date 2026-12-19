@@ -8,6 +8,7 @@ import React, {
 } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { AUTH_REDIRECT_URL } from '../lib/authRedirect';
 import type { Profile } from '../types';
 
 export interface SignUpParams {
@@ -104,7 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             first_name: firstName.trim() || undefined,
             last_name: lastName.trim() || undefined,
           },
-          emailRedirectTo: 'com.celestialdragonfly.malle://auth/callback',
+          emailRedirectTo: AUTH_REDIRECT_URL,
         },
       });
       return { error: error ?? null };
