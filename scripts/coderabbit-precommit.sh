@@ -29,7 +29,13 @@ fi
 # --uncommitted = staged changes plus edits to tracked files (not untracked files).
 out="$(mktemp)"
 trap 'rm -f "$out"' EXIT
-coderabbit review --agent --uncommitted --gate "$gate" </dev/null >"$out" 2>&1
+# Cap the review (CODERABBIT_MEM_MAX, default 4G, no swap; CODERABBIT_TIMEOUT, default 15m) so a
+# leak kills only the review, not the desktop session. Needs systemd-run; without it, no cap.
+cmd=(coderabbit review --agent --uncommitted --gate "$gate")
+if command -v systemd-run >/dev/null 2>&1 && systemd-run --user --scope --quiet true 2>/dev/null; then
+  cmd=(systemd-run --user --scope --quiet -p "MemoryMax=${CODERABBIT_MEM_MAX:-4G}" -p MemorySwapMax=0 "${cmd[@]}")
+fi
+timeout "${CODERABBIT_TIMEOUT:-15m}" "${cmd[@]}" </dev/null >"$out" 2>&1
 status=$?
 
 # A pass needs exit 0 AND a "complete" line. A run cut off without one is not a pass.
