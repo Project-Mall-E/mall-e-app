@@ -1,6 +1,7 @@
 // src/components/ProfileStoresSection.tsx
 import React, { useState } from "react";
 import { View, Text, StyleSheet, Pressable, ScrollView } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import EmptyState from "./EmptyState";
@@ -39,13 +40,23 @@ export default function ProfileStoresSection() {
         title="No stores yet"
         hint="Stores you follow will show up here."
         actionLabel="Find stores"
-        onAction={() => navigation.navigate("MainTabs", { screen: "Search" })}
+        onAction={() => navigation.navigate("Stores")}
       />
     );
   }
 
   return (
     <ScrollView contentContainerStyle={s.list}>
+      <Pressable
+        style={s.browseRow}
+        onPress={() => navigation.navigate("Stores")}
+        accessibilityRole="button"
+        accessibilityLabel="Browse all stores"
+      >
+        <Ionicons name="storefront-outline" size={20} color={colors.text} />
+        <Text style={s.browseText}>Browse all stores</Text>
+        <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+      </Pressable>
       {shown.map((store) => {
         const following = subscribedStores.includes(store);
         return (
@@ -81,6 +92,17 @@ export default function ProfileStoresSection() {
 function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   return StyleSheet.create({
     list: { padding: 16, gap: 12 },
+    browseRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      minHeight: 48,
+      paddingHorizontal: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    browseText: { flex: 1, color: colors.text, fontSize: 16, fontWeight: "600" },
     row: {
       flexDirection: "row",
       alignItems: "center",

@@ -33,11 +33,17 @@ describe('ProfileStoresSection', () => {
     expect(screen.getAllByText('Following')).toHaveLength(2);
   });
 
-  it('shows the empty state and sends the user to Search', async () => {
+  it('shows the empty state and sends the user to Stores', async () => {
     await renderWithStores([]);
     expect(screen.getByText('No stores yet')).toBeTruthy();
     await fireEvent.press(screen.getByText('Find stores'));
-    expect(mockNavigate).toHaveBeenCalledWith('MainTabs', { screen: 'Search' });
+    expect(mockNavigate).toHaveBeenCalledWith('Stores');
+  });
+
+  it('opens the Stores screen from the Browse all stores row', async () => {
+    await renderWithStores(['Nike']);
+    await fireEvent.press(screen.getByLabelText('Browse all stores'));
+    expect(mockNavigate).toHaveBeenCalledWith('Stores');
   });
 
   it('toggles follow state and keeps the store listed after an unfollow', async () => {

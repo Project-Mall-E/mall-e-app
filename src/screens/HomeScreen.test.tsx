@@ -1,10 +1,12 @@
 import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import HomeScreen from "./HomeScreen";
 import { Providers } from "../testUtils";
 
+const mockNavigate = jest.fn();
 jest.mock("@react-navigation/native", () => ({
-  useNavigation: () => ({ navigate: jest.fn() }),
+  useNavigation: () => ({ navigate: mockNavigate }),
 }));
 jest.mock("react-native-safe-area-context", () => ({
   SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
@@ -46,5 +48,17 @@ describe("HomeScreen header", () => {
   it("still shows the empty message below the header", async () => {
     await render(<HomeScreen />, { wrapper: Providers });
     expect(await screen.findByText("No products found")).toBeTruthy();
+  });
+});
+
+describe("HomeScreen empty state", () => {
+  it("sends Discover stores to the Stores screen", async () => {
+    await AsyncStorage.setItem(
+      "@mall_e_user_data",
+      JSON.stringify({ subscribedStores: [], favorites: [], lists: [], favoritesNewestFirst: true })
+    );
+    await render(<HomeScreen />, { wrapper: Providers });
+    await fireEvent.press(await screen.findByText("Discover stores"));
+    expect(mockNavigate).toHaveBeenCalledWith("Stores");
   });
 });

@@ -51,6 +51,7 @@ export type RootStackParamList = {
   UserProfile: { userId: string };
   ListDetail: { list: PublicList };
   Settings: undefined;
+  Stores: undefined;
 };
 
 export type AuthStackParamList = {

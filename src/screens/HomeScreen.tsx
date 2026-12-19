@@ -91,14 +91,14 @@ const HomeScreen = () => {
   const followsNoStores = subscribedStores.length === 0;
 
   const goToSearch = useCallback(() => {
-    navigation.navigate('MainTabs', { screen: 'Search' });
+    navigation.navigate('Stores');
   }, [navigation]);
 
   const emptyComponent = followsNoStores ? (
     <EmptyState
       icon="storefront-outline"
       title="Follow a store to fill your Home"
-      hint="Home shows products from the stores you follow. Find stores in Search."
+      hint="Home shows products from the stores you follow. Browse all stores to find some."
       actionLabel="Discover stores"
       onAction={goToSearch}
     />
