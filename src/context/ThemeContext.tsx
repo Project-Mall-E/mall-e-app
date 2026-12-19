@@ -1,10 +1,18 @@
 // src/context/ThemeContext.tsx
-import React, { createContext, useContext, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { useColorScheme } from 'react-native';
+import {
+  ThemePreference,
+  loadThemePreference,
+  saveThemePreference,
+  resolveDark,
+} from '../lib/themePreference';
 
 interface ThemeContextType {
   dark: boolean;
   colors: typeof lightColors;
+  themePreference: ThemePreference;
+  setThemePreference: (preference: ThemePreference) => void;
 }
 
 export const lightColors = {
@@ -55,11 +63,35 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const scheme = useColorScheme();
-  const dark = scheme === 'dark';
+  const [themePreference, setPreferenceState] = useState<ThemePreference>('system');
+
+  const userChose = useRef(false);
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+
+  useEffect(() => {
+    let active = true;
+    loadThemePreference().then(saved => {
+      if (active && !userChose.current) setPreferenceState(saved);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const setThemePreference = useCallback((preference: ThemePreference) => {
+    userChose.current = true;
+    setPreferenceState(preference);
+    // Chain the writes so the last selection is the one that is stored.
+    saveQueue.current = saveQueue.current
+      .then(() => saveThemePreference(preference))
+      .catch(() => {});
+  }, []);
+
+  const dark = resolveDark(themePreference, scheme);
   const colors = dark ? darkColors : lightColors;
 
   return (
-    <ThemeContext.Provider value={{ dark, colors }}>
+    <ThemeContext.Provider value={{ dark, colors, themePreference, setThemePreference }}>
       {children}
     </ThemeContext.Provider>
   );

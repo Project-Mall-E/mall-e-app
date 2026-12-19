@@ -146,6 +146,8 @@ const ProductCard = memo(function ProductCard({
           {product.tags.slice(0, 2).map(tag => (
             <Pressable
               key={tag}
+              accessibilityRole="button"
+              accessibilityLabel={`Search for ${tag}`}
               style={s.tag}
               onPress={() => onTagPress?.(tag)}
             >
@@ -214,6 +216,8 @@ const makeStyles = (
       borderRadius: 16,
       borderCurve: 'continuous',
       backgroundColor: 'rgba(80, 80, 80, 0.55)',
+      borderWidth: 1.5,
+      borderColor: 'rgba(255, 255, 255, 0.85)',
       justifyContent: 'center',
       alignItems: 'center',
     },

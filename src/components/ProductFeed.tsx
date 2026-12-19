@@ -1,5 +1,5 @@
 // src/components/ProductFeed.tsx - TikTok-style snap scrolling
-import React, { memo, useCallback, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -14,13 +14,16 @@ import {
   ListRenderItemInfo,
 } from 'react-native';
 import { Image } from 'expo-image';
+import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Product } from '../types';
 import { useTheme } from '../context/ThemeContext';
+import { useUser } from '../context/UserContext';
 import StoreFollowButton from './StoreFollowButton';
 
-const SLIDE_DOT_MAX = 6;
+export const SWIPE_HINT_KEY = 'explore_swipe_hint_seen';
 
 const getProductImages = (item: Product) => {
   const links = item.item_image_links?.filter(Boolean) ?? [];
@@ -65,6 +68,9 @@ const ProductCard: React.FC<{
 }> = ({ item, slideWidth, slideHeight, bottomInset, onProductPress, onTagPress }) => {
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const images = getProductImages(item);
+  const { isFavorite, toggleFavorite } = useUser();
+  const favorite = isFavorite(item);
+  const onHeartPress = useCallback(() => toggleFavorite(item), [item, toggleFavorite]);
 
   const handleImageScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const offsetX = event.nativeEvent.contentOffset.x;
@@ -145,22 +151,21 @@ const ProductCard: React.FC<{
           ) : null}
           {images.length > 1 ? (
             <View style={styles.pagination}>
-              {images.slice(0, SLIDE_DOT_MAX).map((_, index) => (
-                <View
-                  key={`${item.item_link}-dot-${index}`}
-                  style={[
-                    styles.dot,
-                    index === activeImageIndex ? styles.dotActive : null,
-                  ]}
-                />
-              ))}
-              {images.length > SLIDE_DOT_MAX ? (
-                <Text style={styles.paginationText}>
-                  {activeImageIndex + 1}/{images.length}
-                </Text>
-              ) : null}
+              <Ionicons name="images-outline" size={14} color="#FFF" />
+              <Text style={styles.paginationText}>
+                {activeImageIndex + 1} / {images.length} photos
+              </Text>
             </View>
           ) : null}
+        </Pressable>
+        <Pressable
+          style={[styles.heartButton, { bottom: bottomInset }]}
+          onPress={onHeartPress}
+          accessibilityRole="button"
+          accessibilityLabel={favorite ? 'Remove from favorites' : 'Save to favorites'}
+          hitSlop={8}
+        >
+          <Ionicons name={favorite ? 'heart' : 'heart-outline'} size={28} color={favorite ? '#FF3B30' : '#FFF'} />
         </Pressable>
       </View>
     </View>
@@ -186,6 +191,22 @@ const ProductFeed: React.FC<ProductFeedProps> = ({
 
   const flatListRef = useRef<FlatList>(null);
   const [_currentIndex, setCurrentIndex] = useState(0);
+  const [showHint, setShowHint] = useState(false);
+  const hintDismissed = useRef(false);
+
+  useEffect(() => {
+    let alive = true;
+    AsyncStorage.getItem(SWIPE_HINT_KEY)
+      .then(seen => { if (alive && !seen && !hintDismissed.current) setShowHint(true); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  const dismissHint = useCallback(() => {
+    hintDismissed.current = true;
+    setShowHint(false);
+    AsyncStorage.setItem(SWIPE_HINT_KEY, '1').catch(() => {});
+  }, []);
 
   const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
     if (viewableItems.length > 0) setCurrentIndex(viewableItems[0].index || 0);
@@ -247,7 +268,18 @@ const ProductFeed: React.FC<ProductFeedProps> = ({
           index,
         })}
         refreshControl={refreshControl}
+        onScrollBeginDrag={dismissHint}
       />
+      {showHint && products.length > 1 ? (
+        <Pressable
+          style={[styles.hint, { bottom: bottomInset + 96 }]}
+          onPress={dismissHint}
+          accessibilityLabel="Dismiss swipe hint"
+        >
+          <Ionicons name="chevron-up" size={18} color="#FFF" />
+          <Text style={styles.hintText}>Swipe up for the next product</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 };
@@ -257,7 +289,7 @@ const styles = StyleSheet.create({
   slide: { position: 'relative' },
   imageContainer: { flex: 1, position: 'relative' },
   productImage: { width: '100%', height: '100%' },
-  gradient: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '65%' },
+  gradient: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '70%' },
   pagination: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -270,15 +302,30 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderCurve: 'continuous',
   },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255,255,255,0.4)',
+  paginationText: { color: '#FFF', fontSize: 12, fontWeight: '600' },
+  heartButton: {
+    position: 'absolute',
+    right: 16,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  dotActive: { backgroundColor: '#FFF' },
-  paginationText: { color: '#FFF', fontSize: 12, fontWeight: '600', marginLeft: 4 },
-  productInfo: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 20 },
+  hint: {
+    position: 'absolute',
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 20,
+  },
+  hintText: { color: '#FFF', fontSize: 14, fontWeight: '600' },
+  productInfo: { position: 'absolute', bottom: 0, left: 0, right: 80, paddingLeft: 20 },
   productName: { fontSize: 22, fontWeight: '700', color: '#FFF', marginBottom: 6, lineHeight: 26 },
   productPrice: { fontSize: 18, fontWeight: '700', color: '#FFF', marginBottom: 10 },
   tagsContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
