@@ -288,7 +288,7 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
     listCount: { fontSize: 14, marginTop: 2 },
     deleteButton: { padding: 4 },
     listsContainer: { flex: 1, paddingHorizontal: 16 },
-    listsContent: { flexGrow: 1 },
+    listsContent: { flexGrow: 1, paddingTop: 16 },
     createListButton: {
       padding: 20,
       borderRadius: 12,

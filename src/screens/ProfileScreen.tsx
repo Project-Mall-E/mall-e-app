@@ -546,7 +546,7 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
     },
     contentArea: {
       flex: 1,
-      backgroundColor: colors.surface,
+      backgroundColor: colors.background,
     },
     pagerScroll: {
       flex: 1,
