@@ -1,6 +1,6 @@
 // src/screens/HomeScreen.tsx
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, TextInput, Animated } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import ProductGrid from '../components/ProductGrid';
 import EmptyState from '../components/EmptyState';
 import FilterModal from '../components/FilterModal';
+import SearchBar, { SEARCH_BAR_HEIGHT } from '../components/SearchBar';
 import { useProducts } from '../hooks/useProducts';
 import { useUser } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
@@ -20,7 +21,6 @@ const HEADER_TOP_PAD = 8;
 const TITLE_ROW_HEIGHT = 40;
 const SEARCH_GAP = 12;
 const SEARCH_FILTER_GAP = 8;
-const SEARCH_BAR_HEIGHT = 48;
 const FILTER_BUTTON_SIZE = 48;
 const HEADER_BOTTOM_PAD = 12;
 const COLLAPSE_HEIGHT =
@@ -31,14 +31,13 @@ const HomeScreen = () => {
   const navigation = useNavigation<NavigationProp>();
   const { subscribedStores } = useUser();
   const { searchProducts, loading, refreshing, refreshProducts, products } = useProducts();
-  const { colors, dark } = useTheme();
+  const { colors } = useTheme();
   const [showFilter, setShowFilter] = useState(false);
   const [selectedStores, setSelectedStores] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const scrollY = useRef(new Animated.Value(0)).current;
 
   const queryActive = searchQuery.trim() !== '';
-  const searchPillBg = dark ? colors.surfaceRaised : colors.inputBg;
 
   const headerFadeStyle = useMemo(
     () => ({
@@ -115,24 +114,7 @@ const HomeScreen = () => {
         </View>
 
         <View style={styles.searchRow}>
-          <View style={[styles.searchContainer, { backgroundColor: searchPillBg }]}>
-            <Ionicons name="search" size={20} color={colors.textSecondary} style={styles.searchIcon} />
-            <TextInput
-              style={[styles.searchInput, { color: colors.inputText }]}
-              placeholder="Search products in your stores..."
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              placeholderTextColor={colors.textSecondary}
-              returnKeyType="search"
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-            {queryActive ? (
-              <Pressable onPress={() => setSearchQuery('')} style={styles.clearButton} hitSlop={8}>
-                <Ionicons name="close-circle" size={22} color={colors.textSecondary} />
-              </Pressable>
-            ) : null}
-          </View>
+          <SearchBar value={searchQuery} onChangeText={setSearchQuery} placeholder="Search your stores" />
 
           <Pressable
             style={[
@@ -232,23 +214,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
   filterBadgeText: { fontSize: 10, fontWeight: '700' },
-  searchContainer: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    height: SEARCH_BAR_HEIGHT,
-    paddingHorizontal: 16,
-    borderRadius: 24,
-  },
-  searchIcon: { marginRight: 10 },
-  searchInput: {
-    flex: 1,
-    fontSize: 16,
-    lineHeight: 22,
-    paddingVertical: 0,
-    margin: 0,
-  },
-  clearButton: { padding: 4 },
 });
 
 export default HomeScreen;

@@ -5,7 +5,6 @@ import {
   Text,
   StyleSheet,
   Pressable,
-  TextInput,
   ScrollView,
   ActivityIndicator,
   RefreshControl,
@@ -17,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useProducts } from '../hooks/useProducts';
 import { useSupabaseProductSearch } from '../hooks/useSupabaseProductSearch';
 import { useUser } from '../context/UserContext';
+import SearchBar from '../components/SearchBar';
 import { useTheme, lightColors } from '../context/ThemeContext';
 import EmptyState from '../components/EmptyState';
 import DiscoverySection from '../components/DiscoverySection';
@@ -132,7 +132,7 @@ const SearchScreen = () => {
   const navigation = useNavigation<NavigationProp>();
   const { subscribedStores, toggleStoreSubscription } = useUser();
   const { products, getAllStores, loading, refreshProducts } = useProducts();
-  const { colors, dark } = useTheme();
+  const { colors } = useTheme();
   const [activeFilter, setActiveFilter] = useState<FilterType>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [discoveryShuffleKey, setDiscoveryShuffleKey] = useState(0);
@@ -208,7 +208,6 @@ const SearchScreen = () => {
   ]);
 
   const queryActive = searchQuery.trim() !== '';
-  const searchPillBg = dark ? colors.surfaceRaised : colors.inputBg;
 
   const listHeader = useMemo(() => {
     if (activeFilter !== 'all') return null;
@@ -322,24 +321,7 @@ const SearchScreen = () => {
       ) : null}
 
       <View style={[styles.searchWrapper, { backgroundColor: colors.background }]}>
-        <View style={[styles.searchContainer, { backgroundColor: searchPillBg }]}>
-          <Ionicons name="search" size={20} color={colors.textTertiary} style={styles.searchIcon} />
-          <TextInput
-            style={[styles.searchInput, { color: colors.text }]}
-            placeholder="Search for products across all stores..."
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            placeholderTextColor={colors.textTertiary}
-            returnKeyType="search"
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          {queryActive ? (
-            <Pressable onPress={() => setSearchQuery('')} style={styles.clearButton} hitSlop={8}>
-              <Ionicons name="close-circle" size={22} color={colors.textTertiary} />
-            </Pressable>
-          ) : null}
-        </View>
+        <SearchBar value={searchQuery} onChangeText={setSearchQuery} placeholder="Search all stores" />
       </View>
 
       {queryActive ? (
@@ -428,17 +410,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   header: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 8 },
   title: { fontSize: 28, fontWeight: '700', letterSpacing: 0.3 },
-  searchWrapper: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 },
-  searchContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 26,
-  },
-  searchIcon: { marginRight: 10 },
-  searchInput: { flex: 1, fontSize: 13, minHeight: 24 },
-  clearButton: { padding: 4 },
+  searchWrapper: { flexDirection: 'row', paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12 },
   filterContainer: { paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   filterScrollContent: { paddingHorizontal: 16, gap: 8 },
   filterPill: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20 },
