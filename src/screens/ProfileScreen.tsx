@@ -34,6 +34,18 @@ import ProfileStoresSection from '../components/ProfileStoresSection';
 
 type ProfileTab = ProfileSavedContentTab | 'stores';
 const TAB_ORDER: ProfileTab[] = ['lists', 'favorites', 'stores'];
+const TAB_META: Record<
+  ProfileTab,
+  {
+    label: string;
+    icon: React.ComponentProps<typeof Ionicons>['name'];
+    iconOutline: React.ComponentProps<typeof Ionicons>['name'];
+  }
+> = {
+  lists: { label: 'Lists', icon: 'bookmark', iconOutline: 'bookmark-outline' },
+  favorites: { label: 'Favorites', icon: 'heart', iconOutline: 'heart-outline' },
+  stores: { label: 'Stores', icon: 'storefront', iconOutline: 'storefront-outline' },
+};
 
 const MAX_USERNAME_LENGTH = 50;
 const MAX_NAME_LENGTH = 100;
@@ -271,6 +283,7 @@ export default function ProfileScreen() {
           onPress={() => setMenuOpen(true)}
           style={s.iconButton}
           accessibilityLabel="Open profile menu"
+          accessibilityRole="button"
         >
           <Ionicons name="menu" size={26} color={colors.text} />
         </Pressable>
@@ -301,40 +314,28 @@ export default function ProfileScreen() {
         <Text style={s.username}>{usernameLine}</Text>
       </View>
 
-      <View style={s.subTabRow}>
-        <Pressable
-          onPress={() => goToTab('lists')}
-          style={[s.subTab, savedTab === 'lists' && s.subTabActive]}
-          accessibilityLabel="Lists"
-        >
-          <Ionicons
-            name={savedTab === 'lists' ? 'bookmark' : 'bookmark-outline'}
-            size={26}
-            color={savedTab === 'lists' ? colors.text : colors.textSecondary}
-          />
-        </Pressable>
-        <Pressable
-          onPress={() => goToTab('favorites')}
-          style={[s.subTab, savedTab === 'favorites' && s.subTabActive]}
-          accessibilityLabel="Favorites"
-        >
-          <Ionicons
-            name={savedTab === 'favorites' ? 'heart' : 'heart-outline'}
-            size={26}
-            color={savedTab === 'favorites' ? colors.text : colors.textSecondary}
-          />
-        </Pressable>
-        <Pressable
-          onPress={() => goToTab('stores')}
-          style={[s.subTab, savedTab === 'stores' && s.subTabActive]}
-          accessibilityLabel="Stores"
-        >
-          <Ionicons
-            name={savedTab === 'stores' ? 'storefront' : 'storefront-outline'}
-            size={26}
-            color={savedTab === 'stores' ? colors.text : colors.textSecondary}
-          />
-        </Pressable>
+      <View style={s.subTabRow} accessibilityRole="tablist">
+        {TAB_ORDER.map(tab => {
+          const selected = savedTab === tab;
+          const { label, icon, iconOutline } = TAB_META[tab];
+          return (
+            <Pressable
+              key={tab}
+              onPress={() => goToTab(tab)}
+              style={[s.subTab, selected && s.subTabActive]}
+              accessibilityRole="tab"
+              accessibilityLabel={label}
+              accessibilityState={{ selected }}
+            >
+              <Ionicons
+                name={selected ? icon : iconOutline}
+                size={22}
+                color={selected ? colors.tabActive : colors.textSecondary}
+              />
+              <Text style={[s.subTabLabel, selected && s.subTabLabelActive]}>{label}</Text>
+            </Pressable>
+          );
+        })}
       </View>
 
       <View
@@ -474,7 +475,7 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
       paddingVertical: 4,
     },
     topBarSpacer: { flex: 1 },
-    iconButton: { padding: 8 },
+    iconButton: { padding: 12, minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
     identityBlock: {
       alignItems: 'center',
       paddingTop: 8,
@@ -517,22 +518,31 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
     },
     subTabRow: {
       flexDirection: 'row',
-      justifyContent: 'center',
-      alignItems: 'center',
-      gap: 48,
-      paddingBottom: 12,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border,
     },
     subTab: {
-      paddingVertical: 8,
-      paddingHorizontal: 16,
+      flex: 1,
+      minHeight: 56,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 2,
+      paddingVertical: 6,
       borderBottomWidth: 3,
       borderBottomColor: 'transparent',
-      marginBottom: -12,
     },
     subTabActive: {
-      borderBottomColor: colors.text,
+      borderBottomColor: colors.tabActive,
+      backgroundColor: colors.surfaceRaised,
+    },
+    subTabLabel: {
+      fontSize: 13,
+      fontWeight: '500',
+      color: colors.textSecondary,
+    },
+    subTabLabelActive: {
+      fontWeight: '700',
+      color: colors.tabActive,
     },
     contentArea: {
       flex: 1,
