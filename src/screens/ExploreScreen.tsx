@@ -13,6 +13,11 @@ import { RootStackParamList, Product } from '../types';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
+/**
+ * Explore has no title on purpose: the feed is a full-bleed, full-screen pager
+ * (one product per page) and a header would cut every page. The filter button
+ * floats over the feed instead.
+ */
 const ExploreScreen = () => {
   const { navigate } = useNavigation<NavigationProp>();
   const { products } = useProducts();

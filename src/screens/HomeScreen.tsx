@@ -12,12 +12,12 @@ import { useProducts } from '../hooks/useProducts';
 import { useUser } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
 import { RootStackParamList, Product } from '../types';
+import { HEADER_TOP_PAD, HEADER_TITLE_ROW_HEIGHT } from '../navigation/ScreenHeader';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 /** Fixed collapse region (title row + search) for scroll-hide. */
-const HEADER_TOP_PAD = 8;
-const TITLE_ROW_HEIGHT = 40;
+const TITLE_ROW_HEIGHT = HEADER_TITLE_ROW_HEIGHT;
 const SEARCH_GAP = 12;
 const SEARCH_FILTER_GAP = 8;
 const SEARCH_BAR_HEIGHT = 48;

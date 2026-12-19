@@ -19,6 +19,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import Toast from 'react-native-toast-message';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import ScreenHeader from '../navigation/ScreenHeader';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -277,17 +278,19 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={s.screen} edges={['top']}>
-      <View style={s.topBar}>
-        <View style={s.topBarSpacer} />
-        <Pressable
-          onPress={() => setMenuOpen(true)}
-          style={s.iconButton}
-          accessibilityLabel="Open profile menu"
-          accessibilityRole="button"
-        >
-          <Ionicons name="menu" size={26} color={colors.text} />
-        </Pressable>
-      </View>
+      <ScreenHeader
+        title="Profile"
+        right={
+          <Pressable
+            onPress={() => setMenuOpen(true)}
+            style={s.iconButton}
+            accessibilityLabel="Open profile menu"
+            accessibilityRole="button"
+          >
+            <Ionicons name="menu" size={26} color={colors.text} />
+          </Pressable>
+        }
+      />
 
       <View style={s.identityBlock}>
         <Pressable
@@ -484,14 +487,6 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
       flex: 1,
       backgroundColor: colors.background,
     },
-    topBar: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'flex-end',
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-    },
-    topBarSpacer: { flex: 1 },
     iconButton: { padding: 12, minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
     identityBlock: {
       alignItems: 'center',

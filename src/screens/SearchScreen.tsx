@@ -11,6 +11,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import ScreenHeader from '../navigation/ScreenHeader';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
@@ -315,11 +316,7 @@ const SearchScreen = () => {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      {queryActive ? (
-        <View style={[styles.header, { backgroundColor: colors.background }]}>
-          <Text style={[styles.title, { color: colors.text }]}>Search</Text>
-        </View>
-      ) : null}
+      <ScreenHeader title="Search" />
 
       <View style={[styles.searchWrapper, { backgroundColor: colors.background }]}>
         <View style={[styles.searchContainer, { backgroundColor: searchPillBg }]}>
@@ -426,8 +423,6 @@ const SearchScreen = () => {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   flex: { flex: 1 },
-  header: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 8 },
-  title: { fontSize: 28, fontWeight: '700', letterSpacing: 0.3 },
   searchWrapper: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 },
   searchContainer: {
     flexDirection: 'row',
