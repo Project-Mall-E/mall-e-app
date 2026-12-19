@@ -99,7 +99,7 @@ export default function ProfileScreen() {
   const usernameLine = useMemo(() => {
     const u = username.trim();
     if (u.length > 0) return `@${u}`;
-    return profile?.username?.trim() ? `@${profile.username.trim()}` : '@username';
+    return profile?.username?.trim() ? `@${profile.username.trim()}` : null;
   }, [username, profile?.username]);
 
   const avatarSource = useMemo(() => {
@@ -308,10 +308,27 @@ export default function ProfileScreen() {
             <View style={s.avatarLoadingOverlay}>
               <ActivityIndicator color={colors.inverseText} />
             </View>
-          ) : null}
+          ) : (
+            <View style={s.avatarBadge}>
+              <Ionicons name="camera" size={16} color={colors.inverseText} />
+            </View>
+          )}
         </Pressable>
         <Text style={s.displayName}>{displayName}</Text>
-        <Text style={s.username}>{usernameLine}</Text>
+        {usernameLine ? (
+          <Text style={s.username}>{usernameLine}</Text>
+        ) : (
+          <Text style={s.username}>Add a username so friends can find you</Text>
+        )}
+        <Pressable
+          onPress={openEditFromMenu}
+          style={({ pressed }) => [s.editButton, pressed && s.avatarPressablePressed]}
+          accessibilityRole="button"
+          accessibilityLabel="Edit profile"
+        >
+          <Ionicons name="create-outline" size={18} color={colors.tabActive} />
+          <Text style={s.editButtonText}>Edit profile</Text>
+        </Pressable>
       </View>
 
       <View style={s.subTabRow} accessibilityRole="tablist">
@@ -491,6 +508,28 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
       borderCurve: 'continuous',
       overflow: 'hidden',
     },
+    avatarBadge: {
+      position: 'absolute',
+      right: 6,
+      bottom: 6,
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      backgroundColor: colors.tabActive,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    editButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      minHeight: 44,
+      paddingHorizontal: 16,
+      borderRadius: 22,
+      borderWidth: 1,
+      borderColor: colors.tabActive,
+    },
+    editButtonText: { fontSize: 15, fontWeight: '600', color: colors.tabActive },
     avatarPressablePressed: {
       opacity: 0.85,
     },
