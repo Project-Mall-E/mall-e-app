@@ -71,7 +71,21 @@ const HomeScreen = () => {
     return list;
   }, [products, subscribedStores, selectedStores, searchQuery, queryActive, searchProducts]);
 
-  const emptyComponent = queryActive ? (
+  const followsNoStores = subscribedStores.length === 0;
+
+  const goToSearch = useCallback(() => {
+    navigation.navigate('MainTabs', { screen: 'Search' });
+  }, [navigation]);
+
+  const emptyComponent = followsNoStores ? (
+    <EmptyState
+      icon="storefront-outline"
+      title="Follow a store to fill your Home"
+      hint="Home shows products from the stores you follow. Find stores in Search."
+      actionLabel="Discover stores"
+      onAction={goToSearch}
+    />
+  ) : queryActive ? (
     <EmptyState
       icon="search-outline"
       title={`No products match "${searchQuery.trim()}"`}
@@ -81,9 +95,7 @@ const HomeScreen = () => {
     />
   ) : undefined;
 
-  const handleTagPress = useCallback((_tag: string) => {
-    navigation.navigate('MainTabs', { screen: 'Search' });
-  }, [navigation]);
+  const handleTagPress = useCallback((_tag: string) => goToSearch(), [goToSearch]);
 
   const handleProductPress = useCallback((product: Product) => {
     navigation.navigate('ProductDetail', { product });
