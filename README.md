@@ -7,9 +7,9 @@ A React Native mobile shopping app that displays products from multiple clothing
 
 - **Authentication**: Email/password sign-up and sign-in via Supabase; email confirmation; profile (username, first name, last name) stored in a secure `profiles` table
 - **Home Screen**: View products from stores you're subscribed to
-- **Explore Screen**: Discover products with a selector to browse by stores or by curated public lists; snap-up layout and refreshed product grid
-- **Search Tab**: Search across **stores** and **products** with filter chips (All, Stores, Products); subscribe to stores from results
-- **Favorites**: Save products and organize them into custom lists
+- **Explore Screen**: Discover products in a full-screen feed, one product per page. A filter button lets you pick stores
+- **Search Tab**: Search across **stores** and **products**; subscribe to stores from results
+- **Favorites and lists**: Save products and organize them into custom lists. They live in the Profile tab, under the Lists, Favorites and Stores sections
 - **Profile**: View and edit your profile; sign out
 - **Product Details**: View detailed product information and open store links
 - **Store Subscriptions**: Subscribe/unsubscribe from stores to personalize your feed
@@ -19,7 +19,7 @@ A React Native mobile shopping app that displays products from multiple clothing
 Before you begin, make sure you have these installed:
 
 ### Required for Everyone:
-- **Node.js** (v18 or higher): [Download here](https://nodejs.org/)
+- **Node.js** (v20.19.4 or higher; this is what the React Native version in use needs): [Download here](https://nodejs.org/)
 - **Git**: [Download here](https://git-scm.com/)
 
 ### For native iOS/Android (Expo Developer Builds):
@@ -31,7 +31,7 @@ This app uses **Expo Developer Builds** (a custom dev client), not Expo Go. You 
 ## Quick start (run the project)
 
 ```bash
-cd mall-e-app
+cd mall-e-app        # the folder name is mall-e-app if you cloned with the default name
 npm install          # Install dependencies (includes postinstall patches)
 npm run web          # Run in browser (no native setup required)
 # Or for native:
@@ -74,7 +74,7 @@ The app uses **Supabase** for authentication (email/password) and for storing us
 ### How authentication works
 
 - **Sign up**: Users enter email, password, username, first name, and last name. A confirmation email is sent (if enabled in Supabase). After they open the link (which deep-links back into the app), they are signed in and a row is created in the `profiles` table via a database trigger.
-- **Sign in**: Email and password; on success the app shows the main tabs (Home, Explore, Favorites, Profile).
+- **Sign in**: Email and password; on success the app shows the main tabs (Home, Explore, Search, Profile).
 - **Session**: Stored in AsyncStorage and restored on app launch. Deep links from confirmation emails are handled so tapping the link opens the app and completes sign-in.
 - **Profile**: Stored in Supabase `profiles` with RLS so users can only read/update their own row. The Profile tab lets users edit username, first name, last name and sign out.
 
@@ -82,26 +82,30 @@ Supabase dashboard setup (Auth providers, redirect URLs, `profiles` table, RLS, 
 
 ## Project Structure
 ```markdown
-mall-e/
-   ├── mall-e-app/                  # React Native mobile app
-   │       ├── src/
-   │       │   ├── components/      # Reusable UI components
-   │       │   ├── context/         # React Context (state management)
-   │       │   ├── data/            # Local app data assets
-   │       │   ├── hooks/           # Custom React hooks
-   │       │   ├── navigation/      # Navigation configuration
-   │       │   ├── screens/         # App screens
-   │       │   └── types/           # TypeScript type definitions
-   │       ├── .agents/             # Agent skills (React Native best practices)
-   │       ├── App.tsx              # Root component
-   │       └── package.json
-   └── scripts/
-          └── ...                        # Project automation scripts
+mall-e-app/
+   ├── src/
+   │   ├── components/      # Reusable UI components
+   │   ├── config/          # App configuration (for example app links)
+   │   ├── context/         # React Context (state management)
+   │   ├── data/            # Local app data assets
+   │   ├── hooks/           # Custom React hooks
+   │   ├── lib/             # Helpers and the Supabase client
+   │   ├── navigation/      # Navigation configuration
+   │   ├── screens/         # App screens
+   │   ├── testUtils/       # Shared test helpers
+   │   ├── types/           # TypeScript type definitions
+   │   └── utils/           # Small helper functions
+   ├── supabase/            # Supabase migrations and edge functions
+   ├── scripts/             # Project scripts (agent skills sync, pre-commit review)
+   ├── .agents/             # Agent skills (React Native best practices)
+   ├── .github/             # CI workflows
+   ├── App.tsx              # Root component
+   └── package.json
 ```
 
 ## Agent skills (AI-assisted development)
 
-The repo includes React Native best-practice guidelines in `.agents/react-native-skills/` so that AI coding agents (e.g. Cursor, OpenCode) follow shared rules when building or refactoring code. The content is synced from [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills).
+The repo includes React Native best-practice guidelines in `.agents/skills/react-native-skills/` so that AI coding agents (e.g. Cursor, OpenCode) follow shared rules when building or refactoring code. The content is synced from [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills).
 
 **To update the agent skills** when the upstream repo adds or changes rules, run from the project root:
 
@@ -147,9 +151,9 @@ npm install
 
 ### Git hooks (Lefthook)
 
-Pre-commit hooks run checks before each commit so broken code is not committed. They use **TypeScript** (typecheck), **ESLint**, **Stylelint**, and **cspell** (spelling). All of these tools are installed as dev dependencies when you run `npm install`, so the hooks never prompt to install packages.
+Pre-commit hooks run checks before each commit so broken code is not committed. They use **TypeScript** (typecheck), **ESLint**, **cspell** (spelling), **CodeRabbit** (AI review) and the **tests**. All of these tools are installed as dev dependencies when you run `npm install`, so the hooks never prompt to install packages.
 
-**Installation (all platforms):** No extra steps. When you run `npm install` in `mall-e-app` (Step 3 above), the `prepare` script automatically runs `lefthook install` and installs the Git hooks. This works the same on Linux, Mac, and Windows.
+**Installation (all platforms):** No extra steps. When you run `npm install` in `mall-e-app` (Step 2 above), the `prepare` script automatically runs `lefthook install` and installs the Git hooks. This works the same on Linux, Mac, and Windows.
 
 **Verify hooks are installed:** Run `npx lefthook install`. It should complete without errors.
 
@@ -279,7 +283,7 @@ npm install --save-dev <package-name>
 
 - This happens when `react` and the React version used by React Native get out of sync.
 - Fix: run `npx expo install --fix` to align versions.
-- If the error persists, ensure `package.json` does not use a newer React than Expo supports (e.g. for SDK 54, React is pinned to 19.1.4). Do not use a loose range like `^19.1.0` for `react`/`react-dom` if it pulls in a different minor version.
+- If the error persists, ensure `package.json` does not use a newer React than Expo supports (e.g. this SDK pins React to 19.2.0). Do not use a loose range like `^19.1.0` for `react`/`react-dom` if it pulls in a different minor version.
 
 **Peer dependency conflicts or “npm install” fails:**
 
@@ -331,8 +335,8 @@ npx expo start --clear
 **Symptom:** Search always shows “No products found” or a search error for signed-in users.
 
 **Fix:**
-- Apply migrations that define/update `public.search_products` (see `supabase/migrations/20260320120000_search_products.sql`, `20260321120000_search_products_fts_relax.sql`, and `20260321140000_search_products_or_rank.sql`) via Supabase CLI or the SQL editor.
-- Grant `EXECUTE` on `search_products` to `authenticated` (included in those migrations).
+- Make sure the `public.search_products` function exists in your Supabase project. Its SQL is not in `supabase/migrations/`, so ask the team for the current definition and apply it with the Supabase CLI or the SQL editor.
+- Grant `EXECUTE` on `search_products` to `authenticated`.
 - Search includes a row if **any** query word matches (substring on name, descriptions, store, tags, plus per-word English FTS on `search_vector`). Results are ordered by **how many words matched** (all words first), then **full-query FTS rank**, then **single-word rows in query order** (e.g. for `white jeans`, “white-only” before “jeans-only”), then overlap score.
 
 ### npm install fails
@@ -395,6 +399,10 @@ This app does **not** use Expo Go; it uses Expo Developer Builds. If you see com
 npm install        # Install dependencies (run after clone or when package.json changes)
 npm start          # Start Metro dev server (for dev builds / web)
 npm run web        # Run in web browser (no native build)
+npm test           # Run the Jest tests
+npm run typecheck  # Type-check with tsc
+npm run lint       # Lint with Expo ESLint
+npm run update:agent-skills  # Sync the agent skills
 npx expo run:ios     # Build and run on iOS simulator (Mac only, developer build)
 npx expo run:android # Build and run on Android emulator (developer build)
 
@@ -425,15 +433,14 @@ Test files sit next to the code as `*.test.ts(x)`. The same command runs in the 
 
 ### Quick Feature Test Checklist:
 
-- [ ] **Home Screen**: Shows products from subscribed stores (default: AmericanEagle)
-- [ ] **Explore tab**: Select "Stores" or "Lists" to browse; store chips and product grid
-- [ ] **Search tab**: Type to search; filter by All / Stores / Products; subscribe to stores from results
+- [ ] **Home Screen**: Shows products from subscribed stores (a new user starts subscribed to AmericanEagle)
+- [ ] **Explore tab**: Scroll the full-screen feed; use the filter button to pick stores
+- [ ] **Search tab**: Type to search; see store and product results; subscribe to stores from results
 - [ ] **Tap product**: Opens Product Detail screen
 - [ ] **Heart icon**: Adds/removes from favorites
-- [ ] **Store chips**: Tap to filter by store
 - [ ] **Subscribe button**: Toggle store subscription
-- [ ] **Favorites tab**: View hearted products
-- [ ] **Lists**: Create a new list, add products to it
+- [ ] **Profile tab, Favorites section**: View hearted products
+- [ ] **Profile tab, Lists section**: Create a new list, add products to it
 - [ ] **Product Detail**: "View on [Store]" opens store link
 - [ ] **Auth**: Sign up (with email confirmation), sign in, Profile tab (edit profile, sign out)
 ---
@@ -461,7 +468,7 @@ Test files sit next to the code as `*.test.ts(x)`. The same command runs in the 
 - **React Native**: Mobile framework
 - **Expo**: Development tooling
 - **TypeScript**: Type safety
-- **React Navigation**: Screen navigation (tabs: Home, Explore, Search, Favorites, Profile)
+- **React Navigation**: Screen navigation (tabs: Home, Explore, Search, Profile)
 - **ThemeContext**: Shared UI color tokens for screens and components
 - **Supabase**: Authentication and user profiles (email/password, RLS)
 - **AsyncStorage**: Local data persistence (session, favorites, lists)
