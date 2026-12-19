@@ -9,24 +9,27 @@ import ProductGrid from '../components/ProductGrid';
 import Logo from '../components/Logo';
 import EmptyState from '../components/EmptyState';
 import FilterModal from '../components/FilterModal';
-import SearchBar, { SEARCH_BAR_HEIGHT } from '../components/SearchBar';
+import SearchBar from '../components/SearchBar';
 import { useProducts } from '../hooks/useProducts';
 import { useUser } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
 import { RootStackParamList, Product } from '../types';
 import { HEADER_TOP_PAD, HEADER_TITLE_ROW_HEIGHT } from '../navigation/ScreenHeader';
+import {
+  COLLAPSE_RANGE,
+  HEADER_COLLAPSED_HEIGHT,
+  HEADER_FULL_HEIGHT,
+  HEADER_SIDE_PAD,
+  LOGO_MARK_SIZE,
+  MARK_GAP,
+  SEARCH_TOP_COLLAPSED,
+  SEARCH_TOP_FULL,
+} from './homeHeaderMotion';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
-/** Fixed collapse region (title row + search) for scroll-hide. */
-const TITLE_ROW_HEIGHT = HEADER_TITLE_ROW_HEIGHT;
-const SEARCH_GAP = 12;
 const SEARCH_FILTER_GAP = 8;
 const FILTER_BUTTON_SIZE = 48;
-const HEADER_BOTTOM_PAD = 12;
-const COLLAPSE_HEIGHT =
-  HEADER_TOP_PAD + TITLE_ROW_HEIGHT + SEARCH_GAP + SEARCH_BAR_HEIGHT + HEADER_BOTTOM_PAD;
-const COLLAPSE_HIDE_RANGE = COLLAPSE_HEIGHT + 24;
 
 const HomeScreen = () => {
   const navigation = useNavigation<NavigationProp>();
@@ -40,21 +43,35 @@ const HomeScreen = () => {
 
   const queryActive = searchQuery.trim() !== '';
 
-  const headerFadeStyle = useMemo(
-    () => ({
-      opacity: scrollY.interpolate({
-        inputRange: [0, COLLAPSE_HIDE_RANGE],
+  const range = [0, COLLAPSE_RANGE];
+  const headerMotion = useMemo(() => {
+    const between = (from: number, to: number) =>
+      scrollY.interpolate({ inputRange: range, outputRange: [from, to], extrapolate: 'clamp' });
+    return {
+      height: between(HEADER_FULL_HEIGHT, HEADER_COLLAPSED_HEIGHT),
+      wordmarkOpacity: scrollY.interpolate({
+        inputRange: [0, COLLAPSE_RANGE * 0.5],
         outputRange: [1, 0],
         extrapolate: 'clamp',
       }),
-    }),
-    [scrollY]
-  );
+      markOpacity: scrollY.interpolate({
+        inputRange: [COLLAPSE_RANGE * 0.5, COLLAPSE_RANGE],
+        outputRange: [0, 1],
+        extrapolate: 'clamp',
+      }),
+      markTranslateX: between(-12, 0),
+      searchTop: between(SEARCH_TOP_FULL, SEARCH_TOP_COLLAPSED),
+      searchLeft: between(HEADER_SIDE_PAD, HEADER_SIDE_PAD + LOGO_MARK_SIZE + MARK_GAP),
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scrollY]);
 
+  // The header's height and the search bar's width cannot use the native driver,
+  // so the scroll event drives the JS thread. The header is small, so this stays smooth.
   const onScroll = useMemo(
     () =>
       Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
-        useNativeDriver: true,
+        useNativeDriver: false,
       }),
     [scrollY]
   );
@@ -101,51 +118,72 @@ const HomeScreen = () => {
     navigation.navigate('ProductDetail', { product });
   }, [navigation]);
 
-  const listHeaderComponent = (
+  // Takes the header's place at the top of the list so the first rows start below it.
+  const listHeaderSpacer = <View style={{ height: HEADER_FULL_HEIGHT }} />;
+
+  const stickyHeader = (
     <Animated.View
+      testID="home-sticky-header"
       style={[
-        styles.listHeader,
-        { backgroundColor: colors.background, borderBottomColor: colors.border },
-        headerFadeStyle,
+        styles.stickyHeader,
+        { backgroundColor: colors.background, borderBottomColor: colors.border, height: headerMotion.height },
       ]}
     >
-      <View style={styles.collapseContent}>
-        <View style={styles.headerRow}>
-          <Logo variant="wordmark" beta height={32} />
-        </View>
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.wordmarkRow, { opacity: headerMotion.wordmarkOpacity }]}
+      >
+        <Logo variant="wordmark" beta height={32} />
+      </Animated.View>
 
-        <View style={styles.searchRow}>
-          <SearchBar value={searchQuery} onChangeText={setSearchQuery} placeholder="Search your stores" />
+      <Animated.View
+        testID="home-header-mark"
+        pointerEvents="none"
+        style={[
+          styles.markSlot,
+          { opacity: headerMotion.markOpacity, transform: [{ translateX: headerMotion.markTranslateX }] },
+        ]}
+      >
+        <Logo variant="mark" height={LOGO_MARK_SIZE} />
+      </Animated.View>
 
-          <Pressable
-            style={[
-              styles.filterButton,
-              { backgroundColor: colors.surface },
-              selectedStores.length > 0 && { backgroundColor: colors.tabActive },
-            ]}
-            onPress={() => setShowFilter(true)}
-            hitSlop={8}
-          >
-            <Ionicons
-              name="filter"
-              size={24}
-              color={selectedStores.length > 0 ? colors.inverseText : colors.text}
-            />
-            {selectedStores.length > 0 ? (
-              <View style={[styles.filterBadge, { backgroundColor: colors.error, borderColor: colors.background }]}>
-                <Text style={[styles.filterBadgeText, { color: colors.inverseText }]}>
-                  {selectedStores.length}
-                </Text>
-              </View>
-            ) : null}
-          </Pressable>
-        </View>
-      </View>
+      <Animated.View
+        style={[
+          styles.searchRow,
+          { top: headerMotion.searchTop, left: headerMotion.searchLeft },
+        ]}
+      >
+        <SearchBar value={searchQuery} onChangeText={setSearchQuery} placeholder="Search your stores" />
+
+        <Pressable
+          style={[
+            styles.filterButton,
+            { backgroundColor: colors.surface },
+            selectedStores.length > 0 && { backgroundColor: colors.tabActive },
+          ]}
+          onPress={() => setShowFilter(true)}
+          hitSlop={8}
+        >
+          <Ionicons
+            name="filter"
+            size={24}
+            color={selectedStores.length > 0 ? colors.inverseText : colors.text}
+          />
+          {selectedStores.length > 0 ? (
+            <View style={[styles.filterBadge, { backgroundColor: colors.error, borderColor: colors.background }]}>
+              <Text style={[styles.filterBadgeText, { color: colors.inverseText }]}>
+                {selectedStores.length}
+              </Text>
+            </View>
+          ) : null}
+        </Pressable>
+      </Animated.View>
     </Animated.View>
   );
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.surface }]} edges={['top']}>
+      <View style={styles.content}>
       <ProductGrid
         loading={loading}
         refreshing={refreshing}
@@ -154,9 +192,13 @@ const HomeScreen = () => {
         onProductPress={handleProductPress}
         onTagPress={handleTagPress}
         emptyComponent={emptyComponent}
-        listHeaderComponent={listHeaderComponent}
+        listHeaderComponent={listHeaderSpacer}
         onScroll={onScroll}
+        refreshOffset={HEADER_FULL_HEIGHT}
       />
+
+      {stickyHeader}
+      </View>
 
       <FilterModal
         visible={showFilter}
@@ -171,27 +213,34 @@ const HomeScreen = () => {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  listHeader: {
-    marginHorizontal: -16,
-    paddingHorizontal: 16,
+  content: { flex: 1 },
+  stickyHeader: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    overflow: 'hidden',
     borderBottomWidth: 1,
   },
-  collapseContent: {
-    height: COLLAPSE_HEIGHT,
-    paddingTop: HEADER_TOP_PAD,
-    paddingBottom: HEADER_BOTTOM_PAD,
+  wordmarkRow: {
+    position: 'absolute',
+    top: HEADER_TOP_PAD,
+    left: HEADER_SIDE_PAD,
+    right: HEADER_SIDE_PAD,
+    height: HEADER_TITLE_ROW_HEIGHT,
+    justifyContent: 'center',
   },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    height: TITLE_ROW_HEIGHT,
+  markSlot: {
+    position: 'absolute',
+    left: HEADER_SIDE_PAD,
+    top: SEARCH_TOP_COLLAPSED + (FILTER_BUTTON_SIZE - LOGO_MARK_SIZE) / 2,
   },
   searchRow: {
+    position: 'absolute',
+    right: HEADER_SIDE_PAD,
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: SEARCH_GAP,
-    height: SEARCH_BAR_HEIGHT,
+    height: FILTER_BUTTON_SIZE,
     gap: SEARCH_FILTER_GAP,
   },
   filterButton: {

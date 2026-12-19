@@ -93,6 +93,8 @@ interface ProductGridProps {
   contentPaddingBottom?: number;
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   scrollEventThrottle?: number;
+  /** Android: push the pull-to-refresh spinner below a pinned header of this height. */
+  refreshOffset?: number;
 }
 
 const ProductGrid: React.FC<ProductGridProps> = ({
@@ -113,6 +115,7 @@ const ProductGrid: React.FC<ProductGridProps> = ({
   contentPaddingBottom,
   onScroll,
   scrollEventThrottle = 1,
+  refreshOffset,
 }) => {
   const { colors } = useTheme();
   const s = makeStyles(colors);
@@ -158,7 +161,10 @@ const ProductGrid: React.FC<ProductGridProps> = ({
       emptyComponent ?? <EmptyState icon="cube-outline" title={emptyMessage} />
     ) : null;
 
-  const scrollProps = onScroll != null ? { onScroll, scrollEventThrottle } : {};
+  const scrollProps = {
+    ...(onScroll != null ? { onScroll, scrollEventThrottle } : {}),
+    ...(refreshOffset != null ? { progressViewOffset: refreshOffset } : {}),
+  };
 
   const renderSkeletonItem = useCallback(
     () => <GridSkeletonCell />,
