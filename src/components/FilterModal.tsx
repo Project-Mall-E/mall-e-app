@@ -63,9 +63,13 @@ const FilterModal: React.FC<FilterModalProps> = ({
     onStoresChange([]);
   };
 
-  const matchCount = hasFilter
-    ? displayStores.filter(store => selectedStores.includes(store)).length
-    : displayStores.length;
+  // Count every selected store, also ones the switch hides, so the count
+  // agrees with the Apply label and the Explore badge.
+  const matchCount = hasFilter ? selectedStores.length : displayStores.length;
+  const hasHiddenSelection = selectedStores.some(store => !displayStores.includes(store));
+  const countText = hasHiddenSelection
+    ? `${matchCount} ${matchCount === 1 ? 'store' : 'stores'} selected`
+    : `${matchCount} of ${displayStores.length} stores selected`;
 
   return (
     <Modal
@@ -99,7 +103,7 @@ const FilterModal: React.FC<FilterModalProps> = ({
 
           <View style={s.actionsRow}>
             <Text style={s.matchText}>
-              {matchCount} of {displayStores.length} stores selected
+              {countText}
             </Text>
             <Pressable
               style={[s.actionButton, !hasFilter && s.actionButtonDisabled]}

@@ -12,11 +12,16 @@ jest.mock("../hooks/useProducts", () => ({
 
 const KEY = "@mall_e_user_data";
 
-const renderModal = async (selected: string[], onChange = jest.fn()) => {
+const renderModal = async (
+  selected: string[],
+  onChange = jest.fn(),
+  subscribed = ["Nike", "Zara", "Gap"],
+  showSubscribedOnly = true,
+) => {
   await AsyncStorage.setItem(
     KEY,
     JSON.stringify({
-      subscribedStores: ["Nike", "Zara", "Gap"],
+      subscribedStores: subscribed,
       favorites: [],
       lists: [],
       favoritesNewestFirst: true,
@@ -34,7 +39,7 @@ const renderModal = async (selected: string[], onChange = jest.fn()) => {
         onClose={jest.fn()}
         selectedStores={selected}
         onStoresChange={onChange}
-        showSubscribedOnly
+        showSubscribedOnly={showSubscribedOnly}
       />
     </SafeAreaProvider>,
     { wrapper: Providers },
@@ -108,5 +113,24 @@ describe("FilterModal", () => {
     expect(StyleSheet.flatten(node?.props.style).marginBottom).toBe(
       16 + BOTTOM_INSET,
     );
+  });
+
+  it("counts a selected store that the Subscribed stores only switch hides", async () => {
+    await renderModal(["Nike", "Zara"], jest.fn(), ["Nike"], false);
+    await fireEvent(screen.getByRole("switch"), "valueChange", true);
+    expect(screen.getByText("Apply (2)")).toBeTruthy();
+    expect(screen.getByText("2 stores selected")).toBeTruthy();
+  });
+
+  it("keeps N of M when every selected store is visible with the switch on", async () => {
+    await renderModal(["Nike"], jest.fn(), ["Nike", "Gap"], false);
+    await fireEvent(screen.getByRole("switch"), "valueChange", true);
+    expect(screen.getByText("1 of 2 stores selected")).toBeTruthy();
+  });
+
+  it("drops the N of M form when a hidden store makes N equal M by coincidence", async () => {
+    await renderModal(["Zara"], jest.fn(), ["Nike"], false);
+    await fireEvent(screen.getByRole("switch"), "valueChange", true);
+    expect(screen.getByText("1 store selected")).toBeTruthy();
   });
 });
