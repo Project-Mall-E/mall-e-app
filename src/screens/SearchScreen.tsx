@@ -6,7 +6,6 @@ import {
   StyleSheet,
   Pressable,
   ScrollView,
-  ActivityIndicator,
   RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -156,6 +155,17 @@ const SearchScreen = () => {
     const tagged = applyTagFilter(pool, DISCOVERY_DEFAULT_TAGS);
     return shufflePick(tagged, DISCOVERY_ROW_LIMIT, discoveryShuffleKey);
   }, [products, subscribedStores, discoveryShuffleKey]);
+
+  const moreRow = useMemo(() => {
+    const seen = new Set([...newItemsRow, ...discoverShopsRow].map(p => p.item_link));
+    return shufflePick(
+      filteredForTags.filter(p => !seen.has(p.item_link)),
+      DISCOVERY_ROW_LIMIT,
+      discoveryShuffleKey
+    );
+  }, [filteredForTags, newItemsRow, discoverShopsRow, discoveryShuffleKey]);
+
+  const discoveryLoading = loading && products.length === 0;
 
   const getFilteredStores = () =>
     !searchQuery.trim() ? [] : allStores.filter(s => s.toLowerCase().includes(searchQuery.toLowerCase()));
@@ -372,31 +382,35 @@ const SearchScreen = () => {
             />
           }
         >
-          {loading && products.length === 0 ? (
-            <View style={styles.discoveryLoading}>
-              <ActivityIndicator size="large" color={colors.tabActive} />
-              <Text style={[styles.discoveryLoadingText, { color: colors.textSecondary }]}>Loading picks…</Text>
-            </View>
-          ) : (
-            <View style={styles.discoverySections}>
+          <View style={styles.discoverySections}>
+            <DiscoverySection
+              eyebrow="For you"
+              title="New Items"
+              products={newItemsRow}
+              onProductPress={handleProductPress}
+              loading={discoveryLoading}
+              emptyMessage="No products yet. Pull to refresh."
+            />
+            <DiscoverySection
+              title="From shops you don't follow"
+              products={discoverShopsRow}
+              onProductPress={handleProductPress}
+              loading={discoveryLoading}
+              emptyMessage={
+                products.length === 0
+                  ? 'No products yet. Pull to refresh.'
+                  : "You're following every shop we have — nice! We are constantly adding new stores and products, so check back soon."
+              }
+            />
+            {discoveryLoading || moreRow.length > 0 ? (
               <DiscoverySection
-                eyebrow="For you"
-                title="New Items"
-                products={newItemsRow}
+                title="More to explore"
+                products={moreRow}
                 onProductPress={handleProductPress}
-                emptyMessage={products.length === 0 ? 'No products yet. Pull to refresh.' : undefined}
+                loading={discoveryLoading}
               />
-              {products.length > 0 ? (
-                <DiscoverySection
-                  eyebrow="For you"
-                  title="Discover New Shops"
-                  products={discoverShopsRow}
-                  onProductPress={handleProductPress}
-                  emptyMessage="You're following every shop we have — nice! We are constantly adding new stores and products, so check back soon."
-                />
-              ) : null}
-            </View>
-          )}
+            ) : null}
+          </View>
         </ScrollView>
       ) : (
         <View style={styles.content}>{renderSearchResults()}</View>
@@ -419,14 +433,6 @@ const styles = StyleSheet.create({
   content: { flex: 1 },
   discoveryScrollContent: { paddingTop: 8, paddingBottom: 32 },
   discoverySections: { paddingHorizontal: 16 },
-  discoveryLoading: {
-    paddingTop: 80,
-    paddingBottom: 80,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-  },
-  discoveryLoadingText: { fontSize: 15 },
   section: { marginTop: 8, marginBottom: 8 },
   sectionTitle: { fontSize: 20, fontWeight: '700', paddingHorizontal: 20, marginBottom: 12 },
   storesList: { marginHorizontal: 16, borderRadius: 12, overflow: 'hidden' },
