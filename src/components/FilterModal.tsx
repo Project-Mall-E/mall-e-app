@@ -111,14 +111,15 @@ const FilterModal: React.FC<FilterModalProps> = ({
                   key={store}
                   style={s.storeItem}
                   onPress={() => handleStoreToggle(store)}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: isSelected }}
+                  accessibilityLabel={isSubscribed ? `${store}, following` : store}
                 >
                   <View style={s.storeInfo}>
                     <View style={s.storeNameRow}>
                       <Text style={s.storeName}>{store}</Text>
                       {isSubscribed ? (
-                        <View style={s.subscribedBadge}>
-                          <Ionicons name="checkmark-circle" size={12} color={colors.tabActive} />
-                        </View>
+                        <Text style={s.followingLabel}>Following</Text>
                       ) : null}
                     </View>
                   </View>
@@ -238,14 +239,10 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
       fontWeight: '600',
       color: colors.text,
     },
-    subscribedBadge: {
-      width: 18,
-      height: 18,
-      borderRadius: 9,
-      borderCurve: 'continuous',
-      backgroundColor: colors.accentMuted,
-      justifyContent: 'center',
-      alignItems: 'center',
+    followingLabel: {
+      color: colors.tabActive,
+      fontSize: 12,
+      fontWeight: '600',
     },
     checkbox: {
       width: 24,

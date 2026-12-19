@@ -29,6 +29,7 @@ const StoreFollowButton = ({ store, color, nameStyle }: Props) => {
         size={20}
         color={color}
       />
+      {following ? <Text style={[styles.status, { color }]}>Following</Text> : null}
     </Pressable>
   );
 };
@@ -40,6 +41,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: 8,
+  },
+  status: {
+    fontSize: 12,
+    fontWeight: '600',
   },
   name: {
     fontSize: 13,
