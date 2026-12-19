@@ -2,10 +2,11 @@
 # Pre-commit CodeRabbit review of your local changes.
 #
 # Blocks the commit when CodeRabbit reports a finding at or above
-# CODERABBIT_GATE (default: major). Never blocks when the review could not
-# run (CLI missing, signed out, offline): it warns and lets the commit go.
+# CODERABBIT_GATE (default: major), and when the review starts but does not
+# finish. Skips (warns, lets the commit go) only when it cannot start:
+# CLI missing or signed out.
 #
-# Skip once:      LEFTHOOK_EXCLUDE=coderabbit git commit ...
+# Do not skip (LEFTHOOK_EXCLUDE=coderabbit) past a Major finding: fix it or list it in the PR.
 # Change the bar: CODERABBIT_GATE=critical git commit ...
 set -u
 
@@ -24,14 +25,22 @@ if ! coderabbit auth status --agent 2>/dev/null | grep -q '"authenticated":true'
   exit 0
 fi
 
+# --agent is required: plain-text mode leaked memory to 28 GB and was OOM-killed.
 # --uncommitted = staged changes plus edits to tracked files (not untracked files).
-coderabbit review --uncommitted --gate "$gate" </dev/null
+out="$(mktemp)"
+trap 'rm -f "$out"' EXIT
+coderabbit review --agent --uncommitted --gate "$gate" </dev/null >"$out" 2>&1
 status=$?
 
-case "$status" in
-  0) exit 0 ;;
-  2) warn "finding at or above '$gate'. Fix it, or skip once with LEFTHOOK_EXCLUDE=coderabbit."
-     exit 1 ;;
-  *) warn "review did not complete (exit $status), not blocking the commit."
-     exit 0 ;;
-esac
+# A pass needs exit 0 AND a "complete" line. A run cut off without one is not a pass.
+if [ "$status" -eq 0 ] && grep -q '"type":"complete".*"outcome":"completed"' "$out"; then
+  exit 0
+fi
+
+grep '"type":"complete"' "$out" >&2 || tail -n 20 "$out" >&2
+if [ "$status" -eq 2 ]; then
+  warn "finding at or above '$gate'. Fix it, or open the PR with the finding listed."
+else
+  warn "review did not complete (exit $status). Re-run it; an unfinished review is not a pass."
+fi
+exit 1
