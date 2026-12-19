@@ -12,6 +12,8 @@
     "malle",
     "viewability",
     "styleseeker",
-    "favorited"
+    "favorited",
+    "PGRST",
+    "apikey"
   ]
 }
