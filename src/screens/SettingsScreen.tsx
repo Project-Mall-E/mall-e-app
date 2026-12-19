@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import { ScrollView, Linking, View, Text, StyleSheet } from "react-native";
 import Constants from "expo-constants";
 import Toast from "react-native-toast-message";
@@ -8,7 +8,9 @@ import { useUser } from "../context/UserContext";
 import { confirmAction } from "../lib/confirm";
 import SettingsSection from "../components/SettingsSection";
 import SettingsRow from "../components/SettingsRow";
-import EditProfileModal from "../components/EditProfileModal";
+import EditProfileFieldModal, {
+  type ProfileField,
+} from "../components/EditProfileFieldModal";
 import ChangePasswordModal from "../components/ChangePasswordModal";
 import ThemePickerModal, { THEME_LABELS } from "../components/ThemePickerModal";
 import { SUPPORT_EMAIL, TERMS_URL, PRIVACY_URL } from "../config/appLinks";
@@ -39,10 +41,13 @@ function hasPassword(identities: { provider: string }[] | undefined): boolean {
 }
 
 export default function SettingsScreen() {
-  const { user, signOut } = useAuth();
+  const { user, profile, signOut } = useAuth();
   const { colors, themePreference } = useTheme();
   const { resetUserData } = useUser();
-  const [editOpen, setEditOpen] = useState(false);
+  const [editField, setEditField] = useState<ProfileField | null>(null);
+  // Keeps the field while the dialog fades out.
+  const lastField = useRef<ProfileField>("name");
+  if (editField) lastField.current = editField;
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -106,6 +111,10 @@ export default function SettingsScreen() {
         ),
     );
 
+  const fullName = [profile?.first_name, profile?.last_name]
+    .map((n) => n?.trim())
+    .filter(Boolean)
+    .join(" ");
   const version = Constants.expoConfig?.version ?? "—";
 
   return (
@@ -116,10 +125,18 @@ export default function SettingsScreen() {
     >
       <SettingsSection title="Account">
         <SettingsRow
-          icon="create-outline"
-          label="Edit profile"
+          icon="person-outline"
+          label="Name"
+          value={fullName || "Add your name"}
           chevron
-          onPress={() => setEditOpen(true)}
+          onPress={() => setEditField("name")}
+        />
+        <SettingsRow
+          icon="at-outline"
+          label="Username"
+          value={profile?.username?.trim() || "Add a username"}
+          chevron
+          onPress={() => setEditField("username")}
         />
         <SettingsRow
           icon="mail-outline"
@@ -195,7 +212,11 @@ export default function SettingsScreen() {
         <Text style={{ color: colors.textTertiary, fontSize: 12 }}>Mall-E</Text>
       </View>
 
-      <EditProfileModal visible={editOpen} onClose={() => setEditOpen(false)} />
+      <EditProfileFieldModal
+        visible={editField !== null}
+        field={lastField.current}
+        onClose={() => setEditField(null)}
+      />
       <ChangePasswordModal
         visible={passwordOpen}
         onClose={() => setPasswordOpen(false)}

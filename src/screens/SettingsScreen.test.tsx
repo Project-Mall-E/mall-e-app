@@ -7,13 +7,15 @@ import { supabase } from '../lib/supabase';
 import { SUPPORT_EMAIL } from '../config/appLinks';
 
 const mockSignOut = jest.fn();
+let mockProfile: { username: string | null; first_name: string | null; last_name: string | null } | null = null;
+const mockRefresh = jest.fn();
 let mockIdentities: { provider: string }[] = [{ provider: 'email' }];
 jest.mock('../context/AuthContext', () => ({
   useAuth: () => ({
     user: { id: 'u1', email: 'shopper@example.test', identities: mockIdentities },
-    profile: null,
+    profile: mockProfile,
     signOut: mockSignOut,
-    refreshProfile: jest.fn(),
+    refreshProfile: mockRefresh,
   }),
 }));
 const mockReset = jest.fn();
@@ -29,6 +31,8 @@ const fns = () => (supabase as unknown as { functions: { invoke: jest.Mock } }).
 beforeEach(() => {
   jest.clearAllMocks();
   mockIdentities = [{ provider: 'email' }];
+  mockProfile = { username: 'sam_shops', first_name: 'Sam', last_name: 'Lee' };
+  mockRefresh.mockResolvedValue(undefined);
   auth.updateUser = jest.fn().mockResolvedValue({ error: null });
   (supabase as unknown as { functions: unknown }).functions = { invoke: jest.fn().mockResolvedValue({ error: null }) };
 });
@@ -55,6 +59,85 @@ describe('SettingsScreen', () => {
     expect(screen.getByLabelText('Email, shopper@example.test')).toBeTruthy();
     expect(screen.getByLabelText('Log out')).toBeTruthy();
     expect(screen.getByLabelText('Delete account')).toBeTruthy();
+  });
+
+  describe('profile rows', () => {
+    const mockUpdate = (result: { data?: unknown; error?: unknown }) => {
+      const select = jest.fn().mockResolvedValue({ data: [{ id: 'u1' }], error: null, ...result });
+      const eq = jest.fn().mockReturnValue({ select });
+      const update = jest.fn().mockReturnValue({ eq });
+      (supabase.from as jest.Mock).mockReturnValue({ update });
+      return update;
+    };
+
+    it('shows Name and Username rows with values and no Edit profile row', async () => {
+      await renderScreen();
+      expect(screen.getByLabelText('Name, Sam Lee')).toBeTruthy();
+      expect(screen.getByLabelText('Username, sam_shops')).toBeTruthy();
+      expect(screen.queryByLabelText('Edit profile')).toBeNull();
+    });
+
+    it('shows prompts when the profile has no name or username', async () => {
+      mockProfile = { username: null, first_name: null, last_name: null };
+      await renderScreen();
+      expect(screen.getByLabelText('Name, Add your name')).toBeTruthy();
+      expect(screen.getByLabelText('Username, Add a username')).toBeTruthy();
+    });
+
+    it('edits only the username, with Save off until it changes', async () => {
+      const update = mockUpdate({});
+      await renderScreen();
+      await fireEvent.press(screen.getByLabelText('Username, sam_shops'));
+      expect(screen.queryByLabelText('First name')).toBeNull();
+      expect(screen.getByLabelText('Save').props.accessibilityState.disabled).toBe(true);
+      await fireEvent.changeText(screen.getByLabelText('Username'), 'sam_new');
+      expect(screen.getByLabelText('Save').props.accessibilityState.disabled).toBe(false);
+      await fireEvent.press(screen.getByLabelText('Save'));
+      await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
+      const sent = update.mock.calls[0][0];
+      expect(sent.username).toBe('sam_new');
+      expect(sent).not.toHaveProperty('first_name');
+    });
+
+    it('edits only the names', async () => {
+      const update = mockUpdate({});
+      await renderScreen();
+      await fireEvent.press(screen.getByLabelText('Name, Sam Lee'));
+      expect(screen.queryByLabelText('Username')).toBeNull();
+      await fireEvent.changeText(screen.getByLabelText('First name'), 'Alex');
+      await fireEvent.changeText(screen.getByLabelText('Last name'), 'Kim');
+      await fireEvent.press(screen.getByLabelText('Save'));
+      await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
+      const sent = update.mock.calls[0][0];
+      expect(sent.first_name).toBe('Alex');
+      expect(sent.last_name).toBe('Kim');
+      expect(sent).not.toHaveProperty('username');
+    });
+
+    it('shows the taken message for a duplicate username', async () => {
+      mockUpdate({ data: null, error: { code: '23505', message: 'duplicate key' } });
+      await renderScreen();
+      await fireEvent.press(screen.getByLabelText('Username, sam_shops'));
+      await fireEvent.changeText(screen.getByLabelText('Username'), 'taken_one');
+      await fireEvent.press(screen.getByLabelText('Save'));
+      expect(await screen.findByText('That username is already taken. Try another.')).toBeTruthy();
+      expect(mockRefresh).not.toHaveBeenCalled();
+    });
+
+    it('rejects a username over 50 characters and a name over 100', async () => {
+      const update = mockUpdate({});
+      await renderScreen();
+      await fireEvent.press(screen.getByLabelText('Username, sam_shops'));
+      await fireEvent.changeText(screen.getByLabelText('Username'), 'u'.repeat(51));
+      await fireEvent.press(screen.getByLabelText('Save'));
+      expect(await screen.findByText('Username must be 50 characters or less.')).toBeTruthy();
+      await fireEvent.press(screen.getByLabelText('Cancel'));
+      await fireEvent.press(screen.getByLabelText('Name, Sam Lee'));
+      await fireEvent.changeText(screen.getByLabelText('Last name'), 'n'.repeat(101));
+      await fireEvent.press(screen.getByLabelText('Save'));
+      expect(await screen.findByText('Names must be 100 characters or less.')).toBeTruthy();
+      expect(update).not.toHaveBeenCalled();
+    });
   });
 
   it('hides Change password for users with no password', async () => {

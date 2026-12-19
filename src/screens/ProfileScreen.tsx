@@ -20,7 +20,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../types';
-import EditProfileModal from '../components/EditProfileModal';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import {
@@ -71,7 +70,6 @@ export default function ProfileScreen() {
   const pagerWidth = measuredPagerWidth ?? windowWidth;
 
   const [savedTab, setSavedTab] = useState<ProfileTab>('lists');
-  const [editOpen, setEditOpen] = useState(false);
   const [username, setUsername] = useState(profile?.username ?? '');
   const [firstName, setFirstName] = useState(profile?.first_name ?? '');
   const [lastName, setLastName] = useState(profile?.last_name ?? '');
@@ -135,8 +133,6 @@ export default function ProfileScreen() {
     },
     [pagerWidth],
   );
-
-  const openEdit = () => setEditOpen(true);
 
   const pickProfilePhoto = async () => {
     if (!user?.id || avatarUploading) return;
@@ -259,17 +255,14 @@ export default function ProfileScreen() {
         {usernameLine ? (
           <Text style={s.username}>{usernameLine}</Text>
         ) : (
-          <Text style={s.username}>Add a username so friends can find you</Text>
+          <Pressable
+            onPress={() => navigation.navigate('Settings')}
+            accessibilityRole="button"
+            accessibilityLabel="Add a username in Settings"
+          >
+            <Text style={s.username}>Add a username so friends can find you</Text>
+          </Pressable>
         )}
-        <Pressable
-          onPress={openEdit}
-          style={({ pressed }) => [s.editButton, pressed && s.avatarPressablePressed]}
-          accessibilityRole="button"
-          accessibilityLabel="Edit profile"
-        >
-          <Ionicons name="create-outline" size={18} color={colors.tabActive} />
-          <Text style={s.editButtonText}>Edit profile</Text>
-        </Pressable>
       </View>
 
       <View style={s.subTabRow} accessibilityRole="tablist">
@@ -323,8 +316,6 @@ export default function ProfileScreen() {
           </ScrollView>
         ) : null}
       </View>
-
-      <EditProfileModal visible={editOpen} onClose={() => setEditOpen(false)} />
     </SafeAreaView>
   );
 }
@@ -362,17 +353,6 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
       alignItems: 'center',
       justifyContent: 'center',
     },
-    editButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      minHeight: 44,
-      paddingHorizontal: 16,
-      borderRadius: 22,
-      borderWidth: 1,
-      borderColor: colors.tabActive,
-    },
-    editButtonText: { fontSize: 15, fontWeight: '600', color: colors.tabActive },
     avatarPressablePressed: {
       opacity: 0.85,
     },
