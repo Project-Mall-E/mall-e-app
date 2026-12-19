@@ -94,7 +94,7 @@ const HomeScreen = () => {
     />
   ) : undefined;
 
-  const handleTagPress = useCallback((_tag: string) => goToSearch(), [goToSearch]);
+  const handleTagPress = useCallback((tag: string) => setSearchQuery(tag), [setSearchQuery]);
 
   const handleProductPress = useCallback((product: Product) => {
     navigation.navigate('ProductDetail', { product });
