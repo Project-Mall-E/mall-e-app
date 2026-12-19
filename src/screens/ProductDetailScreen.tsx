@@ -20,6 +20,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useUser } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
+import StoreFollowButton from '../components/StoreFollowButton';
 import { RootStackParamList } from '../types';
 
 type ProductDetailRouteProp = RouteProp<RootStackParamList, 'ProductDetail'>;
@@ -33,8 +34,6 @@ const ProductDetailScreen = () => {
   const {
     isFavorite,
     toggleFavorite,
-    subscribedStores,
-    toggleStoreSubscription,
     lists,
     addToList,
   } = useUser();
@@ -56,7 +55,6 @@ const ProductDetailScreen = () => {
   }, [images.length]);
 
   const favorite = isFavorite(product);
-  const isSubscribed = subscribedStores.includes(product.store);
 
   const handleOpenLink = async () => {
     try {
@@ -125,17 +123,7 @@ const ProductDetailScreen = () => {
         <View style={s.content}>
           <View style={s.headerSection}>
             <View style={s.storeContainer}>
-              <Text style={s.storeName}>{product.store}</Text>
-              <Pressable
-                style={[s.subscribeButton, isSubscribed && s.subscribedButton]}
-                onPress={() => toggleStoreSubscription(product.store)}
-              >
-                <Ionicons
-                  name={isSubscribed ? 'checkmark-circle' : 'add-circle-outline'}
-                  size={16}
-                  color={isSubscribed ? colors.inverseText : colors.tabActive}
-                />
-              </Pressable>
+              <StoreFollowButton store={product.store} color={colors.textSecondary} />
             </View>
             <Text style={s.itemName}>{product.item_name}</Text>
             <Text style={s.price}>{product.price}</Text>
@@ -293,21 +281,6 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
       justifyContent: 'space-between',
       alignItems: 'center',
       marginBottom: 12,
-    },
-    storeName: {
-      fontSize: 14,
-      fontWeight: '600',
-      color: colors.textSecondary,
-      textTransform: 'uppercase',
-      letterSpacing: 1,
-    },
-    subscribeButton: {
-      padding: 8,
-      borderRadius: 20,
-      borderCurve: 'continuous',
-    },
-    subscribedButton: {
-      backgroundColor: colors.tabActive,
     },
     itemName: {
       fontSize: 24,

@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Product } from '../types';
 import { useTheme } from '../context/ThemeContext';
+import StoreFollowButton from './StoreFollowButton';
 
 const SLIDE_DOT_MAX = 6;
 
@@ -128,7 +129,7 @@ const ProductCard: React.FC<{
           style={styles.gradient}
         />
         <Pressable style={productInfoStyle} onPress={onImagePress}>
-          <Text style={styles.storeName}>{item.store}</Text>
+          <StoreFollowButton store={item.store} color="rgba(255,255,255,0.9)" />
           <Text style={styles.productName} numberOfLines={2}>{item.item_name}</Text>
           <Text style={styles.productPrice}>{item.price}</Text>
           {item.tags && item.tags.length > 0 ? (
@@ -278,7 +279,6 @@ const styles = StyleSheet.create({
   dotActive: { backgroundColor: '#FFF' },
   paginationText: { color: '#FFF', fontSize: 12, fontWeight: '600', marginLeft: 4 },
   productInfo: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 20 },
-  storeName: { fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.8)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: 1 },
   productName: { fontSize: 22, fontWeight: '700', color: '#FFF', marginBottom: 6, lineHeight: 26 },
   productPrice: { fontSize: 18, fontWeight: '700', color: '#FFF', marginBottom: 10 },
   tagsContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

@@ -1,0 +1,52 @@
+// Store name that follows or unfollows the store when tapped.
+import React from 'react';
+import { Pressable, StyleSheet, Text, TextStyle } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useUser } from '../context/UserContext';
+
+type Props = {
+  store: string;
+  /** Color of the store name and the icon. */
+  color: string;
+  nameStyle?: TextStyle;
+};
+
+const StoreFollowButton = ({ store, color, nameStyle }: Props) => {
+  const { subscribedStores, toggleStoreSubscription } = useUser();
+  const following = subscribedStores.includes(store);
+
+  return (
+    <Pressable
+      style={styles.button}
+      onPress={() => toggleStoreSubscription(store)}
+      accessibilityRole="button"
+      accessibilityLabel={following ? `Unfollow ${store}` : `Follow ${store}`}
+      accessibilityState={{ selected: following }}
+    >
+      <Text style={[styles.name, { color }, nameStyle]}>{store}</Text>
+      <Ionicons
+        name={following ? 'checkmark-circle' : 'add-circle-outline'}
+        size={20}
+        color={color}
+      />
+    </Pressable>
+  );
+};
+
+const styles = StyleSheet.create({
+  button: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 8,
+  },
+  name: {
+    fontSize: 13,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+  },
+});
+
+export default StoreFollowButton;
