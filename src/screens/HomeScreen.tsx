@@ -6,6 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import ProductGrid from '../components/ProductGrid';
+import Logo from '../components/Logo';
 import EmptyState from '../components/EmptyState';
 import FilterModal from '../components/FilterModal';
 import SearchBar, { SEARCH_BAR_HEIGHT } from '../components/SearchBar';
@@ -110,7 +111,7 @@ const HomeScreen = () => {
     >
       <View style={styles.collapseContent}>
         <View style={styles.headerRow}>
-          <Text style={[styles.title, { color: colors.text }]}>Home</Text>
+          <Logo variant="wordmark" beta height={32} />
         </View>
 
         <View style={styles.searchRow}>
@@ -186,7 +187,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     height: TITLE_ROW_HEIGHT,
   },
-  title: { fontSize: 28, fontWeight: '700' },
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
