@@ -33,13 +33,13 @@
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.yourcompany.malle"
+      "bundleIdentifier": "com.celestialdragonfly.malle"
     },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#ffffff"
       },
-      "package": "com.yourcompany.malle"
+      "package": "com.celestialdragonfly.malle"
     },
     "web": {
       "bundler": "metro"

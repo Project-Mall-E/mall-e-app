@@ -1,4 +1,4 @@
-package com.yourcompany.malle
+package com.celestialdragonfly.malle
 
 import android.app.Application
 import android.content.res.Configuration

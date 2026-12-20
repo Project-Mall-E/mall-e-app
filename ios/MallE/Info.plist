@@ -27,12 +27,6 @@
       <dict>
         <key>CFBundleURLSchemes</key>
         <array>
-          <string>com.yourcompany.malle</string>
-        </array>
-      </dict>
-      <dict>
-        <key>CFBundleURLSchemes</key>
-        <array>
           <string>exp+mall-e-app</string>
         </array>
       </dict>
