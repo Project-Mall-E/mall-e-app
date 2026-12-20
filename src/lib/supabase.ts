@@ -9,5 +9,7 @@ export const supabase = createClient(supabaseUrl, supabasePublishableKey, {
     storage: AsyncStorage,
     autoRefreshToken: true,
     persistSession: true,
+    // PKCE ties an email link to the device that started the sign-in (see authRedirect.ts).
+    flowType: 'pkce',
   },
 });
