@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useUser } from '../context/UserContext';
-import { useProducts } from '../hooks/useProducts';
+import { useStores } from '../hooks/useStores';
 import { useTheme } from '../context/ThemeContext';
 import { formatStoreName } from '../utils/storeName';
 
@@ -27,8 +27,7 @@ const SubscriptionsModal: React.FC<SubscriptionsModalProps> = ({
   const { colors } = useTheme();
   const s = makeStyles(colors);
   const { subscribedStores, toggleStoreSubscription } = useUser();
-  const { getAllStores } = useProducts();
-  const allStores = getAllStores();
+  const { stores: allStores } = useStores();
 
   const subscribedList = allStores.filter(store => subscribedStores.includes(store));
   const availableList = allStores.filter(store => !subscribedStores.includes(store));

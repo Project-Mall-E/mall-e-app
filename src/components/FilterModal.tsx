@@ -12,7 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useUser } from '../context/UserContext';
-import { useProducts } from '../hooks/useProducts';
+import { useStores } from '../hooks/useStores';
 import { useTheme } from '../context/ThemeContext';
 import { formatStoreName } from '../utils/storeName';
 
@@ -35,8 +35,7 @@ const FilterModal: React.FC<FilterModalProps> = ({
   const insets = useSafeAreaInsets();
   const s = makeStyles(colors);
   const { subscribedStores } = useUser();
-  const { getAllStores } = useProducts();
-  const allStores = getAllStores();
+  const { stores: allStores } = useStores();
 
   const [filterSubscribedOnly, setFilterSubscribedOnly] = useState(showSubscribedOnly);
 
