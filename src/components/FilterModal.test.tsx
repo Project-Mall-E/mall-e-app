@@ -6,8 +6,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import FilterModal from "./FilterModal";
 import { Providers } from "../testUtils";
 
-jest.mock("../hooks/useProducts", () => ({
-  useProducts: () => ({ getAllStores: () => ["Nike", "Zara", "Gap"] }),
+jest.mock("../hooks/useStores", () => ({
+  useStores: () => ({ stores: ["Nike", "Zara", "Gap"], loading: false, error: null, refetch: jest.fn() }),
 }));
 
 const KEY = "@mall_e_user_data";

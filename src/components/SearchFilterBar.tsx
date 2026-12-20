@@ -1,0 +1,185 @@
+import React, { memo, useState } from 'react';
+import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { useTheme } from '../context/ThemeContext';
+import { formatStoreName } from '../utils/storeName';
+import {
+  SearchFilters,
+  SearchFacets,
+  EMPTY_FILTERS,
+  PRICE_BANDS,
+  FacetOption,
+  hasActiveFilters,
+  withSelected,
+  formatFacetValue,
+} from '../utils/searchFilters';
+
+type Group = 'store' | 'gender' | 'category' | 'colour' | 'price';
+
+const GROUPS: { key: Group; label: string }[] = [
+  { key: 'store', label: 'Store' },
+  { key: 'gender', label: 'Gender' },
+  { key: 'category', label: 'Category' },
+  { key: 'colour', label: 'Colour' },
+  { key: 'price', label: 'Price' },
+];
+
+type Props = {
+  filters: SearchFilters;
+  facets: SearchFacets;
+  onChange: (next: SearchFilters) => void;
+};
+
+function toggle(list: string[], value: string): string[] {
+  return list.includes(value) ? list.filter(v => v !== value) : [...list, value];
+}
+
+const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChange }: Props) {
+  const { colors } = useTheme();
+  const [open, setOpen] = useState<Group | null>(null);
+
+  const selectedCount = (g: Group): number => {
+    switch (g) {
+      case 'store':
+        return filters.stores.length;
+      case 'gender':
+        return filters.gender ? 1 : 0;
+      case 'category':
+        return filters.category ? 1 : 0;
+      case 'colour':
+        return filters.colours.length;
+      case 'price':
+        return filters.priceMin !== null || filters.priceMax !== null ? 1 : 0;
+    }
+  };
+
+  const pill = (
+    key: string,
+    label: string,
+    selected: boolean,
+    onPress: () => void,
+    opts: { disabled?: boolean; a11yLabel?: string } = {}
+  ) => (
+    <Pressable
+      key={key}
+      onPress={onPress}
+      disabled={opts.disabled}
+      accessibilityRole="button"
+      accessibilityState={{ selected, disabled: opts.disabled }}
+      accessibilityLabel={opts.a11yLabel ?? label}
+      style={[
+        styles.pill,
+        { backgroundColor: selected ? colors.tabActive : colors.surfaceRaised },
+        opts.disabled && styles.pillDisabled,
+      ]}
+    >
+      <Text style={[styles.pillText, { color: selected ? colors.inverseText : colors.textTertiary }]}>{label}</Text>
+    </Pressable>
+  );
+
+  const optionPills = (
+    options: FacetOption[],
+    selected: string[],
+    format: (v: string) => string,
+    onPick: (v: string) => void
+  ) =>
+    withSelected(options, selected).map(o =>
+      pill(
+        o.value,
+        `${format(o.value)} (${o.count})`,
+        selected.includes(o.value),
+        () => onPick(o.value),
+        { disabled: o.count === 0 && !selected.includes(o.value), a11yLabel: `${format(o.value)}, ${o.count} products` }
+      )
+    );
+
+  const renderOptions = () => {
+    switch (open) {
+      case 'store':
+        return optionPills(facets.store, filters.stores, formatStoreName, v =>
+          onChange({ ...filters, stores: toggle(filters.stores, v) })
+        );
+      case 'gender':
+        return optionPills(facets.gender, filters.gender ? [filters.gender] : [], formatFacetValue, v =>
+          onChange({ ...filters, gender: filters.gender === v ? null : v })
+        );
+      case 'category':
+        return optionPills(facets.category, filters.category ? [filters.category] : [], formatFacetValue, v =>
+          onChange({ ...filters, category: filters.category === v ? null : v })
+        );
+      case 'colour':
+        return optionPills(facets.colour, filters.colours, formatFacetValue, v =>
+          onChange({ ...filters, colours: toggle(filters.colours, v) })
+        );
+      case 'price':
+        return PRICE_BANDS.map(b => {
+          const selected = filters.priceMin === b.min && filters.priceMax === b.max;
+          return pill(b.label, b.label, selected, () =>
+            onChange(
+              selected
+                ? { ...filters, priceMin: null, priceMax: null }
+                : { ...filters, priceMin: b.min, priceMax: b.max }
+            )
+          );
+        });
+      default:
+        return null;
+    }
+  };
+
+  const options = renderOptions();
+  const noOptions = open !== null && open !== 'price' && (options?.length ?? 0) === 0;
+
+  return (
+    <View testID="search-filter-bar" style={[styles.root, { borderBottomColor: colors.border }]}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+        {GROUPS.map(g => {
+          const n = selectedCount(g.key);
+          const label = n > 0 ? `${g.label} · ${n}` : g.label;
+          return pill(g.key, label, open === g.key || n > 0, () => setOpen(open === g.key ? null : g.key), {
+            a11yLabel: `${g.label} filter`,
+          });
+        })}
+        {pill(
+          'on_sale',
+          `On sale (${facets.onSale})`,
+          filters.onSale,
+          () => onChange({ ...filters, onSale: !filters.onSale }),
+          { disabled: facets.onSale === 0 && !filters.onSale, a11yLabel: `On sale, ${facets.onSale} products` }
+        )}
+        {hasActiveFilters(filters) ? (
+          <Pressable
+            onPress={() => onChange(EMPTY_FILTERS)}
+            accessibilityRole="button"
+            accessibilityLabel="Clear all filters"
+            style={styles.clear}
+            hitSlop={8}
+          >
+            <Text style={[styles.clearText, { color: colors.tabActive }]}>Clear all</Text>
+          </Pressable>
+        ) : null}
+      </ScrollView>
+      {open !== null ? (
+        noOptions ? (
+          <Text style={[styles.none, { color: colors.textTertiary }]}>No options for this search.</Text>
+        ) : (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+            {options}
+          </ScrollView>
+        )
+      ) : null}
+    </View>
+  );
+});
+
+const styles = StyleSheet.create({
+  root: { paddingBottom: 10, borderBottomWidth: StyleSheet.hairlineWidth, gap: 8 },
+  row: { paddingHorizontal: 16, gap: 8, alignItems: 'center' },
+  pill: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20 },
+  pillDisabled: { opacity: 0.4 },
+  pillText: { fontSize: 14, fontWeight: '600' },
+  clear: { paddingHorizontal: 8, paddingVertical: 8 },
+  clearText: { fontSize: 14, fontWeight: '700' },
+  none: { paddingHorizontal: 16, fontSize: 14 },
+});
+
+export default SearchFilterBar;

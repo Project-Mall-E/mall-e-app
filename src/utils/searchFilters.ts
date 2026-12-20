@@ -1,0 +1,116 @@
+/** Filter state for the search screen and the arguments of the `search_catalog` RPCs. */
+
+export type SearchFilters = {
+  stores: string[];
+  gender: string | null;
+  category: string | null;
+  colours: string[];
+  priceMin: number | null;
+  priceMax: number | null;
+  onSale: boolean;
+};
+
+export const EMPTY_FILTERS: SearchFilters = {
+  stores: [],
+  gender: null,
+  category: null,
+  colours: [],
+  priceMin: null,
+  priceMax: null,
+  onSale: false,
+};
+
+export const SEARCH_PAGE_SIZE = 40;
+
+export function hasActiveFilters(f: SearchFilters): boolean {
+  return (
+    f.stores.length > 0 ||
+    f.gender !== null ||
+    f.category !== null ||
+    f.colours.length > 0 ||
+    f.priceMin !== null ||
+    f.priceMax !== null ||
+    f.onSale
+  );
+}
+
+export function countActiveFilters(f: SearchFilters): number {
+  return (
+    f.stores.length +
+    f.colours.length +
+    (f.gender !== null ? 1 : 0) +
+    (f.category !== null ? 1 : 0) +
+    (f.priceMin !== null || f.priceMax !== null ? 1 : 0) +
+    (f.onSale ? 1 : 0)
+  );
+}
+
+/** Same filters and query for the page RPC and the facet-count RPC. */
+export function buildFilterArgs(q: string, f: SearchFilters) {
+  return {
+    q,
+    stores: f.stores.length > 0 ? f.stores : null,
+    gender: f.gender,
+    category: f.category,
+    colours: f.colours.length > 0 ? f.colours : null,
+    price_min: f.priceMin,
+    price_max: f.priceMax,
+    only_on_sale: f.onSale ? true : null,
+  };
+}
+
+export type FacetOption = { value: string; count: number };
+
+export type SearchFacets = {
+  store: FacetOption[];
+  gender: FacetOption[];
+  category: FacetOption[];
+  colour: FacetOption[];
+  /** Products on sale for the current query and filters (0 when none). */
+  onSale: number;
+};
+
+export const EMPTY_FACETS: SearchFacets = { store: [], gender: [], category: [], colour: [], onSale: 0 };
+
+type FacetRow = { facet?: unknown; value?: unknown; n?: unknown };
+
+export function parseFacets(rows: unknown): SearchFacets {
+  const out: SearchFacets = { store: [], gender: [], category: [], colour: [], onSale: 0 };
+  if (!Array.isArray(rows)) return out;
+  for (const row of rows as FacetRow[]) {
+    const count = Number(row?.n);
+    if (!Number.isFinite(count)) continue;
+    const value = String(row?.value ?? '');
+    switch (row?.facet) {
+      case 'store':
+      case 'gender':
+      case 'category':
+      case 'colour':
+        if (value) out[row.facet].push({ value, count });
+        break;
+      case 'on_sale':
+        out.onSale = count;
+        break;
+    }
+  }
+  return out;
+}
+
+/** Selected values stay in the list with a count of 0 so the user can still clear them. */
+export function withSelected(options: FacetOption[], selected: string[]): FacetOption[] {
+  const known = new Set(options.map(o => o.value));
+  return [...options, ...selected.filter(v => !known.has(v)).map(value => ({ value, count: 0 }))];
+}
+
+export const PRICE_BANDS: { label: string; min: number | null; max: number | null }[] = [
+  { label: 'Under $25', min: null, max: 25 },
+  { label: '$25 to $50', min: 25, max: 50 },
+  { label: '$50 to $100', min: 50, max: 100 },
+  { label: '$100 and up', min: 100, max: null },
+];
+
+/** Raw facet value such as "womens" or "t-shirts" as a label. */
+export function formatFacetValue(value: string): string {
+  const spaced = value.replace(/[-_]+/g, ' ').trim();
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}

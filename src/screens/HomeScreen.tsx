@@ -1,6 +1,6 @@
 // src/screens/HomeScreen.tsx
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, Animated } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Animated, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -34,7 +34,7 @@ const FILTER_BUTTON_SIZE = 48;
 const HomeScreen = () => {
   const navigation = useNavigation<NavigationProp>();
   const { subscribedStores } = useUser();
-  const { searchProducts, loading, refreshing, refreshProducts, products } = useProducts();
+  const { searchProducts, loading, refreshing, refreshProducts, products, loadMore, loadingMore } = useProducts();
   const { colors } = useTheme();
   const [showFilter, setShowFilter] = useState(false);
   const [selectedStores, setSelectedStores] = useState<string[]>([]);
@@ -195,6 +195,10 @@ const HomeScreen = () => {
         listHeaderComponent={listHeaderSpacer}
         onScroll={onScroll}
         refreshOffset={HEADER_FULL_HEIGHT}
+        onEndReached={loadMore}
+        listFooterComponent={
+          loadingMore ? <ActivityIndicator style={styles.pageSpinner} color={colors.tabActive} accessibilityLabel="Loading more" /> : null
+        }
       />
 
       {stickyHeader}
@@ -214,6 +218,7 @@ const HomeScreen = () => {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { flex: 1 },
+  pageSpinner: { paddingVertical: 16 },
   stickyHeader: {
     position: 'absolute',
     top: 0,

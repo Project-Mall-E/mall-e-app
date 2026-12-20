@@ -95,6 +95,8 @@ interface ProductGridProps {
   scrollEventThrottle?: number;
   /** Android: push the pull-to-refresh spinner below a pinned header of this height. */
   refreshOffset?: number;
+  /** Called near the end of the list: load the next page. */
+  onEndReached?: () => void;
 }
 
 const ProductGrid: React.FC<ProductGridProps> = ({
@@ -116,6 +118,7 @@ const ProductGrid: React.FC<ProductGridProps> = ({
   onScroll,
   scrollEventThrottle = 1,
   refreshOffset,
+  onEndReached,
 }) => {
   const { colors } = useTheme();
   const s = makeStyles(colors);
@@ -238,6 +241,7 @@ const ProductGrid: React.FC<ProductGridProps> = ({
       ListHeaderComponent={listHeaderWithGap}
       ListFooterComponent={listFooterComponent ?? undefined}
       ListEmptyComponent={emptyComp}
+      {...(onEndReached != null ? { onEndReached, onEndReachedThreshold: 0.6 } : {})}
       {...scrollProps}
     />
   );

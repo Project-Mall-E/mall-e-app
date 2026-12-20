@@ -9,6 +9,12 @@ export interface Product {
   tags: string[];
   /** Optional: from Supabase `item_descriptions` */
   item_descriptions?: string[];
+  /** Optional: list price before a markdown, as text, e.g. "$80" */
+  original_price?: string;
+  on_sale?: boolean;
+  color_name?: string;
+  /** Optional: products that are colour variants of one style share this */
+  style_group_id?: string;
 }
 
 export interface List {

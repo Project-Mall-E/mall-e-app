@@ -1,0 +1,80 @@
+import {
+  EMPTY_FILTERS,
+  buildFilterArgs,
+  countActiveFilters,
+  formatFacetValue,
+  hasActiveFilters,
+  parseFacets,
+  withSelected,
+} from './searchFilters';
+
+describe('searchFilters', () => {
+  it('treats the empty filters as inactive', () => {
+    expect(hasActiveFilters(EMPTY_FILTERS)).toBe(false);
+    expect(countActiveFilters(EMPTY_FILTERS)).toBe(0);
+  });
+
+  it('counts each group and a price range once', () => {
+    const f = { ...EMPTY_FILTERS, stores: ['a', 'b'], colours: ['red'], priceMin: 25, priceMax: 50, onSale: true };
+    expect(hasActiveFilters(f)).toBe(true);
+    expect(countActiveFilters(f)).toBe(5);
+  });
+
+  it('builds RPC arguments with null for unset filters', () => {
+    expect(buildFilterArgs('red dress', EMPTY_FILTERS)).toEqual({
+      q: 'red dress',
+      stores: null,
+      gender: null,
+      category: null,
+      colours: null,
+      price_min: null,
+      price_max: null,
+      only_on_sale: null,
+    });
+    expect(
+      buildFilterArgs('', { stores: ['zara'], gender: 'womens', category: 'tops', colours: ['red'], priceMin: 10, priceMax: 20, onSale: true })
+    ).toEqual({
+      q: '',
+      stores: ['zara'],
+      gender: 'womens',
+      category: 'tops',
+      colours: ['red'],
+      price_min: 10,
+      price_max: 20,
+      only_on_sale: true,
+    });
+  });
+
+  it('parses facet rows into groups with numeric counts and skips bad rows', () => {
+    const facets = parseFacets([
+      { facet: 'store', value: 'zara', n: '12' },
+      { facet: 'gender', value: 'womens', n: 7 },
+      { facet: 'category', value: 'tops', n: 3 },
+      { facet: 'colour', value: 'red', n: 2 },
+      { facet: 'on_sale', value: 'true', n: 4 },
+      { facet: 'colour', value: 'blue', n: 'x' },
+      { facet: 'unknown', value: 'z', n: 1 },
+      { facet: 'store', value: '', n: 1 },
+    ]);
+    expect(facets).toEqual({
+      store: [{ value: 'zara', count: 12 }],
+      gender: [{ value: 'womens', count: 7 }],
+      category: [{ value: 'tops', count: 3 }],
+      colour: [{ value: 'red', count: 2 }],
+      onSale: 4,
+    });
+    expect(parseFacets(null).onSale).toBe(0);
+  });
+
+  it('keeps a selected value that has no count as a zero option', () => {
+    expect(withSelected([{ value: 'red', count: 2 }], ['red', 'blue'])).toEqual([
+      { value: 'red', count: 2 },
+      { value: 'blue', count: 0 },
+    ]);
+  });
+
+  it('formats facet values as labels', () => {
+    expect(formatFacetValue('t-shirts')).toBe('T shirts');
+    expect(formatFacetValue('womens')).toBe('Womens');
+  });
+});

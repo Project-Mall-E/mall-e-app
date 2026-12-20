@@ -7,6 +7,7 @@ import {
   Pressable,
   ScrollView,
   RefreshControl,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ScreenHeader from '../navigation/ScreenHeader';
@@ -14,6 +15,7 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { useProducts } from '../hooks/useProducts';
+import { useStores } from '../hooks/useStores';
 import { useSupabaseProductSearch } from '../hooks/useSupabaseProductSearch';
 import { useUser } from '../context/UserContext';
 import SearchBar from '../components/SearchBar';
@@ -21,6 +23,8 @@ import { useTheme, lightColors } from '../context/ThemeContext';
 import EmptyState from '../components/EmptyState';
 import DiscoverySection from '../components/DiscoverySection';
 import ProductGrid from '../components/ProductGrid';
+import SearchFilterBar from '../components/SearchFilterBar';
+import { EMPTY_FILTERS, SearchFilters, hasActiveFilters } from '../utils/searchFilters';
 import {
   applyTagFilter,
   shufflePick,
@@ -132,16 +136,29 @@ const headerStyles = StyleSheet.create({
 const SearchScreen = () => {
   const navigation = useNavigation<NavigationProp>();
   const { subscribedStores, toggleStoreSubscription } = useUser();
-  const { products, getAllStores, loading, refreshProducts } = useProducts();
+  const { products, loading, refreshProducts } = useProducts();
+  const { stores: allStores } = useStores();
   const { colors } = useTheme();
   const [activeFilter, setActiveFilter] = useState<FilterType>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [discoveryShuffleKey, setDiscoveryShuffleKey] = useState(0);
   const [discoveryRefreshing, setDiscoveryRefreshing] = useState(false);
 
-  const { data: rpcProducts, loading: searchLoading, error: searchError } = useSupabaseProductSearch(searchQuery);
+  const [filters, setFilters] = useState<SearchFilters>(EMPTY_FILTERS);
 
-  const allStores = getAllStores();
+  const {
+    data: rpcProducts,
+    loading: searchLoading,
+    loadingMore: searchLoadingMore,
+    loadMore: loadMoreResults,
+    error: searchError,
+    facets,
+  } = useSupabaseProductSearch(searchQuery, filters);
+
+  const filtersActive = hasActiveFilters(filters);
+  const hasQueryText = searchQuery.trim() !== '';
+  // With filters but no words, only products can match, so the All/Stores/Products switch does not apply.
+  const effectiveFilter: FilterType = hasQueryText ? activeFilter : 'products';
 
   const filteredForTags = useMemo(
     () => applyTagFilter(products, DISCOVERY_DEFAULT_TAGS),
@@ -202,30 +219,31 @@ const SearchScreen = () => {
     }
   }, [refreshProducts]);
 
-  const showStores = activeFilter === 'all' || activeFilter === 'stores';
-  const showProducts = activeFilter === 'all' || activeFilter === 'products';
+  const showStores = effectiveFilter === 'all' || effectiveFilter === 'stores';
+  const showProducts = effectiveFilter === 'all' || effectiveFilter === 'products';
 
   const productsHitOrLoading = searchLoading || rpcProducts.length > 0;
   const productSearchFailed = searchError != null;
 
   const hasResults = useMemo(() => {
-    if (!searchQuery.trim()) return false;
-    if (activeFilter === 'stores') return filteredStores.length > 0;
-    if (activeFilter === 'products') return productsHitOrLoading || productSearchFailed;
+    if (!hasQueryText && !filtersActive) return false;
+    if (effectiveFilter === 'stores') return filteredStores.length > 0;
+    if (effectiveFilter === 'products') return productsHitOrLoading || productSearchFailed;
     return (showStores && filteredStores.length > 0) || productsHitOrLoading || productSearchFailed;
   }, [
-    searchQuery,
-    activeFilter,
+    hasQueryText,
+    filtersActive,
+    effectiveFilter,
     filteredStores.length,
     productsHitOrLoading,
     productSearchFailed,
     showStores,
   ]);
 
-  const queryActive = searchQuery.trim() !== '';
+  const queryActive = hasQueryText || filtersActive;
 
   const listHeader = useMemo(() => {
-    if (activeFilter !== 'all') return null;
+    if (effectiveFilter !== 'all') return null;
     if (filteredStores.length === 0) return null;
     return (
       <SearchStoresHeader
@@ -235,11 +253,13 @@ const SearchScreen = () => {
         toggleStoreSubscription={toggleStoreSubscription}
       />
     );
-  }, [activeFilter, filteredStores, colors, subscribedStores, toggleStoreSubscription]);
+  }, [effectiveFilter, filteredStores, colors, subscribedStores, toggleStoreSubscription]);
 
   const productEmptyMessage = searchError
     ? 'Search could not load results. Check your connection and try again.'
-    : 'No products found';
+    : filtersActive
+      ? 'No products match these filters'
+      : 'No products found';
 
   const renderSearchResults = () => {
     if (!hasResults) {
@@ -248,15 +268,27 @@ const SearchScreen = () => {
       return (
         <EmptyState
           icon="search-outline"
-          title={showProductError ? 'Search could not load' : `No results for "${searchQuery.trim()}"`}
-          hint={showProductError ? productEmptyMessage : 'Check the spelling or try a different word.'}
-          actionLabel="Clear search"
-          onAction={() => setSearchQuery('')}
+          title={
+            showProductError
+              ? 'Search could not load'
+              : hasQueryText
+                ? `No results for "${searchQuery.trim()}"`
+                : 'No products match these filters'
+          }
+          hint={
+            showProductError
+              ? productEmptyMessage
+              : filtersActive
+                ? 'Try removing a filter.'
+                : 'Check the spelling or try a different word.'
+          }
+          actionLabel={filtersActive ? 'Clear filters' : 'Clear search'}
+          onAction={filtersActive ? () => setFilters(EMPTY_FILTERS) : () => setSearchQuery('')}
         />
       );
     }
 
-    if (activeFilter === 'stores') {
+    if (effectiveFilter === 'stores') {
       return (
         <ScrollView style={styles.flex} showsVerticalScrollIndicator={false}>
           <View style={styles.section}>
@@ -319,6 +351,12 @@ const SearchScreen = () => {
             loading={searchLoading}
             listHeaderComponent={listHeader}
             emptyMessage={productEmptyMessage}
+            onEndReached={loadMoreResults}
+            listFooterComponent={
+              searchLoadingMore ? (
+                <ActivityIndicator style={styles.pageSpinner} color={colors.tabActive} accessibilityLabel="Loading more" />
+              ) : null
+            }
           />
         </View>
       );
@@ -335,7 +373,9 @@ const SearchScreen = () => {
         <SearchBar value={searchQuery} onChangeText={setSearchQuery} placeholder="Search all stores" />
       </View>
 
-      {queryActive ? (
+      <SearchFilterBar filters={filters} facets={facets} onChange={setFilters} />
+
+      {hasQueryText ? (
         <View style={[styles.filterContainer, { backgroundColor: colors.background, borderBottomColor: colors.border }]}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScrollContent}>
             {(['all', 'stores', 'products'] as FilterType[]).map(f => (
@@ -400,7 +440,9 @@ const SearchScreen = () => {
               emptyMessage={
                 products.length === 0
                   ? 'No products yet. Pull to refresh.'
-                  : "You're following every shop we have — nice! We are constantly adding new stores and products, so check back soon."
+                  : allStores.length > 0 && allStores.every(store => subscribedStores.includes(store))
+                    ? "You're following every shop we have — nice! We are constantly adding new stores and products, so check back soon."
+                    : "Nothing new from shops you don't follow yet. Use Search or the Stores tab to find more."
               }
             />
             {discoveryLoading || moreRow.length > 0 ? (
@@ -430,6 +472,7 @@ const styles = StyleSheet.create({
   filterPillIcon: { marginRight: 4 },
   filterPillText: { fontSize: 15, fontWeight: '600' },
   content: { flex: 1 },
+  pageSpinner: { paddingVertical: 16 },
   discoveryScrollContent: { paddingTop: 8, paddingBottom: 32 },
   discoverySections: { paddingHorizontal: 16 },
   section: { marginTop: 8, marginBottom: 8 },

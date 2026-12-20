@@ -12,6 +12,13 @@ export type ProductRow = {
   price: number | string | null;
   item_descriptions?: string[] | null;
   tags?: ProductTagRow[] | null | unknown;
+  original_price?: number | string | null;
+  on_sale?: boolean | null;
+  color_name?: string | null;
+  style_group_id?: string | null;
+  /** Paging position from `search_catalog`; not part of Product. */
+  rank?: number | null;
+  id?: number | string | null;
 };
 
 const FALLBACK_IMAGE = 'https://via.placeholder.com/800x800?text=No+Image';
@@ -58,5 +65,9 @@ export function normalizeProduct(row: ProductRow): Product | null {
     price: row.price_text?.trim() || (row.price != null ? `$${row.price}` : ''),
     tags,
     ...(descriptions.length > 0 ? { item_descriptions: descriptions } : {}),
+    ...(row.original_price != null ? { original_price: `$${row.original_price}` } : {}),
+    ...(row.on_sale === true ? { on_sale: true } : {}),
+    ...(row.color_name?.trim() ? { color_name: row.color_name.trim() } : {}),
+    ...(row.style_group_id?.trim() ? { style_group_id: row.style_group_id.trim() } : {}),
   };
 }
