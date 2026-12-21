@@ -7,8 +7,9 @@ import {
   Pressable,
   ScrollView,
   Alert,
+  BackHandler,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,12 +26,14 @@ export type ProfileSavedContentTab = 'favorites' | 'lists';
 
 type Props = {
   contentTab: ProfileSavedContentTab;
+  /** False while the pager shows a different pane; this one stays mounted off screen. */
+  paneVisible?: boolean;
 };
 
 /** Space so last grid rows stay above the floating Done pill. */
 const DONE_SCROLL_INSET = 88;
 
-export default function ProfileSavedSection({ contentTab }: Props) {
+export default function ProfileSavedSection({ contentTab, paneVisible = true }: Props) {
   const navigation = useNavigation<NavigationProp>();
   const { favorites, lists, createList, deleteList, toggleFavorite, removeFromList } = useUser();
   const { colors } = useTheme();
@@ -62,10 +65,24 @@ export default function ProfileSavedSection({ contentTab }: Props) {
     [selectedList, lists, removeFromList],
   );
 
-  const closeList = () => {
+  const closeList = useCallback(() => {
     setSelectedList(null);
     setRemoveEditMode(false);
-  };
+  }, []);
+
+  // Android Back closes the open list. Only while the list is on screen, so Back elsewhere is untouched.
+  const listOnScreen =
+    contentTab === 'lists' && paneVisible && lists.some(l => l.id === selectedList);
+  useFocusEffect(
+    useCallback(() => {
+      if (!listOnScreen) return;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        closeList();
+        return true;
+      });
+      return () => sub.remove();
+    }, [listOnScreen, closeList]),
+  );
 
   const goToExplore = useCallback(() => {
     navigation.navigate('MainTabs', { screen: 'Explore' });

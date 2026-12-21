@@ -305,7 +305,7 @@ export default function ProfileScreen() {
             style={s.pagerScroll}
           >
             <View style={{ width: pagerWidth, flex: 1 }}>
-              <ProfileSavedSection contentTab="lists" />
+              <ProfileSavedSection contentTab="lists" paneVisible={savedTab === 'lists'} />
             </View>
             <View style={{ width: pagerWidth, flex: 1 }}>
               <ProfileSavedSection contentTab="favorites" />

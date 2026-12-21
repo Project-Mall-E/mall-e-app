@@ -1,11 +1,22 @@
 import React from 'react';
+import { BackHandler } from 'react-native';
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import ProfileSavedSection from './ProfileSavedSection';
 import { Providers, TEST_USER_ID, makeProduct } from '../testUtils';
 
 const mockNavigate = jest.fn();
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }) }));
+let mockFocused = true;
+jest.mock('@react-navigation/native', () => {
+  const { useEffect } = jest.requireActual('react');
+  return {
+    useNavigation: () => ({ navigate: mockNavigate }),
+    useFocusEffect: (effect: () => void | (() => void)) => {
+      const focused = mockFocused;
+      useEffect(() => (focused ? effect() : undefined), [effect, focused]);
+    },
+  };
+});
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
@@ -38,8 +49,24 @@ const openList = async () => {
 const enterEditMode = () => fireEvent(screen.getByText(first.item_name), 'longPress');
 const removeButtons = () => screen.queryAllByRole('button', { name: 'Remove from list' });
 
+// Stands in for the Android Back button: the newest listener runs first, and true stops the rest.
+const backHandlers: (() => boolean | null | undefined)[] = [];
+const pressBack = async () => {
+  let handled = false;
+  await act(async () => {
+    handled = [...backHandlers].reverse().some(handler => handler() === true);
+  });
+  return handled;
+};
+
 beforeEach(async () => {
   jest.clearAllMocks();
+  mockFocused = true;
+  backHandlers.length = 0;
+  jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+    backHandlers.push(handler);
+    return { remove: () => void backHandlers.splice(backHandlers.indexOf(handler), 1) };
+  });
   await AsyncStorage.clear();
 });
 
@@ -95,5 +122,45 @@ describe('ProfileSavedSection list view', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Back to lists' }));
     await fireEvent.press(screen.getByText('Summer'));
     expect(removeButtons()).toHaveLength(0);
+  });
+});
+
+describe('ProfileSavedSection Android Back', () => {
+  it('returns to the lists overview from an open list, once', async () => {
+    await openList();
+    expect(await pressBack()).toBe(true);
+    expect(screen.getByText('Create New List')).toBeTruthy();
+    expect(screen.queryByText('2 items')).toBeNull();
+    // On the overview, Back is left to navigation.
+    expect(await pressBack()).toBe(false);
+  });
+
+  it('ends edit mode when Back closes the list', async () => {
+    await openList();
+    await enterEditMode();
+    await pressBack();
+    await fireEvent.press(screen.getByText('Summer'));
+    expect(removeButtons()).toHaveLength(0);
+  });
+
+  it('stops listening after the header arrow closes the list', async () => {
+    await openList();
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to lists' }));
+    expect(await pressBack()).toBe(false);
+  });
+
+  it('leaves Back alone while another screen has focus', async () => {
+    await openList();
+    mockFocused = false;
+    await screen.rerender(<ProfileSavedSection contentTab="lists" />);
+    expect(await pressBack()).toBe(false);
+    expect(screen.getByText('2 items')).toBeTruthy();
+  });
+
+  it('leaves Back alone while the pager shows another pane', async () => {
+    await openList();
+    await screen.rerender(<ProfileSavedSection contentTab="lists" paneVisible={false} />);
+    expect(await pressBack()).toBe(false);
+    expect(screen.getByText('2 items')).toBeTruthy();
   });
 });
