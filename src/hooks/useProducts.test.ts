@@ -12,6 +12,16 @@ const row = (n: number) => ({
   price: n,
   tags: [],
 });
+const mixedRow = (n: number, store: string) => ({ ...row(n), store });
+const longestRun = (list: { store: string }[]) => {
+  let best = 0;
+  let run = 0;
+  list.forEach((p, i) => {
+    run = i > 0 && list[i - 1].store === p.store ? run + 1 : 1;
+    best = Math.max(best, run);
+  });
+  return best;
+};
 const rows = (from: number, count: number) => Array.from({ length: count }, (_, i) => row(from + i));
 
 const mockFeed = (pages: ({ data: unknown; error: unknown } | Error)[]) => {
@@ -26,6 +36,25 @@ const mockFeed = (pages: ({ data: unknown; error: unknown } | Error)[]) => {
 
 beforeEach(() => jest.spyOn(console, 'error').mockImplementation(() => {}));
 afterEach(() => jest.restoreAllMocks());
+
+describe('useProducts store spread', () => {
+  it('has no run over 2 on the first page or at the join after loadMore', async () => {
+    const page = (from: number) =>
+      Array.from({ length: FEED_PAGE_SIZE }, (_, i) => mixedRow(from + i, i % 5 < 3 ? 'big' : i % 5 === 3 ? 'x' : 'y'));
+    mockFeed([
+      { data: page(1), error: null },
+      { data: page(FEED_PAGE_SIZE + 1), error: null },
+    ]);
+    const { result } = await renderHook(() => useProducts());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(longestRun(result.current.products)).toBeLessThanOrEqual(2);
+    await act(async () => {
+      await result.current.loadMore();
+    });
+    expect(result.current.products).toHaveLength(2 * FEED_PAGE_SIZE);
+    expect(longestRun(result.current.products.slice(0, FEED_PAGE_SIZE + 40))).toBeLessThanOrEqual(2);
+  });
+});
 
 describe('useProducts paging', () => {
   it('loads the first page with a stable order and a range', async () => {

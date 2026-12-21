@@ -1,17 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Product } from '../types';
 import { supabase } from '../lib/supabase';
+import { spreadByStore } from '../utils/discoveryFeed';
 import { normalizeProduct, ProductRow } from '../utils/normalizeProduct';
-
-/** Fisher–Yates shuffle — mixes store order instead of DB insertion/created order */
-function shuffleProducts<T>(items: T[]): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
 
 /** Rows per request. Below the 1,000-row cap that the Supabase free plan puts on every request. */
 export const FEED_PAGE_SIZE = 500;
@@ -58,7 +49,7 @@ export const useProducts = () => {
         if (generation !== generationRef.current) return;
         nextOffsetRef.current = fetched;
         setHasMore(fetched === FEED_PAGE_SIZE);
-        setProducts(shuffleProducts(page));
+        setProducts(spreadByStore(page));
       } catch (error) {
         if (generation !== generationRef.current) return;
         console.error('Error loading products:', error);
@@ -76,7 +67,7 @@ export const useProducts = () => {
     [fetchPage]
   );
 
-  /** Appends the next page. The shuffle applies to the new page only, so rows already on screen do not move. */
+  /** Appends the next page. The spread applies to the new page only, so rows already on screen do not move. */
   const loadMore = useCallback(async () => {
     if (busyRef.current || !hasMore) return;
     const generation = generationRef.current;
@@ -89,7 +80,12 @@ export const useProducts = () => {
       setHasMore(fetched === FEED_PAGE_SIZE);
       setProducts(prev => {
         const seen = new Set(prev.map(p => p.item_link));
-        return [...prev, ...shuffleProducts(page.filter(p => !seen.has(p.item_link)))];
+        const fresh = page.filter(p => !seen.has(p.item_link));
+        // Count the run that already ends the list so the join obeys the run limit.
+        const lastStore = prev.length ? prev[prev.length - 1].store : null;
+        let lastStoreRun = 0;
+        for (let i = prev.length - 1; i >= 0 && prev[i].store === lastStore; i--) lastStoreRun++;
+        return [...prev, ...spreadByStore(fresh, { lastStore, lastStoreRun })];
       });
     } catch (error) {
       if (generation !== generationRef.current) return;

@@ -1,5 +1,5 @@
 // src/screens/ExploreScreen.tsx
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import { View, StyleSheet, Pressable, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import ProductFeed from '../components/ProductFeed';
 import FilterModal from '../components/FilterModal';
 import { useProducts } from '../hooks/useProducts';
+import { spreadByStore } from '../utils/discoveryFeed';
 import { useTheme } from '../context/ThemeContext';
 import { RootStackParamList, Product } from '../types';
 
@@ -26,26 +27,15 @@ const ExploreScreen = () => {
 
   const [showFilter, setShowFilter] = useState(false);
   const [selectedStores, setSelectedStores] = useState<string[]>([]);
-  const [shuffledProducts, setShuffledProducts] = useState<Product[]>([]);
   const [refreshing, setRefreshing] = useState(false);
-
-  const shuffleArray = (array: Product[]) => {
-    const shuffled = [...array];
-    for (let i = shuffled.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-    }
-    return shuffled;
-  };
-
-  useEffect(() => { setShuffledProducts(shuffleArray(products)); }, [products]);
+  const [shuffleKey, setShuffleKey] = useState(0);
 
   const handleRefresh = useCallback(() => {
     setRefreshing(true);
-    setShuffledProducts(shuffleArray(products));
+    setShuffleKey(k => k + 1);
     setSelectedStores([]);
     setTimeout(() => setRefreshing(false), 500);
-  }, [products]);
+  }, []);
 
   const handleTagPress = useCallback((_tag: string) => {
     navigate('MainTabs', { screen: 'Search' });
@@ -55,10 +45,13 @@ const ExploreScreen = () => {
     navigate('ProductDetail', { product });
   }, [navigate]);
 
+  // Spread after the store filter so a filtered list still obeys the run limit.
+  // shuffleKey only forces a new order on refresh; the order itself is random.
   const displayProducts = useMemo(() => {
-    if (selectedStores.length === 0) return shuffledProducts;
-    return shuffledProducts.filter(p => selectedStores.includes(p.store));
-  }, [shuffledProducts, selectedStores]);
+    const pool = selectedStores.length === 0 ? products : products.filter(p => selectedStores.includes(p.store));
+    return spreadByStore(pool);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [products, selectedStores, shuffleKey]);
 
   const filterIconColor =
     selectedStores.length > 0 ? colors.inverseText : dark ? colors.inverseText : colors.text;
