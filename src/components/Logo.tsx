@@ -10,7 +10,7 @@ type LogoProps = {
   variant?: 'mark' | 'wordmark';
   /** Show the BETA badge (wordmark only). */
   beta?: boolean;
-  /** Height in px. The Home header row is 40 px, so keep this at or under 40. */
+  /** Height in px. The Home header row is 40 px, so keep it at or under 40 there. Full-screen brand placements such as the sign-in screen may go larger. */
   height?: number;
 };
 
