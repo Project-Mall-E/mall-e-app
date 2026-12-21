@@ -265,10 +265,12 @@ const SearchScreen = () => {
 
   // A gender default can hide what the user wants, so it is the first thing the empty state offers to drop.
   const dropGender = hasQueryText && showProducts && filters.gender !== null;
-  const emptyActionLabel = dropGender ? 'Search all genders' : filtersActive ? 'Clear filters' : 'Clear search';
+  // Filters do not apply to store names, so clearing them cannot help on the Stores tab.
+  const filtersCanHelp = filtersActive && effectiveFilter !== 'stores';
+  const emptyActionLabel = dropGender ? 'Search all genders' : filtersCanHelp ? 'Clear filters' : 'Clear search';
   const emptyAction = dropGender
     ? () => setFilters({ ...filters, gender: null })
-    : filtersActive
+    : filtersCanHelp
       ? () => setFilters(EMPTY_FILTERS)
       : () => setSearchQuery('');
 
@@ -282,14 +284,16 @@ const SearchScreen = () => {
           title={
             showProductError
               ? 'Search could not load'
-              : hasQueryText
+              : effectiveFilter === 'stores'
+                ? `No stores match "${searchQuery.trim()}"`
+                : hasQueryText
                 ? `No results for "${searchQuery.trim()}"`
                 : 'No products match these filters'
           }
           hint={
             showProductError
               ? productEmptyMessage
-              : filtersActive
+              : filtersCanHelp
                 ? 'Try removing a filter.'
                 : 'Check the spelling or try a different word.'
           }

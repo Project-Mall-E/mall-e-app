@@ -146,7 +146,22 @@ describe("SearchScreen profile defaults", () => {
     await fireEvent.changeText(screen.getByPlaceholderText("Search all stores"), "zzzz");
     await screen.findByText("Search all genders");
     await fireEvent.press(screen.getByText("Stores"));
-    expect(await screen.findByText("Clear filters")).toBeTruthy();
+    expect(await screen.findByText('No stores match "zzzz"')).toBeTruthy();
     expect(screen.queryByText("Search all genders")).toBeNull();
+  });
+
+  it("offers Clear search on the Stores tab, even with filters active", async () => {
+    mockProfile = mensProfile;
+    products = [];
+    await render(<SearchScreen />, { wrapper: Providers });
+    await fireEvent.changeText(screen.getByPlaceholderText("Search all stores"), "jeans");
+    await fireEvent.press(await screen.findByText("Stores"));
+    expect(await screen.findByText('No stores match "jeans"')).toBeTruthy();
+    expect(screen.getByText("Check the spelling or try a different word.")).toBeTruthy();
+    expect(screen.queryByText("Clear filters")).toBeNull();
+    await fireEvent.press(screen.getByText("Clear search"));
+    expect(screen.getByPlaceholderText("Search all stores").props.value).toBe("");
+    // The filters stay; only the words are cleared.
+    expect(screen.getByLabelText("Men's, tap to remove")).toBeTruthy();
   });
 });
