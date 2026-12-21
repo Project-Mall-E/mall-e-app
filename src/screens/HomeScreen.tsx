@@ -1,21 +1,25 @@
 // src/screens/HomeScreen.tsx
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, Animated, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, Animated, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Ionicons } from '@expo/vector-icons';
 import ProductGrid from '../components/ProductGrid';
 import Logo from '../components/Logo';
 import EmptyState from '../components/EmptyState';
-import FilterModal from '../components/FilterModal';
+import HomeFilterChips from '../components/HomeFilterChips';
+import SearchFilterBar from '../components/SearchFilterBar';
 import SearchBar from '../components/SearchBar';
-import { useProducts } from '../hooks/useProducts';
+import { useSupabaseProductSearch } from '../hooks/useSupabaseProductSearch';
+import { useProfileFilters } from '../hooks/useProfileFilters';
 import { useUser } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
+import { EMPTY_FILTERS, hasActiveFilters } from '../utils/searchFilters';
+import { describeFilters } from '../utils/filterChips';
 import { RootStackParamList, Product } from '../types';
 import { HEADER_TOP_PAD, HEADER_TITLE_ROW_HEIGHT } from '../navigation/ScreenHeader';
 import {
+  CHIPS_ROW_HEIGHT,
   COLLAPSE_RANGE,
   HEADER_COLLAPSED_HEIGHT,
   HEADER_FULL_HEIGHT,
@@ -29,19 +33,33 @@ import {
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const SEARCH_FILTER_GAP = 8;
-const FILTER_BUTTON_SIZE = 48;
+const SEARCH_ROW_HEIGHT = 48;
 
 const HomeScreen = () => {
   const navigation = useNavigation<NavigationProp>();
   const { subscribedStores } = useUser();
-  const { searchProducts, loading, refreshing, refreshProducts, products, loadMore, loadingMore } = useProducts();
   const { colors } = useTheme();
-  const [showFilter, setShowFilter] = useState(false);
-  const [selectedStores, setSelectedStores] = useState<string[]>([]);
+  const { filters, isModified, setFilters, reset } = useProfileFilters();
+  const [panelOpen, setPanelOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const scrollY = useRef(new Animated.Value(0)).current;
 
   const queryActive = searchQuery.trim() !== '';
+  const followsNoStores = subscribedStores.length === 0;
+  // Following no stores and not picking one on Home keeps the "Follow a store" screen, with no search.
+  const showFollowPrompt = followsNoStores && filters.stores.length === 0 && !queryActive;
+
+  const {
+    data: products,
+    loading,
+    refreshing,
+    refresh,
+    retry,
+    loadMore,
+    loadingMore,
+    error,
+    facets,
+  } = useSupabaseProductSearch(searchQuery, filters, { browseAll: true, spread: true, enabled: !showFollowPrompt });
 
   const range = [0, COLLAPSE_RANGE];
   const headerMotion = useMemo(() => {
@@ -61,6 +79,7 @@ const HomeScreen = () => {
       }),
       markTranslateX: between(-12, 0),
       searchTop: between(SEARCH_TOP_FULL, SEARCH_TOP_COLLAPSED),
+      chipsTop: between(SEARCH_TOP_FULL + SEARCH_ROW_HEIGHT, SEARCH_TOP_COLLAPSED + SEARCH_ROW_HEIGHT),
       searchLeft: between(HEADER_SIDE_PAD, HEADER_SIDE_PAD + LOGO_MARK_SIZE + MARK_GAP),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -76,25 +95,13 @@ const HomeScreen = () => {
     [scrollY]
   );
 
-  const displayProducts = useMemo(() => {
-    let list = products.filter(p => subscribedStores.includes(p.store));
-    if (selectedStores.length > 0) {
-      list = list.filter(p => selectedStores.includes(p.store));
-    }
-    if (queryActive) {
-      const allowed = new Set(list);
-      list = searchProducts(searchQuery.trim()).filter(p => allowed.has(p));
-    }
-    return list;
-  }, [products, subscribedStores, selectedStores, searchQuery, queryActive, searchProducts]);
-
-  const followsNoStores = subscribedStores.length === 0;
-
   const goToSearch = useCallback(() => {
     navigation.navigate('Stores');
   }, [navigation]);
 
-  const emptyComponent = followsNoStores ? (
+  const filtersText = describeFilters(filters);
+
+  const emptyComponent = showFollowPrompt ? (
     <EmptyState
       icon="storefront-outline"
       title="Follow a store to fill your Home"
@@ -102,17 +109,34 @@ const HomeScreen = () => {
       actionLabel="Discover stores"
       onAction={goToSearch}
     />
+  ) : error ? (
+    <EmptyState
+      icon="cloud-offline-outline"
+      title="Could not load your Home"
+      hint="Check your connection and try again."
+      actionLabel="Retry"
+      onAction={retry}
+    />
   ) : queryActive ? (
     <EmptyState
       icon="search-outline"
       title={`No products match "${searchQuery.trim()}"`}
-      hint="Check the spelling or try a different word."
-      actionLabel="Clear search"
-      onAction={() => setSearchQuery('')}
+      hint={filtersText ? `Searching within ${filtersText}. Check the spelling or clear the filters.` : 'Check the spelling or try a different word.'}
+      actionLabel={hasActiveFilters(filters) ? 'Clear filters' : 'Clear search'}
+      onAction={hasActiveFilters(filters) ? () => setFilters(EMPTY_FILTERS) : () => setSearchQuery('')}
+    />
+  ) : hasActiveFilters(filters) ? (
+    <EmptyState
+      icon="funnel-outline"
+      title={`No products match ${filtersText}`}
+      hint="Try removing a filter."
+      actionLabel="Clear filters"
+      onAction={() => setFilters(EMPTY_FILTERS)}
     />
   ) : undefined;
 
   const handleTagPress = useCallback((tag: string) => setSearchQuery(tag), [setSearchQuery]);
+  const togglePanel = useCallback(() => setPanelOpen(o => !o), []);
 
   const handleProductPress = useCallback((product: Product) => {
     navigation.navigate('ProductDetail', { product });
@@ -155,28 +179,17 @@ const HomeScreen = () => {
       >
         <SearchBar value={searchQuery} onChangeText={setSearchQuery} placeholder="Search your stores" />
 
-        <Pressable
-          style={[
-            styles.filterButton,
-            { backgroundColor: colors.surface },
-            selectedStores.length > 0 && { backgroundColor: colors.tabActive },
-          ]}
-          onPress={() => setShowFilter(true)}
-          hitSlop={8}
-        >
-          <Ionicons
-            name="filter"
-            size={24}
-            color={selectedStores.length > 0 ? colors.inverseText : colors.text}
-          />
-          {selectedStores.length > 0 ? (
-            <View style={[styles.filterBadge, { backgroundColor: colors.error, borderColor: colors.background }]}>
-              <Text style={[styles.filterBadgeText, { color: colors.inverseText }]}>
-                {selectedStores.length}
-              </Text>
-            </View>
-          ) : null}
-        </Pressable>
+      </Animated.View>
+
+      <Animated.View style={[styles.chipsRow, { top: headerMotion.chipsTop }]}>
+        <HomeFilterChips
+          filters={filters}
+          modified={isModified}
+          panelOpen={panelOpen}
+          onChange={setFilters}
+          onReset={reset}
+          onTogglePanel={togglePanel}
+        />
       </Animated.View>
     </Animated.View>
   );
@@ -188,8 +201,8 @@ const HomeScreen = () => {
         layout="feed"
         loading={loading}
         refreshing={refreshing}
-        onRefresh={refreshProducts}
-        products={displayProducts}
+        onRefresh={refresh}
+        products={products}
         onProductPress={handleProductPress}
         onTagPress={handleTagPress}
         emptyComponent={emptyComponent}
@@ -203,15 +216,17 @@ const HomeScreen = () => {
       />
 
       {stickyHeader}
+
+      {panelOpen ? (
+        <Animated.View
+          testID="home-filter-panel"
+          style={[styles.panel, { top: headerMotion.height, backgroundColor: colors.background }]}
+        >
+          <SearchFilterBar filters={filters} facets={facets} onChange={setFilters} />
+        </Animated.View>
+      ) : null}
       </View>
 
-      <FilterModal
-        visible={showFilter}
-        onClose={() => setShowFilter(false)}
-        selectedStores={selectedStores}
-        onStoresChange={setSelectedStores}
-        showSubscribedOnly={true}
-      />
     </SafeAreaView>
   );
 };
@@ -239,36 +254,18 @@ const styles = StyleSheet.create({
   markSlot: {
     position: 'absolute',
     left: HEADER_SIDE_PAD,
-    top: SEARCH_TOP_COLLAPSED + (FILTER_BUTTON_SIZE - LOGO_MARK_SIZE) / 2,
+    top: SEARCH_TOP_COLLAPSED + (SEARCH_ROW_HEIGHT - LOGO_MARK_SIZE) / 2,
   },
   searchRow: {
     position: 'absolute',
     right: HEADER_SIDE_PAD,
     flexDirection: 'row',
     alignItems: 'center',
-    height: FILTER_BUTTON_SIZE,
+    height: SEARCH_ROW_HEIGHT,
     gap: SEARCH_FILTER_GAP,
   },
-  filterButton: {
-    width: FILTER_BUTTON_SIZE,
-    height: FILTER_BUTTON_SIZE,
-    borderRadius: FILTER_BUTTON_SIZE / 2,
-    justifyContent: 'center',
-    alignItems: 'center',
-    position: 'relative',
-  },
-  filterBadge: {
-    position: 'absolute',
-    top: -4,
-    right: -4,
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 2,
-  },
-  filterBadgeText: { fontSize: 10, fontWeight: '700' },
+  chipsRow: { position: 'absolute', left: 0, right: 0, height: CHIPS_ROW_HEIGHT },
+  panel: { position: 'absolute', left: 0, right: 0, paddingTop: 4 },
 });
 
 export default HomeScreen;

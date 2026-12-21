@@ -8,12 +8,16 @@ export const HEADER_SIDE_PAD = 16;
 export const LOGO_MARK_SIZE = 32;
 export const MARK_GAP = 10;
 
-/** Full header: wordmark row, then the search row. */
+/** Row of filter chips under the search row. It stays visible when the header collapses. */
+export const CHIPS_ROW_HEIGHT = 44;
+/** Full header: wordmark row, search row, then the chips row. */
 export const HEADER_FULL_HEIGHT =
-  HEADER_TOP_PAD + HEADER_TITLE_ROW_HEIGHT + SEARCH_GAP + SEARCH_BAR_HEIGHT + HEADER_BOTTOM_PAD;
-/** Collapsed header: the search row alone with 4 px above and below (56 px). */
+  HEADER_TOP_PAD + HEADER_TITLE_ROW_HEIGHT + SEARCH_GAP + SEARCH_BAR_HEIGHT + HEADER_BOTTOM_PAD + CHIPS_ROW_HEIGHT;
+/** Collapsed search part: the search row alone with 4 px above and below (56 px). */
 export const COLLAPSED_PAD = 4;
-export const HEADER_COLLAPSED_HEIGHT = SEARCH_BAR_HEIGHT + COLLAPSED_PAD * 2;
+export const HEADER_COLLAPSED_SEARCH_HEIGHT = SEARCH_BAR_HEIGHT + COLLAPSED_PAD * 2;
+/** Collapsed header: the search part plus the chips row. */
+export const HEADER_COLLAPSED_HEIGHT = HEADER_COLLAPSED_SEARCH_HEIGHT + CHIPS_ROW_HEIGHT;
 /** Search row top edge in each state. */
 export const SEARCH_TOP_FULL = HEADER_TOP_PAD + HEADER_TITLE_ROW_HEIGHT + SEARCH_GAP;
 export const SEARCH_TOP_COLLAPSED = COLLAPSED_PAD;

@@ -1,0 +1,36 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useShoppingProfile } from './useShoppingProfile';
+import type { SearchFilters } from '../utils/searchFilters';
+
+/** Order-free key, so the same stores in another order count as the same filters. */
+export function filtersKey(f: SearchFilters): string {
+  return JSON.stringify({ ...f, stores: [...f.stores].sort(), colours: [...f.colours].sort() });
+}
+
+/**
+ * The filters a screen starts with (the shopping profile and the followed stores) plus the changes
+ * the user makes on top. Changes live in memory for the session and never write to the profile.
+ * `reset()` drops the changes. Without changes the filters follow the profile.
+ */
+export function useProfileFilters() {
+  const { toSearchFilters } = useShoppingProfile();
+  const defaults = useMemo(() => toSearchFilters(), [toSearchFilters]);
+  const [changed, setChanged] = useState<SearchFilters | null>(null);
+
+  const filters = changed ?? defaults;
+  const isModified = changed !== null && filtersKey(changed) !== filtersKey(defaults);
+
+  // The profile or the followed stores can change until they match an earlier change. Drop it then, so the filters follow them again.
+  useEffect(() => {
+    if (changed !== null && filtersKey(changed) === filtersKey(defaults)) setChanged(null);
+  }, [changed, defaults]);
+
+  // Changes that land back on the defaults are dropped, so the filters keep following the profile and the followed stores.
+  const setFilters = useCallback(
+    (next: SearchFilters) => setChanged(filtersKey(next) === filtersKey(defaults) ? null : next),
+    [defaults]
+  );
+  const reset = useCallback(() => setChanged(null), []);
+
+  return { filters, defaults, isModified, setFilters, reset };
+}

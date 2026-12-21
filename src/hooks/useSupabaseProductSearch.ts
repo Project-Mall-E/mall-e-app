@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Product } from '../types';
 import { supabase } from '../lib/supabase';
+import { spreadByStore } from '../utils/discoveryFeed';
 import { normalizeProduct, ProductRow } from '../utils/normalizeProduct';
 import {
   SearchFilters,
@@ -17,14 +18,40 @@ const DEBOUNCE_MS = 300;
 
 type Cursor = { rank: number; id: number };
 
+export type SearchOptions = {
+  /** Browse even with no query and no filters (Home shows the whole catalogue, not nothing). */
+  browseAll?: boolean;
+  /** Mix stores within each page so one store does not fill a block (the RPC orders by id). */
+  spread?: boolean;
+  /** False turns the search off: no product request, no results. Default true. */
+  enabled?: boolean;
+};
+
+/** How many products at the end of the list are from the same store as the last one. */
+function endRun(list: Product[]): { lastStore: string | null; lastStoreRun: number } {
+  const last = list[list.length - 1];
+  if (!last) return { lastStore: null, lastStoreRun: 1 };
+  let run = 0;
+  for (let i = list.length - 1; i >= 0 && list[i].store === last.store; i--) run++;
+  return { lastStore: last.store, lastStoreRun: run };
+}
+
 /**
  * Ranked, filtered, paged product search (`search_catalog`) plus the counts for the filter chips
  * (`search_catalog_facets`). An empty query with at least one filter browses with the filters.
  */
-export function useSupabaseProductSearch(searchQuery: string, filters: SearchFilters = EMPTY_FILTERS) {
+export function useSupabaseProductSearch(
+  searchQuery: string,
+  filters: SearchFilters = EMPTY_FILTERS,
+  options: SearchOptions = {}
+) {
+  const { browseAll = false, spread = false, enabled = true } = options;
   const [data, setData] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const refreshRef = useRef(false);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [facets, setFacets] = useState<SearchFacets>(EMPTY_FACETS);
@@ -34,13 +61,15 @@ export function useSupabaseProductSearch(searchQuery: string, filters: SearchFil
   const moreBusyRef = useRef(false);
 
   const trimmed = searchQuery.trim();
-  const active = trimmed !== '' || hasActiveFilters(filters);
+  const active = enabled && (browseAll || trimmed !== '' || hasActiveFilters(filters));
   // A stable key, so a new but equal filters object does not start a new search.
   const filterKey = JSON.stringify(filters);
 
   useEffect(() => {
     // Any change to the query or filters invalidates what is in flight, before the debounce starts.
     const myId = ++requestIdRef.current;
+    const isRefresh = refreshRef.current;
+    refreshRef.current = false;
     moreBusyRef.current = false;
     cursorRef.current = null;
     setLoadingMore(false);
@@ -51,7 +80,12 @@ export function useSupabaseProductSearch(searchQuery: string, filters: SearchFil
       setData([]);
       setHasMore(false);
       setLoading(false);
+      setRefreshing(false);
+    } else if (isRefresh) {
+      // A pull to refresh keeps the list on screen and shows the pull spinner instead of skeletons.
+      setRefreshing(true);
     } else {
+      setRefreshing(false);
       setLoading(true);
     }
 
@@ -88,7 +122,8 @@ export function useSupabaseProductSearch(searchQuery: string, filters: SearchFil
           cursorRef.current =
             last && last.rank != null && last.id != null ? { rank: Number(last.rank), id: Number(last.id) } : null;
 
-          setData(list.map(normalizeProduct).filter((p): p is Product => p !== null));
+          const products = list.map(normalizeProduct).filter((p): p is Product => p !== null);
+          setData(spread ? spreadByStore(products) : products);
           setHasMore(list.length === SEARCH_PAGE_SIZE && cursorRef.current !== null);
         } catch (e) {
           if (myId !== requestIdRef.current) return;
@@ -99,13 +134,23 @@ export function useSupabaseProductSearch(searchQuery: string, filters: SearchFil
         } finally {
           if (myId === requestIdRef.current) {
             setLoading(false);
+            setRefreshing(false);
           }
         }
       })();
     }, DEBOUNCE_MS);
 
     return () => clearTimeout(handle);
-  }, [trimmed, filterKey, active]);
+  }, [trimmed, filterKey, active, spread, reloadKey]);
+
+  /** Pull to refresh: runs the search again and keeps the list on screen meanwhile. */
+  const refresh = useCallback(() => {
+    refreshRef.current = true;
+    setReloadKey(k => k + 1);
+  }, []);
+
+  /** Retry after an error: runs the search again with the loading skeleton. */
+  const retry = useCallback(() => setReloadKey(k => k + 1), []);
 
   /** Appends the next page of the current search. Ignored while a page loads or when there is none. */
   const loadMore = useCallback(async () => {
@@ -130,7 +175,7 @@ export function useSupabaseProductSearch(searchQuery: string, filters: SearchFil
       cursorRef.current =
         last && last.rank != null && last.id != null ? { rank: Number(last.rank), id: Number(last.id) } : null;
       const products = list.map(normalizeProduct).filter((p): p is Product => p !== null);
-      setData(prev => [...prev, ...products]);
+      setData(prev => [...prev, ...(spread ? spreadByStore(products, endRun(prev)) : products)]);
       setHasMore(list.length === SEARCH_PAGE_SIZE && cursorRef.current !== null);
     } catch (e) {
       if (myId !== requestIdRef.current) return;
@@ -143,7 +188,7 @@ export function useSupabaseProductSearch(searchQuery: string, filters: SearchFil
         setLoadingMore(false);
       }
     }
-  }, [hasMore, loading]);
+  }, [hasMore, loading, spread]);
 
-  return { data, loading, loadingMore, hasMore, loadMore, error, facets, active };
+  return { data, loading, refreshing, refresh, retry, loadingMore, hasMore, loadMore, error, facets, active };
 }

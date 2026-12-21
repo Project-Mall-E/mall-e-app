@@ -184,3 +184,61 @@ describe('useSupabaseProductSearch', () => {
     expect(result.current.data.map(p => p.item_name)).toEqual(['Item 50']);
   });
 });
+
+describe('useSupabaseProductSearch options', () => {
+  const store = (n: number, s: string) => ({ ...row(n), store: s });
+
+  it('browseAll loads products with no query and no filters', async () => {
+    mockRpc([page(1, 3)]);
+    const { result } = await renderHook(() => useSupabaseProductSearch('', EMPTY_FILTERS, { browseAll: true }));
+    expect(result.current.active).toBe(true);
+    await waitFor(() => expect(result.current.data).toHaveLength(3));
+  });
+
+  it('enabled: false makes no product request', async () => {
+    mockRpc([page(1, 3)]);
+    const { result } = await renderHook(() =>
+      useSupabaseProductSearch('', { ...EMPTY_FILTERS, gender: 'mens' }, { browseAll: true, enabled: false })
+    );
+    await waitFor(() => expect(result.current.facets.store).toHaveLength(1));
+    expect(result.current.active).toBe(false);
+    expect(rpc.mock.calls.filter(c => c[0] === 'search_catalog')).toHaveLength(0);
+  });
+
+  it('spread keeps every product but breaks long runs from one store', async () => {
+    const rows = [1, 2, 3, 4, 5, 6].map(n => store(n, 'a')).concat([7, 8, 9].map(n => store(n, 'b')));
+    mockRpc([rows]);
+    const { result } = await renderHook(() =>
+      useSupabaseProductSearch('', EMPTY_FILTERS, { browseAll: true, spread: true })
+    );
+    await waitFor(() => expect(result.current.data).toHaveLength(9));
+    let run = 1;
+    let longest = 1;
+    const d = result.current.data;
+    for (let i = 1; i < d.length; i++) {
+      run = d[i].store === d[i - 1].store ? run + 1 : 1;
+      longest = Math.max(longest, run);
+    }
+    expect(longest).toBeLessThanOrEqual(2);
+    expect(d.map(p => p.item_name).sort()).toEqual(rows.map(r => r.item_name).sort());
+  });
+
+  it('refresh runs the search again and keeps the list while it loads', async () => {
+    mockRpc([page(1, 2), page(10, 2)]);
+    const { result } = await renderHook(() => useSupabaseProductSearch('', EMPTY_FILTERS, { browseAll: true }));
+    await waitFor(() => expect(result.current.data).toHaveLength(2));
+    await act(async () => result.current.refresh());
+    expect(result.current.loading).toBe(false);
+    await waitFor(() => expect(result.current.data[0].item_name).toBe('Item 10'));
+    expect(result.current.refreshing).toBe(false);
+  });
+
+  it('retry after an error loads again', async () => {
+    mockRpc([new Error('boom') as unknown as unknown[], page(1, 2)]);
+    const { result } = await renderHook(() => useSupabaseProductSearch('', EMPTY_FILTERS, { browseAll: true }));
+    await waitFor(() => expect(result.current.error).not.toBeNull());
+    await act(async () => result.current.retry());
+    await waitFor(() => expect(result.current.data).toHaveLength(2));
+    expect(result.current.error).toBeNull();
+  });
+});
