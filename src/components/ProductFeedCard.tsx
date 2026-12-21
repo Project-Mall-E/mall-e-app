@@ -7,6 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Product } from '../types';
 import { useUser } from '../context/UserContext';
 import { formatStoreName } from '../utils/storeName';
+import ProductPrice from './ProductPrice';
 
 interface ProductFeedCardProps {
   product: Product;
@@ -59,7 +60,7 @@ const ProductFeedCard: React.FC<ProductFeedCardProps> = ({
         {/* Use bottomOffset so tags are never hidden by tab bar */}
         <View style={[styles.bottomInfo, { paddingBottom: bottomOffset }]}>
           <View style={styles.productInfo}>
-            <Text style={styles.price}>{product.price}</Text>
+            <ProductPrice product={product} textStyle={styles.price} style={styles.priceLine} iconColor="#FFF" originalColor="rgba(255,255,255,0.75)" />
             <Text style={styles.itemName} numberOfLines={2}>{product.item_name}</Text>
             <View style={styles.tags}>
               {product.tags.slice(0, 3).map((tag, index) => (
@@ -94,7 +95,7 @@ const ProductFeedCard: React.FC<ProductFeedCardProps> = ({
         </View>
         <View style={[styles.bottomInfo, styles.featuredInfo, { paddingBottom: bottomOffset }]}>
           <View style={styles.productInfo}>
-            <Text style={[styles.price, styles.featuredPrice]}>{product.price}</Text>
+            <ProductPrice product={product} textStyle={[styles.price, styles.featuredPrice]} style={styles.featuredPriceLine} iconColor="#FFF" originalColor="rgba(255,255,255,0.75)" />
             <Text style={[styles.itemName, styles.featuredName]} numberOfLines={3}>{product.item_name}</Text>
             <View style={styles.tags}>
               {product.tags.slice(0, 4).map((tag, index) => (
@@ -131,7 +132,7 @@ const ProductFeedCard: React.FC<ProductFeedCardProps> = ({
             </Pressable>
           </View>
           <View style={styles.compactBottom}>
-            <Text style={[styles.price, styles.compactPrice]}>{product.price}</Text>
+            <ProductPrice product={product} textStyle={[styles.price, styles.compactPrice]} style={styles.compactPriceLine} iconColor="#FFF" originalColor="rgba(255,255,255,0.75)" />
             <Text style={[styles.itemName, styles.compactName]} numberOfLines={2}>{product.item_name}</Text>
           </View>
         </View>
@@ -159,7 +160,7 @@ const ProductFeedCard: React.FC<ProductFeedCardProps> = ({
               </Pressable>
             </View>
             <View style={styles.wideInfo}>
-              <Text style={[styles.price, styles.widePrice]}>{product.price}</Text>
+              <ProductPrice product={product} textStyle={[styles.price, styles.widePrice]} style={styles.priceLine} iconColor="#FFF" originalColor="rgba(255,255,255,0.75)" />
               <Text style={[styles.itemName, styles.wideName]} numberOfLines={3}>{product.item_name}</Text>
               <View style={styles.tags}>
                 {product.tags.slice(0, 3).map((tag, index) => (
@@ -190,8 +191,10 @@ const styles = StyleSheet.create({
   bottomInfo: { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', paddingHorizontal: 20, paddingTop: 20 },
   featuredInfo: { paddingHorizontal: 24, paddingTop: 24 },
   productInfo: { flex: 1, marginRight: 16 },
-  price: { fontSize: 28, fontWeight: '900', color: '#FFF', marginBottom: 8 },
-  featuredPrice: { fontSize: 36, marginBottom: 12 },
+  price: { fontSize: 28, fontWeight: '900', color: '#FFF' },
+  priceLine: { marginBottom: 8 },
+  featuredPrice: { fontSize: 36 },
+  featuredPriceLine: { marginBottom: 12 },
   itemName: { fontSize: 16, fontWeight: '600', color: '#FFF', marginBottom: 12, lineHeight: 22 },
   featuredName: { fontSize: 20, lineHeight: 28, marginBottom: 16 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
@@ -207,7 +210,8 @@ const styles = StyleSheet.create({
   compactStoreText: { fontSize: 10 },
   compactAction: { width: 44, height: 44, borderRadius: 22 },
   compactBottom: { gap: 4 },
-  compactPrice: { fontSize: 24, marginBottom: 4 },
+  compactPrice: { fontSize: 24 },
+  compactPriceLine: { marginBottom: 4 },
   compactName: { fontSize: 14, marginBottom: 0 },
   wideLayout: { flex: 1, position: 'relative' },
   wideImageContainer: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },

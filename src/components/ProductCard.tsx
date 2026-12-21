@@ -11,6 +11,7 @@ import {
   PRODUCT_CARD_TEXT,
 } from './productCardLayout';
 import { formatStoreName } from '../utils/storeName';
+import ProductPrice from './ProductPrice';
 
 /** Platform-typical long-press delay (matches RN `Pressable` default; ~400–500ms is common on iOS/Android). */
 const LONG_PRESS_REMOVE_MS = 500;
@@ -136,7 +137,13 @@ const ProductCard = memo(function ProductCard({
         <Text style={s.itemName} numberOfLines={2}>
           {product.item_name}
         </Text>
-        <Text style={s.price}>{product.price}</Text>
+        <ProductPrice
+          product={product}
+          textStyle={s.price}
+          style={s.priceLine}
+          iconColor={colors.tabActive}
+          originalColor={colors.textSecondary}
+        />
         <View style={s.tagsContainer}>
           {product.tags.slice(0, 2).map(tag => (
             <Pressable
@@ -243,9 +250,12 @@ const makeStyles = (
       fontWeight: '700',
       color: colors.text,
       lineHeight: PRODUCT_CARD_TEXT.priceLineHeight,
+      includeFontPadding: false,
+    },
+    priceLine: {
       height: PRODUCT_CARD_TEXT.priceLineHeight,
       marginBottom: PRODUCT_CARD_TEXT.priceMarginBottom,
-      includeFontPadding: false,
+      overflow: 'hidden',
     },
     tagsContainer: {
       flexDirection: 'row',

@@ -22,6 +22,7 @@ import { Product } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { useUser } from '../context/UserContext';
 import StoreFollowButton from './StoreFollowButton';
+import ProductPrice from './ProductPrice';
 
 export const SWIPE_HINT_KEY = 'explore_swipe_hint_seen';
 
@@ -137,7 +138,13 @@ const ProductCard: React.FC<{
         <Pressable style={productInfoStyle} onPress={onImagePress}>
           <StoreFollowButton store={item.store} color="rgba(255,255,255,0.9)" />
           <Text style={styles.productName} numberOfLines={2}>{item.item_name}</Text>
-          <Text style={styles.productPrice}>{item.price}</Text>
+          <ProductPrice
+            product={item}
+            textStyle={styles.productPrice}
+            style={styles.productPriceLine}
+            iconColor="#FFF"
+            originalColor="rgba(255,255,255,0.75)"
+          />
           {item.tags && item.tags.length > 0 ? (
             <View style={styles.tagsContainer}>
               {item.tags.slice(0, 3).map((tag, idx) => (
@@ -327,7 +334,8 @@ const styles = StyleSheet.create({
   hintText: { color: '#FFF', fontSize: 14, fontWeight: '600' },
   productInfo: { position: 'absolute', bottom: 0, left: 0, right: 80, paddingLeft: 20 },
   productName: { fontSize: 22, fontWeight: '700', color: '#FFF', marginBottom: 6, lineHeight: 26 },
-  productPrice: { fontSize: 18, fontWeight: '700', color: '#FFF', marginBottom: 10 },
+  productPrice: { fontSize: 18, fontWeight: '700', color: '#FFF' },
+  productPriceLine: { marginBottom: 10 },
   tagsContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tag: { backgroundColor: 'rgba(255,255,255,0.2)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16 },
   tagText: { fontSize: 13, fontWeight: '600', color: '#FFF' },

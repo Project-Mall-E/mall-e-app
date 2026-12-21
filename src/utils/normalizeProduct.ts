@@ -1,4 +1,5 @@
 import { Product } from '../types';
+import { formatAmount, isWasNowText } from './priceDisplay';
 
 export type ProductTagRow = { id: number; name: string };
 
@@ -56,17 +57,25 @@ export function normalizeProduct(row: ProductRow): Product | null {
     .map(d => d?.trim())
     .filter((d): d is string => Boolean(d));
 
+  const onSale =
+    row.on_sale ??
+    (row.original_price != null && row.price != null && Number(row.original_price) > Number(row.price));
+  const priceText = row.price_text?.trim() ?? '';
+  // Sale rows and "Was ... now ..." text are rebuilt from the numbers. With no number,
+  // the text is kept and `getPriceDisplay` reads the amounts out of it.
+  const useText = priceText !== '' && (row.price == null || (!onSale && !isWasNowText(priceText)));
+
   return {
     store: row.store?.trim() ?? '',
     item_name: row.item_name?.trim() ?? '',
     item_image_link: primaryImage,
     item_image_links: allImages,
     item_link: itemLink,
-    price: row.price_text?.trim() || (row.price != null ? `$${row.price}` : ''),
+    price: useText ? priceText : row.price != null ? formatAmount(row.price) : '',
     tags,
     ...(descriptions.length > 0 ? { item_descriptions: descriptions } : {}),
-    ...(row.original_price != null ? { original_price: `$${row.original_price}` } : {}),
-    ...(row.on_sale === true ? { on_sale: true } : {}),
+    ...(row.original_price != null ? { original_price: formatAmount(row.original_price) } : {}),
+    ...(onSale ? { on_sale: true } : {}),
     ...(row.color_name?.trim() ? { color_name: row.color_name.trim() } : {}),
     ...(row.style_group_id?.trim() ? { style_group_id: row.style_group_id.trim() } : {}),
   };

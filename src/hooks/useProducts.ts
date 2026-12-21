@@ -22,7 +22,7 @@ export const useProducts = () => {
     const { data, error } = await supabase
       .from('products_with_tags')
       .select(
-        'store,item_name,item_image_link,item_image_links,item_link,price_text,price,item_descriptions,tags'
+        'store,item_name,item_image_link,item_image_links,item_link,price_text,price,original_price,item_descriptions,tags'
       )
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })

@@ -7,6 +7,7 @@ import { Product } from '../types';
 import { useUser } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
 import StoreFollowButton from './StoreFollowButton';
+import ProductPrice from './ProductPrice';
 import { FEED_CARD } from './productCardLayout';
 
 interface HomeProductCardProps {
@@ -54,7 +55,12 @@ const HomeProductCard = memo(function HomeProductCard({
             color={favorite ? colors.error : colors.text}
           />
         </Pressable>
-        <Text style={[styles.price, { color: colors.text }]}>{product.price}</Text>
+        <ProductPrice
+          product={product}
+          textStyle={[styles.price, { color: colors.text }]}
+          iconColor={colors.tabActive}
+          originalColor={colors.textSecondary}
+        />
       </View>
       <Pressable onPress={openDetails} style={styles.textBlock}>
         <Text style={[styles.name, { color: colors.text }]} numberOfLines={FEED_CARD.nameMaxLines}>

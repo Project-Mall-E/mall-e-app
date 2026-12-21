@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Product } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { useUser } from '../context/UserContext';
+import ProductPrice from './ProductPrice';
 
 const THUMB_HEIGHT = 200;
 const THUMB_WIDTH = Math.round(THUMB_HEIGHT * 0.65);
@@ -64,9 +65,13 @@ const ThumbItem = memo(function ThumbItem({
         <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
           {product.item_name}
         </Text>
-        <Text style={[styles.price, { color: colors.text }]} numberOfLines={1}>
-          {product.price}
-        </Text>
+        <ProductPrice
+          product={product}
+          textStyle={[styles.price, { color: colors.text }]}
+          style={styles.priceLine}
+          iconColor={colors.tabActive}
+          originalColor={colors.textSecondary}
+        />
       </Pressable>
       <Pressable
         onPress={handleFavorite}
@@ -201,7 +206,8 @@ const styles = StyleSheet.create({
   },
   store: { fontSize: 11, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.3 },
   name: { fontSize: 14, fontWeight: '600', lineHeight: 18, marginTop: 2 },
-  price: { fontSize: 14, fontWeight: '700', marginTop: 2 },
+  price: { fontSize: 14, fontWeight: '700' },
+  priceLine: { marginTop: 2 },
   skeletonRow: { flexDirection: 'row', gap: 12, paddingVertical: 2 },
   skeletonLine: { height: 10, borderRadius: 5, marginTop: 8 },
   thumbImage: {

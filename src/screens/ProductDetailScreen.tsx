@@ -23,6 +23,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useUser } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
 import StoreFollowButton from '../components/StoreFollowButton';
+import ProductPrice from '../components/ProductPrice';
 import { RootStackParamList } from '../types';
 
 type ProductDetailRouteProp = RouteProp<RootStackParamList, 'ProductDetail'>;
@@ -129,7 +130,12 @@ const ProductDetailScreen = () => {
               <StoreFollowButton store={product.store} color={colors.textSecondary} />
             </View>
             <Text style={s.itemName}>{product.item_name}</Text>
-            <Text style={s.price}>{product.price}</Text>
+            <ProductPrice
+              product={product}
+              textStyle={s.price}
+              iconColor={colors.tabActive}
+              originalColor={colors.textSecondary}
+            />
           </View>
 
           <View style={s.tagsSection}>
