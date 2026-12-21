@@ -49,6 +49,13 @@ export interface Profile {
   avatar_url: string | null;
   created_at: string;
   updated_at: string;
+  /** Null until the user finishes onboarding. */
+  onboarded_at: string | null;
+  /** Gender facet value (`mens`, `womens`). Null means show everything. */
+  gender_preference: string | null;
+  category_preferences: string[] | null;
+  price_min: number | null;
+  price_max: number | null;
 }
 
 export type RootStackParamList = {

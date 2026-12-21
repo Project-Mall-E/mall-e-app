@@ -35,7 +35,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 async function fetchProfile(userId: string): Promise<Profile | null> {
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, username, first_name, last_name, avatar_url, created_at, updated_at')
+    .select('id, username, first_name, last_name, avatar_url, created_at, updated_at, onboarded_at, gender_preference, category_preferences, price_min, price_max')
     .eq('id', userId)
     .single();
   // PGRST116: no profile row yet. Any other error is a failed query, so let the caller see it.
