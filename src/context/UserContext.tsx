@@ -19,7 +19,8 @@ interface UserContextType {
   followUser: (userId: string) => void;
   unfollowUser: (userId: string) => void;
   isFollowing: (userId: string) => boolean;
-  createList: (name: string) => void;
+  /** Returns the new list's id. */
+  createList: (name: string) => string;
   deleteList: (listId: string) => void;
   addToList: (listId: string, product: Product) => void;
   removeFromList: (listId: string, product: Product) => void;
@@ -234,6 +235,7 @@ export const UserProvider = ({ userId, children }: UserProviderProps) => {
       createdAt: new Date().toISOString(),
     };
     setLists(prev => [...prev, newList]);
+    return newList.id;
   };
 
   const deleteList = (listId: string) => {

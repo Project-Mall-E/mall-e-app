@@ -11,7 +11,6 @@ import {
   NativeSyntheticEvent,
   Linking,
   Alert,
-  Modal,
   Dimensions,
 } from 'react-native';
 import { Image } from 'expo-image';
@@ -22,6 +21,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useUser } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
+import AddToListSheet from '../components/AddToListSheet';
 import StoreFollowButton from '../components/StoreFollowButton';
 import ProductPrice from '../components/ProductPrice';
 import { RootStackParamList } from '../types';
@@ -35,12 +35,7 @@ const ProductDetailScreen = () => {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const s = makeStyles(colors);
-  const {
-    isFavorite,
-    toggleFavorite,
-    lists,
-    addToList,
-  } = useUser();
+  const { isFavorite, toggleFavorite } = useUser();
   const [showListModal, setShowListModal] = useState(false);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
 
@@ -69,11 +64,6 @@ const ProductDetailScreen = () => {
     } catch (_error) {
       Alert.alert('Error', 'Failed to open link');
     }
-  };
-
-  const handleAddToList = (listId: string) => {
-    addToList(listId, product);
-    setShowListModal(false);
   };
 
   return (
@@ -195,39 +185,11 @@ const ProductDetailScreen = () => {
         </View>
       </ScrollView>
 
-      <Modal
+      <AddToListSheet
+        product={product}
         visible={showListModal}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowListModal(false)}
-      >
-        <View style={s.modalOverlay}>
-          <View style={[s.modalContent, { paddingBottom: insets.bottom }]}>
-            <View style={s.modalHeader}>
-              <Text style={s.modalTitle}>Add to List</Text>
-              <Pressable onPress={() => setShowListModal(false)}>
-                <Ionicons name="close" size={28} color={colors.text} />
-              </Pressable>
-            </View>
-
-            <ScrollView style={s.listsList}>
-              {lists.map(list => (
-                <Pressable
-                  key={list.id}
-                  style={s.listItem}
-                  onPress={() => handleAddToList(list.id)}
-                >
-                  <View style={s.listItemContent}>
-                    <Ionicons name="list" size={24} color={colors.tabActive} />
-                    <Text style={s.listItemName}>{list.name}</Text>
-                  </View>
-                  <Ionicons name="add-circle-outline" size={24} color={colors.tabActive} />
-                </Pressable>
-              ))}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
+        onClose={() => setShowListModal(false)}
+      />
     </View>
   );
 };
@@ -370,54 +332,6 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
       fontSize: 18,
       fontWeight: '700',
       color: colors.inverseText,
-    },
-    modalOverlay: {
-      flex: 1,
-      backgroundColor: 'rgba(0, 0, 0, 0.5)',
-      justifyContent: 'flex-end',
-    },
-    modalContent: {
-      backgroundColor: colors.surfaceRaised,
-      borderTopLeftRadius: 20,
-      borderTopRightRadius: 20,
-      borderCurve: 'continuous',
-      paddingTop: 20,
-      maxHeight: '70%',
-    },
-    modalHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      paddingHorizontal: 20,
-      paddingBottom: 16,
-      borderBottomWidth: 1,
-      borderBottomColor: colors.border,
-    },
-    modalTitle: {
-      fontSize: 20,
-      fontWeight: '700',
-      color: colors.text,
-    },
-    listsList: {
-      padding: 20,
-    },
-    listItem: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingVertical: 16,
-      borderBottomWidth: 1,
-      borderBottomColor: colors.border,
-    },
-    listItemContent: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-    },
-    listItemName: {
-      fontSize: 16,
-      fontWeight: '600',
-      color: colors.text,
     },
   });
 

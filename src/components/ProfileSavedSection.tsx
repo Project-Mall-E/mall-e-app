@@ -6,14 +6,13 @@ import {
   StyleSheet,
   Pressable,
   ScrollView,
-  TextInput,
   Alert,
-  Modal,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import CreateListModal from './CreateListModal';
 import EmptyState from './EmptyState';
 import ProductGrid from './ProductGrid';
 import { useUser } from '../context/UserContext';
@@ -39,7 +38,6 @@ export default function ProfileSavedSection({ contentTab }: Props) {
   const s = makeStyles(colors);
   const [selectedList, setSelectedList] = useState<string | null>(null);
   const [showNewListModal, setShowNewListModal] = useState(false);
-  const [newListName, setNewListName] = useState('');
   const [favoriteRemoveEditMode, setFavoriteRemoveEditMode] = useState(false);
 
   useEffect(() => {
@@ -57,14 +55,6 @@ export default function ProfileSavedSection({ contentTab }: Props) {
   const goToExplore = useCallback(() => {
     navigation.navigate('MainTabs', { screen: 'Explore' });
   }, [navigation]);
-
-  const handleCreateList = () => {
-    if (newListName.trim()) {
-      createList(newListName.trim());
-      setNewListName('');
-      setShowNewListModal(false);
-    }
-  };
 
   const handleDeleteList = (listId: string, listName: string) => {
     Alert.alert('Delete List', `Are you sure you want to delete "${listName}"?`, [
@@ -210,47 +200,11 @@ export default function ProfileSavedSection({ contentTab }: Props) {
         )}
       </ScrollView>
 
-      <Modal
+      <CreateListModal
         visible={showNewListModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowNewListModal(false)}
-      >
-        <View style={s.modalOverlay}>
-          <View style={[s.modalContent, { backgroundColor: colors.surfaceRaised }]}>
-            <Text style={[s.modalTitle, { color: colors.text }]}>Create New List</Text>
-            <TextInput
-              style={[
-                s.modalInput,
-                {
-                  backgroundColor: colors.inputBg,
-                  color: colors.inputText,
-                  borderColor: colors.border,
-                },
-              ]}
-              placeholder="List name"
-              placeholderTextColor={colors.textTertiary}
-              value={newListName}
-              onChangeText={setNewListName}
-              autoFocus
-            />
-            <View style={s.modalButtons}>
-              <Pressable
-                style={[s.modalButton, { backgroundColor: colors.surface }]}
-                onPress={() => {
-                  setShowNewListModal(false);
-                  setNewListName('');
-                }}
-              >
-                <Text style={[s.modalButtonTextCancel, { color: colors.text }]}>Cancel</Text>
-              </Pressable>
-              <Pressable style={[s.modalButton, s.modalButtonCreate]} onPress={handleCreateList}>
-                <Text style={s.modalButtonTextCreate}>Create</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
+        onClose={() => setShowNewListModal(false)}
+        onCreate={createList}
+      />
     </>
   );
 }
@@ -320,18 +274,4 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
     listCardCount: { fontSize: 18, fontWeight: '700' },
     listCardName: { fontSize: 16, fontWeight: '600', marginBottom: 8 },
     listCardDate: { fontSize: 12 },
-    modalOverlay: {
-      flex: 1,
-      backgroundColor: 'rgba(0,0,0,0.5)',
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    modalContent: { borderRadius: 16, padding: 24, width: '80%', maxWidth: 400 },
-    modalTitle: { fontSize: 20, fontWeight: '700', marginBottom: 16 },
-    modalInput: { borderWidth: 1, borderRadius: 8, padding: 12, fontSize: 16, marginBottom: 16 },
-    modalButtons: { flexDirection: 'row', gap: 12 },
-    modalButton: { flex: 1, padding: 12, borderRadius: 8, alignItems: 'center' },
-    modalButtonCreate: { backgroundColor: colors.tabActive },
-    modalButtonTextCancel: { fontSize: 16, fontWeight: '600' },
-    modalButtonTextCreate: { fontSize: 16, fontWeight: '600', color: colors.primaryText },
   });
