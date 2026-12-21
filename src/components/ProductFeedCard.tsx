@@ -184,7 +184,7 @@ const styles = StyleSheet.create({
   gradient: { position: 'absolute', bottom: 0, left: 0, right: 0, height: '50%' },
   topActions: { position: 'absolute', top: 16, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   storeTag: { backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  storeTagSubscribed: { backgroundColor: 'rgba(0,122,255,0.8)' },
+  storeTagSubscribed: { backgroundColor: 'rgba(109,40,217,0.85)' },
   featuredTag: { backgroundColor: 'rgba(0,0,0,0.8)', paddingHorizontal: 14, paddingVertical: 8 },
   storeText: { color: '#FFF', fontSize: 12, fontWeight: '700', letterSpacing: 0.5 },
   bottomInfo: { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', paddingHorizontal: 20, paddingTop: 20 },

@@ -140,7 +140,7 @@ const FilterModal: React.FC<FilterModalProps> = ({
                   </View>
                   <View style={[s.checkbox, isSelected && s.checkboxSelected]}>
                     {isSelected ? (
-                      <Ionicons name="checkmark" size={18} color={colors.inverseText} />
+                      <Ionicons name="checkmark" size={18} color={colors.primaryText} />
                     ) : null}
                   </View>
                 </Pressable>
@@ -296,7 +296,7 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
     applyButtonText: {
       fontSize: 18,
       fontWeight: '700',
-      color: colors.inverseText,
+      color: colors.primaryText,
     },
   });
 

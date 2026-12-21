@@ -121,7 +121,7 @@ export default function ProfileSavedSection({ contentTab }: Props) {
               ]}
               accessibilityLabel="Done editing favorites"
             >
-              <Text style={[s.favoritesDoneFabLabel, { color: colors.inverseText }]}>Done</Text>
+              <Text style={[s.favoritesDoneFabLabel, { color: colors.primaryText }]}>Done</Text>
             </Pressable>
           </View>
         ) : null}
@@ -333,5 +333,5 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
     modalButton: { flex: 1, padding: 12, borderRadius: 8, alignItems: 'center' },
     modalButtonCreate: { backgroundColor: colors.tabActive },
     modalButtonTextCancel: { fontSize: 16, fontWeight: '600' },
-    modalButtonTextCreate: { fontSize: 16, fontWeight: '600', color: colors.inverseText },
+    modalButtonTextCreate: { fontSize: 16, fontWeight: '600', color: colors.primaryText },
   });

@@ -21,7 +21,7 @@ const HomeProductCard = memo(function HomeProductCard({
   onTagPress,
 }: HomeProductCardProps) {
   const { isFavorite, toggleFavorite } = useUser();
-  const { colors, dark } = useTheme();
+  const { colors } = useTheme();
   const favorite = isFavorite(product);
 
   const openDetails = useCallback(() => onPress(product), [onPress, product]);
@@ -67,7 +67,7 @@ const HomeProductCard = memo(function HomeProductCard({
             key={`${tag}-${index}`}
             accessibilityRole="button"
             accessibilityLabel={`Search for ${tag}`}
-            style={[styles.tag, { backgroundColor: dark ? '#2A2A2A' : colors.surface }]}
+            style={[styles.tag, { backgroundColor: colors.tagBg }]}
             onPress={() => onTagPress?.(tag)}
           >
             <Text style={[styles.tagText, { color: colors.text }]} numberOfLines={1}>

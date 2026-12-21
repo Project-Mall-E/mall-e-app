@@ -30,7 +30,7 @@ export default function EmptyState({ icon, title, hint, actionLabel, onAction }:
           accessibilityRole="button"
           accessibilityLabel={actionLabel}
         >
-          <Text style={[styles.buttonText, { color: colors.inverseText }]}>{actionLabel}</Text>
+          <Text style={[styles.buttonText, { color: colors.primaryText }]}>{actionLabel}</Text>
         </Pressable>
       ) : null}
     </View>

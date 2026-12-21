@@ -112,7 +112,7 @@ export default function ChangePasswordModal({ visible, onClose }: Props) {
             accessibilityLabel="Update password"
           >
             {saving ? (
-              <ActivityIndicator color={colors.inverseText} />
+              <ActivityIndicator color={colors.primaryText} />
             ) : (
               <Text style={s.buttonText}>Update password</Text>
             )}
@@ -148,6 +148,6 @@ const styles = (colors: ReturnType<typeof useTheme>['colors']) =>
       alignItems: 'center',
       marginTop: 8,
     },
-    buttonText: { color: colors.inverseText, fontSize: 17, fontWeight: '600' },
+    buttonText: { color: colors.primaryText, fontSize: 17, fontWeight: '600' },
     disabled: { opacity: 0.6 },
   });

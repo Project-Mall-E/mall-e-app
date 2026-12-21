@@ -409,14 +409,14 @@ const SearchScreen = () => {
                   <Ionicons
                     name={f === 'stores' ? 'storefront' : 'grid'}
                     size={16}
-                    color={activeFilter === f ? colors.inverseText : colors.textTertiary}
+                    color={activeFilter === f ? colors.primaryText : colors.textTertiary}
                     style={styles.filterPillIcon}
                   />
                 )}
                 <Text
                   style={[
                     styles.filterPillText,
-                    activeFilter === f ? { color: colors.inverseText } : { color: colors.textTertiary },
+                    activeFilter === f ? { color: colors.primaryText } : { color: colors.textTertiary },
                   ]}
                 >
                   {f.charAt(0).toUpperCase() + f.slice(1)}

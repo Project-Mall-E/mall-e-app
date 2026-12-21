@@ -165,7 +165,7 @@ export default function SignUpScreen() {
             disabled={loading}
           >
             {loading ? (
-              <ActivityIndicator color={colors.inverseText} />
+              <ActivityIndicator color={colors.primaryText} />
             ) : (
               <Text style={s.buttonText}>Sign up</Text>
             )}
@@ -244,7 +244,7 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
       opacity: 0.6,
     },
     buttonText: {
-      color: colors.inverseText,
+      color: colors.primaryText,
       fontSize: 17,
       fontWeight: '600',
     },

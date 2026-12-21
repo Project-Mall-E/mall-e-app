@@ -38,8 +38,8 @@ const HomeFilterChips = memo(function HomeFilterChips({
         accessibilityState={{ expanded: filtersPressed }}
         style={[styles.chip, { backgroundColor: filtersPressed ? colors.tabActive : colors.surfaceRaised }]}
       >
-        <Ionicons name="options-outline" size={16} color={filtersPressed ? colors.inverseText : colors.text} />
-        <Text style={[styles.text, { color: filtersPressed ? colors.inverseText : colors.text }]}>Filters</Text>
+        <Ionicons name="options-outline" size={16} color={filtersPressed ? colors.primaryText : colors.text} />
+        <Text style={[styles.text, { color: filtersPressed ? colors.primaryText : colors.text }]}>Filters</Text>
       </Pressable>
       {modified ? (
         <Pressable
@@ -61,8 +61,8 @@ const HomeFilterChips = memo(function HomeFilterChips({
             accessibilityLabel={`${c.label}, tap to remove`}
             style={[styles.chip, { backgroundColor: colors.tabActive }]}
           >
-            <Text style={[styles.text, { color: colors.inverseText }]}>{c.label}</Text>
-            <Ionicons name="close" size={16} color={colors.inverseText} />
+            <Text style={[styles.text, { color: colors.primaryText }]}>{c.label}</Text>
+            <Ionicons name="close" size={16} color={colors.primaryText} />
           </Pressable>
         ))}
       </ScrollView>

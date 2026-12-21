@@ -78,7 +78,7 @@ const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChang
         opts.disabled && styles.pillDisabled,
       ]}
     >
-      <Text style={[styles.pillText, { color: selected ? colors.inverseText : colors.textTertiary }]}>{label}</Text>
+      <Text style={[styles.pillText, { color: selected ? colors.primaryText : colors.textTertiary }]}>{label}</Text>
     </Pressable>
   );
 
@@ -189,8 +189,8 @@ const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChang
               accessibilityLabel={`${c.label}, tap to remove`}
               style={[styles.pill, styles.chip, { backgroundColor: colors.tabActive }]}
             >
-              <Text style={[styles.pillText, { color: colors.inverseText }]}>{c.label}</Text>
-              <Ionicons name="close" size={16} color={colors.inverseText} />
+              <Text style={[styles.pillText, { color: colors.primaryText }]}>{c.label}</Text>
+              <Ionicons name="close" size={16} color={colors.primaryText} />
             </Pressable>
           ))}
         </ScrollView>

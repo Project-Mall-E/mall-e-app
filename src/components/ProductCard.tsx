@@ -256,7 +256,7 @@ const makeStyles = (
       overflow: 'hidden',
     },
     tag: {
-      backgroundColor: dark ? '#2A2A2A' : colors.surface,
+      backgroundColor: colors.tagBg,
       paddingHorizontal: 10,
       paddingVertical: 5,
       borderRadius: 999,

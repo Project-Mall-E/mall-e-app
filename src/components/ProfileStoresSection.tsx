@@ -119,7 +119,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       justifyContent: "center",
       backgroundColor: colors.tabActive,
     },
-    avatarText: { color: colors.inverseText, fontSize: 18, fontWeight: "700" },
+    avatarText: { color: colors.primaryText, fontSize: 18, fontWeight: "700" },
     name: { flex: 1, color: colors.text, fontSize: 16, fontWeight: "600" },
     followingButton: {
       paddingVertical: 8,
@@ -133,6 +133,6 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       backgroundColor: colors.tabActive,
       borderColor: colors.tabActive,
     },
-    followText: { color: colors.inverseText },
+    followText: { color: colors.primaryText },
   });
 }

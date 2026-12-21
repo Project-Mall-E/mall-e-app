@@ -197,7 +197,7 @@ export default function EditProfileFieldModal({ visible, field, onClose }: Props
               accessibilityState={{ disabled: saveOff }}
             >
               {saving ? (
-                <ActivityIndicator color={colors.inverseText} />
+                <ActivityIndicator color={colors.primaryText} />
               ) : (
                 <Text style={s.saveButtonText}>Save</Text>
               )}
@@ -243,6 +243,6 @@ const styles = (colors: ReturnType<typeof useTheme>['colors']) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    saveButtonText: { color: colors.inverseText, fontSize: 16, fontWeight: '600' },
+    saveButtonText: { color: colors.primaryText, fontSize: 16, fontWeight: '600' },
     buttonDisabled: { opacity: 0.5 },
   });

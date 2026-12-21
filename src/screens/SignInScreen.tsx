@@ -133,7 +133,7 @@ export default function SignInScreen() {
               accessibilityState={{ disabled: loading }}
             >
               {loading ? (
-                <ActivityIndicator color={colors.inverseText} />
+                <ActivityIndicator color={colors.primaryText} />
               ) : (
                 <Text style={s.buttonText}>Sign in</Text>
               )}
@@ -207,7 +207,7 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
       marginTop: 8,
     },
     buttonDisabled: { opacity: 0.6 },
-    buttonText: { color: colors.inverseText, fontSize: 17, fontWeight: '600' },
+    buttonText: { color: colors.primaryText, fontSize: 17, fontWeight: '600' },
     pressed: { opacity: 0.7 },
     footer: {
       flexGrow: 1,
