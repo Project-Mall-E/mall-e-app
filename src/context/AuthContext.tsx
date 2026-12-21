@@ -4,6 +4,7 @@ import React, {
   useState,
   useEffect,
   useCallback,
+  useRef,
   ReactNode,
 } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
@@ -24,11 +25,17 @@ interface AuthContextType {
   user: User | null;
   profile: Profile | null;
   loading: boolean;
+  /** `loading` until the first profile fetch for the signed-in user ends. `error` means the fetch failed. */
+  profileStatus: ProfileStatus;
+  /** Fetches the profile again after a failed load. */
+  retryProfile: () => void;
   signUp: (params: SignUpParams) => Promise<{ error: Error | null }>;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
+
+export type ProfileStatus = 'loading' | 'ready' | 'error';
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -51,11 +58,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [profileStatus, setProfileStatus] = useState<ProfileStatus>('loading');
+  // The user whose profile is already loaded, so a token refresh does not show the loading screen again.
+  const loadedFor = useRef<string | null>(null);
+  // Counts profile loads, so a slow older load cannot overwrite the result of a newer one.
+  const loadSeq = useRef(0);
 
   const loadProfile = useCallback(async (userId: string) => {
     const p = await fetchProfile(userId);
+    loadedFor.current = userId;
     setProfile(p);
   }, []);
+
+  /** Sign-in and app start: shows the loading state, and an error state when the fetch fails. */
+  const loadProfileWithStatus = useCallback(
+    (userId: string) => {
+      const seq = ++loadSeq.current;
+      if (loadedFor.current === userId) {
+        // Same user (token refresh): keep what is on screen and refresh quietly.
+        fetchProfile(userId)
+          .then((p) => {
+            if (seq === loadSeq.current) setProfile(p);
+          })
+          .catch(() => {});
+        return;
+      }
+      setProfileStatus('loading');
+      fetchProfile(userId)
+        .then((p) => {
+          if (seq !== loadSeq.current) return;
+          loadedFor.current = userId;
+          setProfile(p);
+          setProfileStatus('ready');
+        })
+        .catch(() => {
+          if (seq !== loadSeq.current) return;
+          setProfile(null);
+          setProfileStatus('error');
+        });
+    },
+    []
+  );
 
   const refreshProfile = useCallback(async () => {
     if (user?.id) await loadProfile(user.id);
@@ -66,9 +109,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(s);
       setUser(s?.user ?? null);
       if (s?.user?.id) {
-        loadProfile(s.user.id).catch(() => setProfile(null));
+        loadProfileWithStatus(s.user.id);
       } else {
+        loadSeq.current++;
         setProfile(null);
+        setProfileStatus('ready');
       }
       setLoading(false);
     });
@@ -79,14 +124,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(s);
       setUser(s?.user ?? null);
       if (s?.user?.id) {
-        loadProfile(s.user.id).catch(() => setProfile(null));
+        loadProfileWithStatus(s.user.id);
       } else {
+        loadSeq.current++;
+        loadedFor.current = null;
         setProfile(null);
+        setProfileStatus('ready');
       }
     });
 
     return () => subscription.unsubscribe();
-  }, [loadProfile]);
+  }, [loadProfileWithStatus]);
+
+  const retryProfile = useCallback(() => {
+    if (!user?.id) return;
+    loadedFor.current = null;
+    loadProfileWithStatus(user.id);
+  }, [user?.id, loadProfileWithStatus]);
 
   const signUp = useCallback(
     async ({
@@ -126,7 +180,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw error;
     setSession(null);
     setUser(null);
+    loadSeq.current++;
+    loadedFor.current = null;
     setProfile(null);
+    setProfileStatus('ready');
   }, []);
 
   return (
@@ -136,6 +193,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         profile,
         loading,
+        profileStatus,
+        retryProfile,
         signUp,
         signIn,
         signOut,
