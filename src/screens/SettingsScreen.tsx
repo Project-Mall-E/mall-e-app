@@ -3,6 +3,9 @@ import { ScrollView, Linking, View, Text, StyleSheet } from "react-native";
 import Constants from "expo-constants";
 import Toast from "react-native-toast-message";
 import { useAuth } from "../context/AuthContext";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { RootStackParamList } from "../types";
 import { useTheme } from "../context/ThemeContext";
 import { useUser } from "../context/UserContext";
 import { confirmAction } from "../lib/confirm";
@@ -11,6 +14,11 @@ import SettingsRow from "../components/SettingsRow";
 import EditProfileFieldModal, {
   type ProfileField,
 } from "../components/EditProfileFieldModal";
+import ShoppingProfileModal, {
+  type ShoppingProfileField,
+} from "../components/ShoppingProfileModal";
+import { useShoppingProfile } from "../hooks/useShoppingProfile";
+import { profileRowValues } from "../utils/profileOptions";
 import ChangePasswordModal from "../components/ChangePasswordModal";
 import ThemePickerModal, { THEME_LABELS } from "../components/ThemePickerModal";
 import { SUPPORT_EMAIL, TERMS_URL, PRIVACY_URL } from "../config/appLinks";
@@ -43,7 +51,13 @@ function hasPassword(identities: { provider: string }[] | undefined): boolean {
 export default function SettingsScreen() {
   const { user, profile, signOut } = useAuth();
   const { colors, themePreference } = useTheme();
-  const { resetUserData } = useUser();
+  const { resetUserData, subscribedStores } = useUser();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const shopping = useShoppingProfile();
+  const rows = profileRowValues(shopping, shopping.isOnboarded);
+  const [profileField, setProfileField] = useState<ShoppingProfileField | null>(null);
+  const lastProfileField = useRef<ShoppingProfileField>("gender");
+  if (profileField) lastProfileField.current = profileField;
   const [editField, setEditField] = useState<ProfileField | null>(null);
   // Keeps the field while the dialog fades out.
   const lastField = useRef<ProfileField>("name");
@@ -153,6 +167,37 @@ export default function SettingsScreen() {
         ) : null}
       </SettingsSection>
 
+      <SettingsSection title="Shopping profile">
+        <SettingsRow
+          icon="male-female-outline"
+          label="Gender"
+          value={rows.gender}
+          chevron
+          onPress={() => setProfileField("gender")}
+        />
+        <SettingsRow
+          icon="shirt-outline"
+          label="Categories"
+          value={rows.categories}
+          chevron
+          onPress={() => setProfileField("categories")}
+        />
+        <SettingsRow
+          icon="cash-outline"
+          label="Price range"
+          value={rows.price}
+          chevron
+          onPress={() => setProfileField("price")}
+        />
+        <SettingsRow
+          icon="storefront-outline"
+          label="Followed shops"
+          value={`${subscribedStores.length} ${subscribedStores.length === 1 ? "shop" : "shops"}`}
+          chevron
+          onPress={() => navigation.navigate("Stores")}
+        />
+      </SettingsSection>
+
       <SettingsSection title="Appearance">
         <SettingsRow
           icon="contrast-outline"
@@ -216,6 +261,11 @@ export default function SettingsScreen() {
         visible={editField !== null}
         field={lastField.current}
         onClose={() => setEditField(null)}
+      />
+      <ShoppingProfileModal
+        visible={profileField !== null}
+        field={lastProfileField.current}
+        onClose={() => setProfileField(null)}
       />
       <ChangePasswordModal
         visible={passwordOpen}

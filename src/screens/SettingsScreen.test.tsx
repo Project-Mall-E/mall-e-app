@@ -7,7 +7,29 @@ import { supabase } from '../lib/supabase';
 import { SUPPORT_EMAIL } from '../config/appLinks';
 
 const mockSignOut = jest.fn();
-let mockProfile: { username: string | null; first_name: string | null; last_name: string | null } | null = null;
+type MockProfile = {
+  username: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  onboarded_at?: string | null;
+  gender_preference?: string | null;
+  category_preferences?: string[] | null;
+  price_min?: number | null;
+  price_max?: number | null;
+};
+let mockProfile: MockProfile | null = null;
+const mockNavigate = jest.fn();
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }) }));
+let mockFacets = { loading: false, error: false };
+const mockRetry = jest.fn();
+jest.mock('../hooks/useProfileFacets', () => ({
+  useProfileFacets: () => ({
+    ...mockFacets,
+    retry: mockRetry,
+    genders: [{ value: 'mens', count: 1 }, { value: 'womens', count: 1 }],
+    categories: [{ value: 'outerwear', count: 1 }, { value: 'shirts', count: 1 }],
+  }),
+}));
 const mockRefresh = jest.fn();
 let mockIdentities: { provider: string }[] = [{ provider: 'email' }];
 jest.mock('../context/AuthContext', () => ({
@@ -19,7 +41,7 @@ jest.mock('../context/AuthContext', () => ({
   }),
 }));
 const mockReset = jest.fn();
-jest.mock('../context/UserContext', () => ({ useUser: () => ({ resetUserData: mockReset }) }));
+jest.mock('../context/UserContext', () => ({ useUser: () => ({ resetUserData: mockReset, subscribedStores: ['AmericanEagle', 'Gap'] }) }));
 jest.mock('react-native-toast-message', () => ({ __esModule: true, default: { show: jest.fn() } }));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
@@ -30,6 +52,7 @@ const fns = () => (supabase as unknown as { functions: { invoke: jest.Mock } }).
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockFacets = { loading: false, error: false };
   mockIdentities = [{ provider: 'email' }];
   mockProfile = { username: 'sam_shops', first_name: 'Sam', last_name: 'Lee' };
   mockRefresh.mockResolvedValue(undefined);
@@ -59,6 +82,171 @@ describe('SettingsScreen', () => {
     expect(screen.getByLabelText('Email, shopper@example.test')).toBeTruthy();
     expect(screen.getByLabelText('Log out')).toBeTruthy();
     expect(screen.getByLabelText('Delete account')).toBeTruthy();
+  });
+
+  describe('shopping profile', () => {
+    const saved = {
+      username: 'sam_shops', first_name: 'Sam', last_name: 'Lee',
+      onboarded_at: '2026-12-01T00:00:00Z', gender_preference: 'mens',
+      category_preferences: ['outerwear'], price_min: null, price_max: 25,
+    };
+    const mockUpdate = (result: { data?: unknown; error?: unknown } = {}) => {
+      const select = jest.fn().mockResolvedValue({ data: [{ id: 'u1' }], error: null, ...result });
+      const eq = jest.fn().mockReturnValue({ select });
+      const update = jest.fn().mockReturnValue({ eq });
+      (supabase.from as jest.Mock).mockReturnValue({ update });
+      return update;
+    };
+
+    it('shows the section above Appearance with current values', async () => {
+      mockProfile = saved;
+      await renderScreen();
+      expect(screen.getByText('Shopping profile')).toBeTruthy();
+      expect(screen.getByLabelText("Gender, Men's")).toBeTruthy();
+      expect(screen.getByLabelText('Categories, Outerwear')).toBeTruthy();
+      expect(screen.getByLabelText('Price range, Under $25')).toBeTruthy();
+      expect(screen.getByLabelText('Followed shops, 2 shops')).toBeTruthy();
+    });
+
+    it('shows Any price, Everything and All categories for an onboarded user with no picks', async () => {
+      mockProfile = { ...saved, gender_preference: null, category_preferences: [], price_max: null };
+      await renderScreen();
+      expect(screen.getByLabelText('Gender, Everything')).toBeTruthy();
+      expect(screen.getByLabelText('Categories, All categories')).toBeTruthy();
+      expect(screen.getByLabelText('Price range, Any price')).toBeTruthy();
+    });
+
+    it('shows Not set for a user who skipped onboarding', async () => {
+      await renderScreen();
+      expect(screen.getByLabelText('Gender, Not set')).toBeTruthy();
+      expect(screen.getByLabelText('Categories, Not set')).toBeTruthy();
+      expect(screen.getByLabelText('Price range, Not set')).toBeTruthy();
+    });
+
+    it('opens the Stores screen from Followed shops', async () => {
+      await renderScreen();
+      await fireEvent.press(screen.getByLabelText('Followed shops, 2 shops'));
+      expect(mockNavigate).toHaveBeenCalledWith('Stores');
+    });
+
+    it('saves a new gender, keeps the other values and refreshes the profile', async () => {
+      mockProfile = saved;
+      const update = mockUpdate();
+      await renderScreen();
+      await fireEvent.press(screen.getByLabelText("Gender, Men's"));
+      await fireEvent.press(screen.getByLabelText("Women's"));
+      await fireEvent.press(screen.getByLabelText('Save'));
+      await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({ gender_preference: 'womens', category_preferences: ['outerwear'], price_min: null, price_max: 25 }),
+      );
+    });
+
+    it('saves picked categories', async () => {
+      mockProfile = saved;
+      const update = mockUpdate();
+      await renderScreen();
+      await fireEvent.press(screen.getByLabelText('Categories, Outerwear'));
+      await fireEvent.press(screen.getByLabelText('Shirts'));
+      await fireEvent.press(screen.getByLabelText('Save'));
+      await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
+      expect(update.mock.calls[0][0].category_preferences).toEqual(['outerwear', 'shirts']);
+      expect(update.mock.calls[0][0].gender_preference).toBe('mens');
+    });
+
+    it('saves a price band and Any price clears it', async () => {
+      mockProfile = saved;
+      const update = mockUpdate();
+      await renderScreen();
+      await fireEvent.press(screen.getByLabelText('Price range, Under $25'));
+      await fireEvent.press(screen.getByLabelText('$50 to $100'));
+      await fireEvent.press(screen.getByLabelText('Save'));
+      await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+      expect(update.mock.calls[0][0]).toEqual(expect.objectContaining({ price_min: 50, price_max: 100 }));
+      await waitFor(() => expect(screen.queryByLabelText('Close editor')).toBeNull());
+      await fireEvent.press(screen.getByLabelText('Price range, Under $25'));
+      await fireEvent.press(screen.getByLabelText('Any price'));
+      await fireEvent.press(screen.getByLabelText('Save'));
+      await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+      expect(update.mock.calls[1][0]).toEqual(expect.objectContaining({ price_min: null, price_max: null }));
+    });
+
+    it('shows the error, keeps the editor open and leaves the old value when the save fails', async () => {
+      mockProfile = saved;
+      mockUpdate({ data: null, error: { message: 'Network down' } });
+      await renderScreen();
+      await fireEvent.press(screen.getByLabelText("Gender, Men's"));
+      await fireEvent.press(screen.getByLabelText("Women's"));
+      await fireEvent.press(screen.getByLabelText('Save'));
+      expect(await screen.findByText('Network down')).toBeTruthy();
+      expect(mockRefresh).not.toHaveBeenCalled();
+      await fireEvent.press(screen.getByLabelText('Cancel'));
+      expect(screen.getByLabelText("Gender, Men's")).toBeTruthy();
+    });
+
+    it('keeps a saved price range that matches no band when it is saved untouched', async () => {
+      mockProfile = { ...saved, price_min: 10, price_max: 30 };
+      const update = mockUpdate();
+      await renderScreen();
+      await fireEvent.press(screen.getByLabelText('Price range, $10 to $30'));
+      expect(screen.getByLabelText('$10 to $30').props.accessibilityState.selected).toBe(true);
+      await fireEvent.press(screen.getByLabelText('Save'));
+      await waitFor(() => expect(update).toHaveBeenCalled());
+      expect(update.mock.calls[0][0]).toEqual(expect.objectContaining({ price_min: 10, price_max: 30 }));
+    });
+
+    it('shows a retry when categories fail to load, and an empty message with no categories', async () => {
+      mockProfile = saved;
+      mockFacets = { loading: false, error: true };
+      await renderScreen();
+      await fireEvent.press(screen.getByLabelText('Categories, Outerwear'));
+      expect(screen.getByText('Could not load categories.')).toBeTruthy();
+      await fireEvent.press(screen.getByLabelText('Retry'));
+      expect(mockRetry).toHaveBeenCalled();
+    });
+
+    it('lists a saved category the facets no longer return, so it can be cleared', async () => {
+      mockProfile = { ...saved, category_preferences: ['capes'] };
+      const update = mockUpdate();
+      await renderScreen();
+      await fireEvent.press(screen.getByLabelText('Categories, Capes'));
+      await fireEvent.press(screen.getByLabelText('Capes'));
+      await fireEvent.press(screen.getByLabelText('Save'));
+      await waitFor(() => expect(update).toHaveBeenCalled());
+      expect(update.mock.calls[0][0].category_preferences).toEqual([]);
+    });
+
+    it('cannot be closed while a save is running', async () => {
+      mockProfile = saved;
+      const select = jest.fn().mockReturnValue(
+        new Promise((r) => setTimeout(() => r({ data: [{ id: 'u1' }], error: null }), 150)),
+      );
+      (supabase.from as jest.Mock).mockReturnValue({ update: jest.fn().mockReturnValue({ eq: jest.fn().mockReturnValue({ select }) }) });
+      await renderScreen();
+      await fireEvent.press(screen.getByLabelText("Gender, Men's"));
+      await fireEvent.press(screen.getByLabelText("Women's"));
+      await act(async () => {
+        fireEvent.press(screen.getByLabelText('Save'));
+      });
+      await act(async () => {
+        fireEvent.press(screen.getByLabelText('Close editor'));
+        fireEvent.press(screen.getByLabelText('Cancel'));
+      });
+      expect(screen.getByLabelText('Close editor')).toBeTruthy();
+      await waitFor(() => expect(screen.queryByLabelText('Close editor')).toBeNull());
+      expect(mockRefresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets a user who skipped onboarding set a value', async () => {
+      const update = mockUpdate();
+      await renderScreen();
+      await fireEvent.press(screen.getByLabelText('Gender, Not set'));
+      await fireEvent.press(screen.getByLabelText("Men's"));
+      await fireEvent.press(screen.getByLabelText('Save'));
+      await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
+      expect(update.mock.calls[0][0]).toEqual(expect.objectContaining({ gender_preference: 'mens' }));
+      expect(update.mock.calls[0][0].onboarded_at).toBeTruthy();
+    });
   });
 
   describe('profile rows', () => {
