@@ -24,9 +24,12 @@ interface ProductCardProps {
   numColumns?: 2 | 3;
   /** Image-only tile: no heart, store line, title, price, or tags (e.g. profile favorites grid). */
   variant?: 'default' | 'imageOnly';
-  /** With `imageOnly` + `onFavoriteRemoveEditModeChange`, long-press enters edit mode (all tiles show remove). */
-  favoriteRemoveEditMode?: boolean;
-  onFavoriteRemoveEditModeChange?: (editing: boolean) => void;
+  /** With `onRemoveEditModeChange`, long-press enters edit mode (all tiles show remove). */
+  removeEditMode?: boolean;
+  onRemoveEditModeChange?: (editing: boolean) => void;
+  /** Removes the product from the collection on screen. */
+  onRemove?: (product: Product) => void;
+  removeLabel?: string;
 }
 
 const titleBlockHeight =
@@ -40,8 +43,10 @@ const ProductCard = memo(function ProductCard({
   onTagPress,
   numColumns = 2,
   variant = 'default',
-  favoriteRemoveEditMode = false,
-  onFavoriteRemoveEditModeChange,
+  removeEditMode = false,
+  onRemoveEditModeChange,
+  onRemove,
+  removeLabel,
 }: ProductCardProps) {
   const { isFavorite, toggleFavorite } = useUser();
   const { colors, dark } = useTheme();
@@ -55,38 +60,37 @@ const ProductCard = memo(function ProductCard({
     [s.card],
   );
 
-  const handleCardPress = useCallback(() => {
-    onPress(product);
-  }, [onPress, product]);
-
   const handleFavoritePress = useCallback(() => {
     toggleFavorite(product);
   }, [toggleFavorite, product]);
 
-  const handleImageOnlyPress = useCallback(() => {
-    if (!favoriteRemoveEditMode) {
+  const handleCardPress = useCallback(() => {
+    if (!removeEditMode) {
       onPress(product);
     }
-  }, [favoriteRemoveEditMode, onPress, product]);
+  }, [removeEditMode, onPress, product]);
 
-  const handleImageOnlyLongPress = useCallback(() => {
-    onFavoriteRemoveEditModeChange?.(true);
-  }, [onFavoriteRemoveEditModeChange]);
+  const handleLongPress =
+    onRemoveEditModeChange && !removeEditMode ? () => onRemoveEditModeChange(true) : undefined;
+
+  const removeButton = (style: typeof s.removeButton | typeof s.favoriteButton, color: string) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={removeLabel}
+      style={style}
+      onPress={() => onRemove?.(product)}
+    >
+      <Ionicons name="remove-circle-outline" size={style === s.favoriteButton ? 20 : 26} color={color} />
+    </Pressable>
+  );
 
   if (variant === 'imageOnly') {
-    const longPressEntersEdit = Boolean(onFavoriteRemoveEditModeChange);
-    const showRemoveChrome = favoriteRemoveEditMode;
-
     return (
       <Pressable
         style={cardStyle}
         delayLongPress={LONG_PRESS_REMOVE_MS}
-        onLongPress={
-          longPressEntersEdit && !favoriteRemoveEditMode
-            ? handleImageOnlyLongPress
-            : undefined
-        }
-        onPress={handleImageOnlyPress}
+        onLongPress={handleLongPress}
+        onPress={handleCardPress}
       >
         <Image
           source={{ uri: product.item_image_link }}
@@ -94,15 +98,7 @@ const ProductCard = memo(function ProductCard({
           contentFit="cover"
           cachePolicy="memory-disk"
         />
-        {showRemoveChrome ? (
-          <Pressable
-            accessibilityLabel="Remove from favorites"
-            style={s.removeFavoriteButton}
-            onPress={() => toggleFavorite(product)}
-          >
-            <Ionicons name="remove-circle-outline" size={26} color={colors.textSecondary} />
-          </Pressable>
-        ) : null}
+        {removeEditMode ? removeButton(s.removeButton, colors.textSecondary) : null}
       </Pressable>
     );
   }
@@ -110,6 +106,8 @@ const ProductCard = memo(function ProductCard({
   return (
     <Pressable
       style={cardStyle}
+      delayLongPress={LONG_PRESS_REMOVE_MS}
+      onLongPress={handleLongPress}
       onPress={handleCardPress}
     >
       <View style={s.imageContainer}>
@@ -119,16 +117,20 @@ const ProductCard = memo(function ProductCard({
           contentFit="cover"
           cachePolicy="memory-disk"
         />
-        <Pressable
-          style={s.favoriteButton}
-          onPress={handleFavoritePress}
-        >
-          <Ionicons
-            name={favorite ? 'heart' : 'heart-outline'}
-            size={20}
-            color={favorite ? colors.error : colors.inverseText}
-          />
-        </Pressable>
+        {removeEditMode ? (
+          removeButton(s.favoriteButton, colors.inverseText)
+        ) : (
+          <Pressable
+            style={s.favoriteButton}
+            onPress={handleFavoritePress}
+          >
+            <Ionicons
+              name={favorite ? 'heart' : 'heart-outline'}
+              size={20}
+              color={favorite ? colors.error : colors.inverseText}
+            />
+          </Pressable>
+        )}
       </View>
       <View style={s.info}>
         <Text style={s.storeName} numberOfLines={1}>
@@ -151,7 +153,7 @@ const ProductCard = memo(function ProductCard({
               accessibilityRole="button"
               accessibilityLabel={`Search for ${tag}`}
               style={s.tag}
-              onPress={() => onTagPress?.(tag)}
+              onPress={() => !removeEditMode && onTagPress?.(tag)}
             >
               <Text style={s.tagText} numberOfLines={1}>
                 {tag}
@@ -185,7 +187,7 @@ const makeStyles = (
       width: '100%',
       aspectRatio: 1,
     },
-    removeFavoriteButton: {
+    removeButton: {
       position: 'absolute',
       top: 8,
       right: 8,

@@ -28,21 +28,21 @@ type Props = {
 };
 
 /** Space so last grid rows stay above the floating Done pill. */
-const FAVORITES_DONE_SCROLL_INSET = 88;
+const DONE_SCROLL_INSET = 88;
 
 export default function ProfileSavedSection({ contentTab }: Props) {
   const navigation = useNavigation<NavigationProp>();
-  const { favorites, lists, createList, deleteList } = useUser();
+  const { favorites, lists, createList, deleteList, toggleFavorite, removeFromList } = useUser();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const s = makeStyles(colors);
   const [selectedList, setSelectedList] = useState<string | null>(null);
   const [showNewListModal, setShowNewListModal] = useState(false);
-  const [favoriteRemoveEditMode, setFavoriteRemoveEditMode] = useState(false);
+  const [removeEditMode, setRemoveEditMode] = useState(false);
 
   useEffect(() => {
     setSelectedList(null);
-    setFavoriteRemoveEditMode(false);
+    setRemoveEditMode(false);
   }, [contentTab]);
 
   const handleProductPress = useCallback(
@@ -51,6 +51,21 @@ export default function ProfileSavedSection({ contentTab }: Props) {
     },
     [navigation],
   );
+
+  const handleRemoveFromList = useCallback(
+    (product: Product) => {
+      if (!selectedList) return;
+      removeFromList(selectedList, product);
+      // The last removal ends edit mode, so a product added later does not start in it.
+      if (lists.find(l => l.id === selectedList)?.products.length === 1) setRemoveEditMode(false);
+    },
+    [selectedList, lists, removeFromList],
+  );
+
+  const closeList = () => {
+    setSelectedList(null);
+    setRemoveEditMode(false);
+  };
 
   const goToExplore = useCallback(() => {
     navigation.navigate('MainTabs', { screen: 'Explore' });
@@ -64,26 +79,48 @@ export default function ProfileSavedSection({ contentTab }: Props) {
         style: 'destructive',
         onPress: () => {
           deleteList(listId);
-          if (selectedList === listId) setSelectedList(null);
+          if (selectedList === listId) closeList();
         },
       },
     ]);
   };
 
-  if (contentTab === 'favorites') {
-    const fabBottom = Math.max(insets.bottom, 12) + 8;
+  const donePill = (label: string) => (
+    <View
+      pointerEvents="box-none"
+      style={[s.doneFabWrap, { bottom: Math.max(insets.bottom, 12) + 8 }]}
+    >
+      <Pressable
+        onPress={() => setRemoveEditMode(false)}
+        style={({ pressed }) => [
+          s.doneFab,
+          {
+            backgroundColor: colors.tabActive,
+            opacity: pressed ? 0.88 : 1,
+          },
+        ]}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+      >
+        <Text style={[s.doneFabLabel, { color: colors.primaryText }]}>Done</Text>
+      </Pressable>
+    </View>
+  );
 
+  if (contentTab === 'favorites') {
     return (
-      <View style={s.favoritesScreen}>
+      <View style={s.screen}>
         <ProductGrid
           products={favorites}
           onProductPress={handleProductPress}
           numColumns={3}
           cardVariant="imageOnly"
-          favoriteRemoveEditMode={favoriteRemoveEditMode}
-          onFavoriteRemoveEditModeChange={setFavoriteRemoveEditMode}
+          removeEditMode={removeEditMode}
+          onRemoveEditModeChange={setRemoveEditMode}
+          onRemove={toggleFavorite}
+          removeLabel="Remove from favorites"
           contentPaddingBottom={
-            favoriteRemoveEditMode && favorites.length > 0 ? FAVORITES_DONE_SCROLL_INSET : undefined
+            removeEditMode && favorites.length > 0 ? DONE_SCROLL_INSET : undefined
           }
           emptyComponent={
             <EmptyState
@@ -95,26 +132,7 @@ export default function ProfileSavedSection({ contentTab }: Props) {
             />
           }
         />
-        {favoriteRemoveEditMode ? (
-          <View
-            pointerEvents="box-none"
-            style={[s.favoritesDoneFabWrap, { bottom: fabBottom }]}
-          >
-            <Pressable
-              onPress={() => setFavoriteRemoveEditMode(false)}
-              style={({ pressed }) => [
-                s.favoritesDoneFab,
-                {
-                  backgroundColor: colors.tabActive,
-                  opacity: pressed ? 0.88 : 1,
-                },
-              ]}
-              accessibilityLabel="Done editing favorites"
-            >
-              <Text style={[s.favoritesDoneFabLabel, { color: colors.primaryText }]}>Done</Text>
-            </Pressable>
-          </View>
-        ) : null}
+        {removeEditMode ? donePill('Done editing favorites') : null}
       </View>
     );
   }
@@ -125,7 +143,12 @@ export default function ProfileSavedSection({ contentTab }: Props) {
     return (
       <View style={s.listView}>
         <View style={s.listHeader}>
-          <Pressable onPress={() => setSelectedList(null)} style={s.backButton}>
+          <Pressable
+            onPress={closeList}
+            style={s.backButton}
+            accessibilityRole="button"
+            accessibilityLabel="Back to lists"
+          >
             <Ionicons name="arrow-back" size={24} color={colors.tabActive} />
           </Pressable>
           <View style={s.listHeaderText}>
@@ -141,6 +164,11 @@ export default function ProfileSavedSection({ contentTab }: Props) {
         <ProductGrid
           products={list.products}
           onProductPress={handleProductPress}
+          removeEditMode={removeEditMode}
+          onRemoveEditModeChange={setRemoveEditMode}
+          onRemove={handleRemoveFromList}
+          removeLabel="Remove from list"
+          contentPaddingBottom={removeEditMode ? DONE_SCROLL_INSET : undefined}
           emptyComponent={
             <EmptyState
               icon="list-outline"
@@ -151,6 +179,7 @@ export default function ProfileSavedSection({ contentTab }: Props) {
             />
           }
         />
+        {removeEditMode ? donePill('Done editing list') : null}
       </View>
     );
   }
@@ -211,15 +240,15 @@ export default function ProfileSavedSection({ contentTab }: Props) {
 
 const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').useTheme>['colors']) =>
   StyleSheet.create({
-    favoritesScreen: { flex: 1 },
-    favoritesDoneFabWrap: {
+    screen: { flex: 1 },
+    doneFabWrap: {
       position: 'absolute',
       left: 0,
       right: 0,
       alignItems: 'center',
       pointerEvents: 'box-none',
     },
-    favoritesDoneFab: {
+    doneFab: {
       paddingVertical: 14,
       paddingHorizontal: 32,
       borderRadius: 24,
@@ -233,7 +262,7 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
       shadowRadius: 8,
       elevation: 6,
     },
-    favoritesDoneFabLabel: { fontSize: 17, fontWeight: '600' },
+    doneFabLabel: { fontSize: 17, fontWeight: '600' },
     listView: { flex: 1 },
     listHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 12 },
     backButton: { padding: 4, marginRight: 12 },

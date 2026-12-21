@@ -37,8 +37,10 @@ type GridProductCellProps = {
   onTagPress?: (tag: string) => void;
   numColumns: 2 | 3;
   cardVariant: 'default' | 'imageOnly';
-  favoriteRemoveEditMode: boolean;
-  onFavoriteRemoveEditModeChange?: (editing: boolean) => void;
+  removeEditMode: boolean;
+  onRemoveEditModeChange?: (editing: boolean) => void;
+  onRemove?: (product: Product) => void;
+  removeLabel?: string;
 };
 
 const GridProductCell = memo(function GridProductCell({
@@ -47,8 +49,10 @@ const GridProductCell = memo(function GridProductCell({
   onTagPress,
   numColumns,
   cardVariant,
-  favoriteRemoveEditMode,
-  onFavoriteRemoveEditModeChange,
+  removeEditMode,
+  onRemoveEditModeChange,
+  onRemove,
+  removeLabel,
 }: GridProductCellProps) {
   return (
     <View style={gridCellStyle.cardCell}>
@@ -58,8 +62,10 @@ const GridProductCell = memo(function GridProductCell({
         onTagPress={onTagPress}
         numColumns={numColumns}
         variant={cardVariant}
-        favoriteRemoveEditMode={favoriteRemoveEditMode}
-        onFavoriteRemoveEditModeChange={onFavoriteRemoveEditModeChange}
+        removeEditMode={removeEditMode}
+        onRemoveEditModeChange={onRemoveEditModeChange}
+        onRemove={onRemove}
+        removeLabel={removeLabel}
       />
     </View>
   );
@@ -90,9 +96,13 @@ interface ProductGridProps {
   /** `feed`: one large full-width card per row (Home). `grid` (default): the column grid. */
   layout?: 'grid' | 'feed';
   cardVariant?: 'default' | 'imageOnly';
-  /** With `imageOnly`, long-press toggles edit mode; when true, every tile shows the remove control. */
-  favoriteRemoveEditMode?: boolean;
-  onFavoriteRemoveEditModeChange?: (editing: boolean) => void;
+  /** Long-press enters edit mode (needs `onRemoveEditModeChange`); when true, every tile shows the remove control. */
+  removeEditMode?: boolean;
+  onRemoveEditModeChange?: (editing: boolean) => void;
+  /** Removes a tile's product from the collection the grid shows (grid layout only). */
+  onRemove?: (product: Product) => void;
+  /** Accessibility label of the remove control. */
+  removeLabel?: string;
   /** Extra bottom padding for scroll content (e.g. floating UI above list). */
   contentPaddingBottom?: number;
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
@@ -117,8 +127,10 @@ const ProductGrid: React.FC<ProductGridProps> = ({
   numColumns = 2,
   layout = 'grid',
   cardVariant = 'default',
-  favoriteRemoveEditMode = false,
-  onFavoriteRemoveEditModeChange,
+  removeEditMode = false,
+  onRemoveEditModeChange,
+  onRemove,
+  removeLabel,
   contentPaddingBottom,
   onScroll,
   scrollEventThrottle = 1,
@@ -192,8 +204,10 @@ const ProductGrid: React.FC<ProductGridProps> = ({
         onTagPress={onTagPress}
         numColumns={numColumns}
         cardVariant={cardVariant}
-        favoriteRemoveEditMode={favoriteRemoveEditMode}
-        onFavoriteRemoveEditModeChange={onFavoriteRemoveEditModeChange}
+        removeEditMode={removeEditMode}
+        onRemoveEditModeChange={onRemoveEditModeChange}
+        onRemove={onRemove}
+        removeLabel={removeLabel}
       />
       ),
     [
@@ -202,8 +216,10 @@ const ProductGrid: React.FC<ProductGridProps> = ({
       onTagPress,
       numColumns,
       cardVariant,
-      favoriteRemoveEditMode,
-      onFavoriteRemoveEditModeChange,
+      removeEditMode,
+      onRemoveEditModeChange,
+      onRemove,
+      removeLabel,
     ],
   );
 
