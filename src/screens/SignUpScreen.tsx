@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
+import { validateEmail } from '../lib/emailValidation';
 import { useTheme } from '../context/ThemeContext';
 import type { AuthStackParamList } from '../types';
 
@@ -40,8 +41,9 @@ export default function SignUpScreen() {
   const handleSignUp = async () => {
     setError(null);
     const trimmedEmail = email.trim();
-    if (!trimmedEmail) {
-      setError('Please enter your email.');
+    const emailError = validateEmail(trimmedEmail);
+    if (emailError) {
+      setError(emailError);
       return;
     }
     if (!password) {
