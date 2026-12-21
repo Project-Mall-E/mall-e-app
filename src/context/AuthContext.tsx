@@ -64,12 +64,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Counts profile loads, so a slow older load cannot overwrite the result of a newer one.
   const loadSeq = useRef(0);
 
-  const loadProfile = useCallback(async (userId: string) => {
-    const p = await fetchProfile(userId);
-    loadedFor.current = userId;
-    setProfile(p);
-  }, []);
-
   /** Sign-in and app start: shows the loading state, and an error state when the fetch fails. */
   const loadProfileWithStatus = useCallback(
     (userId: string) => {
@@ -101,8 +95,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const refreshProfile = useCallback(async () => {
-    if (user?.id) await loadProfile(user.id);
-  }, [user?.id, loadProfile]);
+    const userId = user?.id;
+    if (!userId) return;
+    // Share the load counter, so an older in-flight load cannot overwrite this result, and this one
+    // cannot overwrite a sign-out or another user's sign-in.
+    const seq = ++loadSeq.current;
+    const p = await fetchProfile(userId);
+    if (seq !== loadSeq.current) return;
+    loadedFor.current = userId;
+    setProfile(p);
+  }, [user?.id]);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session: s } }) => {

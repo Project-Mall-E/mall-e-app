@@ -37,13 +37,14 @@ export default function OnboardingNavigator() {
   }, []);
 
   useEffect(() => {
-    if (step === 0) return;
+    if (step === 0 && !saving) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      back();
+      // While saving, swallow Back so the picks cannot change under the save.
+      if (!saving) back();
       return true;
     });
     return () => sub.remove();
-  }, [step, back]);
+  }, [step, back, saving]);
 
   const finish = useCallback(async () => {
     if (saving) return;
@@ -90,7 +91,7 @@ export default function OnboardingNavigator() {
         </Pressable>
       </View>
 
-      <View style={s.content}>
+      <View style={s.content} pointerEvents={saving ? 'none' : 'auto'}>
         {step === 0 ? <GenderStep genders={genders} value={gender} onChange={setGender} /> : null}
         {step === 1 ? (
           <StoresStep
