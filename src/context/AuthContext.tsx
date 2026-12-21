@@ -63,6 +63,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadedFor = useRef<string | null>(null);
   // Counts profile loads, so a slow older load cannot overwrite the result of a newer one.
   const loadSeq = useRef(0);
+  // The signed-in user right now, so a reload that finishes after sign-out or a user switch is dropped.
+  const activeUserId = useRef<string | null>(null);
 
   /** Sign-in and app start: shows the loading state, and an error state when the fetch fails. */
   const loadProfileWithStatus = useCallback(
@@ -99,9 +101,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!userId) return;
     // Share the load counter, so an older in-flight load cannot overwrite this result, and this one
     // cannot overwrite a sign-out or another user's sign-in.
-    const seq = ++loadSeq.current;
+    ++loadSeq.current; // older in-flight loads must not overwrite this fresh result
     const p = await fetchProfile(userId);
-    if (seq !== loadSeq.current) return;
+    // A newer quiet load for the same user must not discard this one: the caller needs the profile
+    // published (a save reload failing silently would leave onboarding on screen).
+    if (activeUserId.current !== userId) return;
     loadedFor.current = userId;
     setProfile(p);
   }, [user?.id]);
@@ -109,6 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session: s } }) => {
       setSession(s);
+      activeUserId.current = s?.user?.id ?? null;
       setUser(s?.user ?? null);
       if (s?.user?.id) {
         loadProfileWithStatus(s.user.id);
@@ -124,6 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, s) => {
       setSession(s);
+      activeUserId.current = s?.user?.id ?? null;
       setUser(s?.user ?? null);
       if (s?.user?.id) {
         loadProfileWithStatus(s.user.id);
@@ -181,6 +187,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
     setSession(null);
+    activeUserId.current = null;
     setUser(null);
     loadSeq.current++;
     loadedFor.current = null;
