@@ -185,6 +185,7 @@ const HomeScreen = () => {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.surface }]} edges={['top']}>
       <View style={styles.content}>
       <ProductGrid
+        layout="feed"
         loading={loading}
         refreshing={refreshing}
         onRefresh={refreshProducts}

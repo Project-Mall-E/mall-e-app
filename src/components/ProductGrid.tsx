@@ -13,6 +13,8 @@ import {
 import EmptyState from './EmptyState';
 import ProductCard from './ProductCard';
 import { ProductCardSkeleton } from './ProductCardSkeleton';
+import HomeProductCard from './HomeProductCard';
+import HomeProductCardSkeleton from './HomeProductCardSkeleton';
 import { Product } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { GRID_CONTENT_TOP_GAP } from './productCardLayout';
@@ -85,6 +87,8 @@ interface ProductGridProps {
   listHeaderComponent?: ReactElement | null;
   listFooterComponent?: ReactElement | null;
   numColumns?: 2 | 3;
+  /** `feed`: one large full-width card per row (Home). `grid` (default): the column grid. */
+  layout?: 'grid' | 'feed';
   cardVariant?: 'default' | 'imageOnly';
   /** With `imageOnly`, long-press toggles edit mode; when true, every tile shows the remove control. */
   favoriteRemoveEditMode?: boolean;
@@ -111,6 +115,7 @@ const ProductGrid: React.FC<ProductGridProps> = ({
   listHeaderComponent = null,
   listFooterComponent = null,
   numColumns = 2,
+  layout = 'grid',
   cardVariant = 'default',
   favoriteRemoveEditMode = false,
   onFavoriteRemoveEditModeChange,
@@ -122,7 +127,9 @@ const ProductGrid: React.FC<ProductGridProps> = ({
 }) => {
   const { colors } = useTheme();
   const s = makeStyles(colors);
-  const rowWrapStyle = numColumns === 2 ? s.rowTwoCol : s.rowThreeCol;
+  const feed = layout === 'feed';
+  const columns = feed ? 1 : numColumns;
+  const rowWrapStyle = feed ? undefined : numColumns === 2 ? s.rowTwoCol : s.rowThreeCol;
 
   const listHeaderWithGap = useMemo(
     () =>
@@ -170,12 +177,15 @@ const ProductGrid: React.FC<ProductGridProps> = ({
   };
 
   const renderSkeletonItem = useCallback(
-    () => <GridSkeletonCell />,
-    [],
+    () => (feed ? <HomeProductCardSkeleton /> : <GridSkeletonCell />),
+    [feed],
   );
 
   const renderProductItem = useCallback(
-    ({ item }: ListRenderItemInfo<Product>) => (
+    ({ item }: ListRenderItemInfo<Product>) =>
+      feed ? (
+        <HomeProductCard product={item} onPress={onProductPress} onTagPress={onTagPress} />
+      ) : (
       <GridProductCell
         product={item}
         onProductPress={onProductPress}
@@ -185,8 +195,9 @@ const ProductGrid: React.FC<ProductGridProps> = ({
         favoriteRemoveEditMode={favoriteRemoveEditMode}
         onFavoriteRemoveEditModeChange={onFavoriteRemoveEditModeChange}
       />
-    ),
+      ),
     [
+      feed,
       onProductPress,
       onTagPress,
       numColumns,
@@ -213,7 +224,7 @@ const ProductGrid: React.FC<ProductGridProps> = ({
         data={SKELETON_PLACEHOLDERS}
         renderItem={renderSkeletonItem}
         keyExtractor={skeletonKeyExtractor}
-        numColumns={numColumns}
+        numColumns={columns}
         columnWrapperStyle={rowWrapStyle}
         contentContainerStyle={skeletonContentStyle}
         showsVerticalScrollIndicator={false}
@@ -232,7 +243,7 @@ const ProductGrid: React.FC<ProductGridProps> = ({
       data={products}
       renderItem={renderProductItem}
       keyExtractor={keyExtractor}
-      numColumns={numColumns}
+      numColumns={columns}
       columnWrapperStyle={rowWrapStyle}
       contentContainerStyle={productsContentStyle}
       showsVerticalScrollIndicator={false}
