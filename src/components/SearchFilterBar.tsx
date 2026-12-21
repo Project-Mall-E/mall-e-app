@@ -1,7 +1,9 @@
 import React, { memo, useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { formatStoreName } from '../utils/storeName';
+import { filterChips } from '../utils/filterChips';
 import {
   SearchFilters,
   SearchFacets,
@@ -27,14 +29,18 @@ type Props = {
   filters: SearchFilters;
   facets: SearchFacets;
   onChange: (next: SearchFilters) => void;
+  /** True when the filters differ from the profile defaults. Shows "Reset to my profile" when `onReset` is also given. */
+  modified?: boolean;
+  onReset?: () => void;
 };
 
 function toggle(list: string[], value: string): string[] {
   return list.includes(value) ? list.filter(v => v !== value) : [...list, value];
 }
 
-const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChange }: Props) {
+const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChange, modified = false, onReset }: Props) {
   const { colors } = useTheme();
+  const chips = filterChips(filters);
   const [open, setOpen] = useState<Group | null>(null);
 
   const selectedCount = (g: Group): number => {
@@ -158,6 +164,37 @@ const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChang
           </Pressable>
         ) : null}
       </ScrollView>
+      {chips.length > 0 || (modified && onReset) ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.row}
+          testID="search-filter-chips"
+        >
+          {modified && onReset ? (
+            <Pressable
+              onPress={onReset}
+              accessibilityRole="button"
+              accessibilityLabel="Reset to my profile"
+              style={[styles.reset, { borderColor: colors.tabActive }]}
+            >
+              <Text style={[styles.pillText, { color: colors.tabActive }]}>Reset to my profile</Text>
+            </Pressable>
+          ) : null}
+          {chips.map(c => (
+            <Pressable
+              key={c.key}
+              onPress={() => onChange(c.without(filters))}
+              accessibilityRole="button"
+              accessibilityLabel={`${c.label}, tap to remove`}
+              style={[styles.pill, styles.chip, { backgroundColor: colors.tabActive }]}
+            >
+              <Text style={[styles.pillText, { color: colors.inverseText }]}>{c.label}</Text>
+              <Ionicons name="close" size={16} color={colors.inverseText} />
+            </Pressable>
+          ))}
+        </ScrollView>
+      ) : null}
       {open !== null ? (
         noOptions ? (
           <Text style={[styles.none, { color: colors.textTertiary }]}>No options for this search.</Text>
@@ -175,6 +212,8 @@ const styles = StyleSheet.create({
   root: { paddingBottom: 10, borderBottomWidth: StyleSheet.hairlineWidth, gap: 8 },
   row: { paddingHorizontal: 16, gap: 8, alignItems: 'center' },
   pill: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  reset: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 20, borderWidth: 1.5 },
   pillDisabled: { opacity: 0.4 },
   pillText: { fontSize: 14, fontWeight: '600' },
   clear: { paddingHorizontal: 8, paddingVertical: 8 },

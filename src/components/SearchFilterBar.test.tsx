@@ -64,3 +64,28 @@ describe('SearchFilterBar', () => {
     expect(onChange).toHaveBeenCalledWith(EMPTY_FILTERS);
   });
 });
+
+describe('SearchFilterBar chips', () => {
+  const active = { ...EMPTY_FILTERS, gender: 'mens', onSale: true };
+
+  it('shows one chip per active filter and removes it in one tap', async () => {
+    const onChange = await renderBar(active);
+    await fireEvent.press(screen.getByLabelText("Men's, tap to remove"));
+    expect(onChange).toHaveBeenCalledWith({ ...active, gender: null });
+    expect(screen.getByLabelText('On sale, tap to remove')).toBeTruthy();
+  });
+
+  it('shows Reset to my profile only when modified and a handler is given', async () => {
+    const onReset = jest.fn();
+    await render(<SearchFilterBar filters={EMPTY_FILTERS} facets={facets} onChange={jest.fn()} modified onReset={onReset} />, {
+      wrapper: Providers,
+    });
+    await fireEvent.press(screen.getByLabelText('Reset to my profile'));
+    expect(onReset).toHaveBeenCalled();
+  });
+
+  it('shows no chip row when nothing is active', async () => {
+    await renderBar();
+    expect(screen.queryByTestId('search-filter-chips')).toBeNull();
+  });
+});

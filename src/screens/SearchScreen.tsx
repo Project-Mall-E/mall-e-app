@@ -16,6 +16,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { useProducts } from '../hooks/useProducts';
 import { useStores } from '../hooks/useStores';
+import { useProfileFilters } from '../hooks/useProfileFilters';
 import { useSupabaseProductSearch } from '../hooks/useSupabaseProductSearch';
 import { useUser } from '../context/UserContext';
 import SearchBar from '../components/SearchBar';
@@ -24,7 +25,7 @@ import EmptyState from '../components/EmptyState';
 import DiscoverySection from '../components/DiscoverySection';
 import ProductGrid from '../components/ProductGrid';
 import SearchFilterBar from '../components/SearchFilterBar';
-import { EMPTY_FILTERS, SearchFilters, hasActiveFilters } from '../utils/searchFilters';
+import { EMPTY_FILTERS, hasActiveFilters } from '../utils/searchFilters';
 import {
   applyTagFilter,
   shufflePick,
@@ -144,7 +145,8 @@ const SearchScreen = () => {
   const [discoveryShuffleKey, setDiscoveryShuffleKey] = useState(0);
   const [discoveryRefreshing, setDiscoveryRefreshing] = useState(false);
 
-  const [filters, setFilters] = useState<SearchFilters>(EMPTY_FILTERS);
+  // Search starts from the shopping profile (and followed stores). Changes stay on Search and never write to the profile.
+  const { filters, isModified, setFilters, reset: resetToProfile } = useProfileFilters();
 
   const {
     data: rpcProducts,
@@ -261,6 +263,15 @@ const SearchScreen = () => {
       ? 'No products match these filters'
       : 'No products found';
 
+  // A gender default can hide what the user wants, so it is the first thing the empty state offers to drop.
+  const dropGender = hasQueryText && showProducts && filters.gender !== null;
+  const emptyActionLabel = dropGender ? 'Search all genders' : filtersActive ? 'Clear filters' : 'Clear search';
+  const emptyAction = dropGender
+    ? () => setFilters({ ...filters, gender: null })
+    : filtersActive
+      ? () => setFilters(EMPTY_FILTERS)
+      : () => setSearchQuery('');
+
   const renderSearchResults = () => {
     if (!hasResults) {
       // A failed product search says nothing about a stores-only search.
@@ -282,8 +293,8 @@ const SearchScreen = () => {
                 ? 'Try removing a filter.'
                 : 'Check the spelling or try a different word.'
           }
-          actionLabel={filtersActive ? 'Clear filters' : 'Clear search'}
-          onAction={filtersActive ? () => setFilters(EMPTY_FILTERS) : () => setSearchQuery('')}
+          actionLabel={emptyActionLabel}
+          onAction={emptyAction}
         />
       );
     }
@@ -373,7 +384,13 @@ const SearchScreen = () => {
         <SearchBar value={searchQuery} onChangeText={setSearchQuery} placeholder="Search all stores" />
       </View>
 
-      <SearchFilterBar filters={filters} facets={facets} onChange={setFilters} />
+      <SearchFilterBar
+        filters={filters}
+        facets={facets}
+        onChange={setFilters}
+        modified={isModified}
+        onReset={resetToProfile}
+      />
 
       {hasQueryText ? (
         <View style={[styles.filterContainer, { backgroundColor: colors.background, borderBottomColor: colors.border }]}>

@@ -1,0 +1,152 @@
+import React from "react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import SearchScreen from "./SearchScreen";
+import { Providers } from "../testUtils";
+import { supabase } from "../lib/supabase";
+
+jest.mock("@react-navigation/native", () => ({
+  useNavigation: () => ({ navigate: jest.fn() }),
+}));
+jest.mock("react-native-safe-area-context", () => ({
+  SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
+  useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 0 }),
+}));
+
+let mockProfile: object | null = null;
+jest.mock("../context/AuthContext", () => ({
+  useAuth: () => ({ user: { id: "u1" }, profile: mockProfile, refreshProfile: jest.fn() }),
+}));
+
+const rpc = supabase.rpc as jest.Mock;
+
+const row = (n: number) => ({
+  id: n,
+  rank: 0,
+  store: "Zara",
+  item_name: `Item ${n}`,
+  item_image_link: `https://img/${n}.jpg`,
+  item_image_links: [`https://img/${n}.jpg`],
+  item_link: `https://shop/${n}`,
+  price_text: `$${n}`,
+  price: n,
+  original_price: n,
+  on_sale: false,
+  color_name: null,
+  style_group_id: `s${n}`,
+  tags: [],
+});
+
+let products: unknown[] = [];
+
+beforeEach(async () => {
+  rpc.mockReset();
+  mockProfile = null;
+  products = [row(1)];
+  await AsyncStorage.clear();
+  rpc.mockImplementation((name: string) => {
+    if (name === "search_catalog_facets") return Promise.resolve({ data: [], error: null });
+    if (name === "search_catalog") return Promise.resolve({ data: products, error: null });
+    return Promise.resolve({ data: [], error: null });
+  });
+  jest.spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => jest.restoreAllMocks());
+
+const productCalls = () => rpc.mock.calls.filter(c => c[0] === "search_catalog");
+const lastArgs = () => productCalls()[productCalls().length - 1][1];
+
+const mensProfile = {
+  gender_preference: "mens",
+  category_preferences: ["tops"],
+  price_min: null,
+  price_max: 80,
+  onboarded_at: "x",
+};
+
+describe("SearchScreen profile defaults", () => {
+  it("shows no chips and the Discovery section for a user with no profile values", async () => {
+    // A new install follows one shop by default; this user has unfollowed it.
+    await AsyncStorage.setItem("@mall_e_user_data", JSON.stringify({ subscribedStores: [], favorites: [], lists: [], favoritesNewestFirst: true }));
+    await render(<SearchScreen />, { wrapper: Providers });
+    expect(await screen.findByText("New Items")).toBeTruthy();
+    expect(screen.queryByTestId("search-filter-chips")).toBeNull();
+    expect(screen.queryByLabelText("Reset to my profile")).toBeNull();
+  });
+
+  it("starts with the profile as chips and searches with them", async () => {
+    mockProfile = mensProfile;
+    await render(<SearchScreen />, { wrapper: Providers });
+    expect(await screen.findByLabelText("Men's, tap to remove")).toBeTruthy();
+    expect(screen.getByLabelText("Tops, tap to remove")).toBeTruthy();
+    expect(screen.getByLabelText("Under $80, tap to remove")).toBeTruthy();
+    expect(screen.queryByLabelText("Reset to my profile")).toBeNull();
+    await fireEvent.changeText(screen.getByPlaceholderText("Search all stores"), "jacket");
+    await screen.findByText("Item 1");
+    expect(lastArgs()).toEqual(expect.objectContaining({ q: "jacket", gender: "mens", category: "tops", price_max: 80 }));
+  });
+
+  it("removes a chip in one tap and searches again; Reset to my profile brings it back", async () => {
+    mockProfile = mensProfile;
+    await render(<SearchScreen />, { wrapper: Providers });
+    await fireEvent.changeText(screen.getByPlaceholderText("Search all stores"), "jacket");
+    await screen.findByText("Item 1");
+    await fireEvent.press(screen.getByLabelText("Men's, tap to remove"));
+    await screen.findByLabelText("Reset to my profile");
+    expect(screen.queryByLabelText("Men's, tap to remove")).toBeNull();
+    await waitFor(() => expect(lastArgs().gender).toBeNull());
+    await fireEvent.press(screen.getByLabelText("Reset to my profile"));
+    expect(await screen.findByLabelText("Men's, tap to remove")).toBeTruthy();
+    await waitFor(() => expect(lastArgs().gender).toBe("mens"));
+    expect(screen.queryByLabelText("Reset to my profile")).toBeNull();
+  });
+
+  it("Clear all removes every default and searches the whole catalog", async () => {
+    mockProfile = mensProfile;
+    await render(<SearchScreen />, { wrapper: Providers });
+    await fireEvent.changeText(screen.getByPlaceholderText("Search all stores"), "jacket");
+    await screen.findByText("Item 1");
+    await fireEvent.press(screen.getByLabelText("Clear all filters"));
+    expect(screen.queryByTestId("search-filter-chips")).toBeTruthy(); // only the Reset button is left
+    expect(screen.queryByLabelText("Men's, tap to remove")).toBeNull();
+    await waitFor(() =>
+      expect(lastArgs()).toEqual(
+        expect.objectContaining({ gender: null, category: null, price_min: null, price_max: null, stores: null })
+      )
+    );
+    expect(screen.getByLabelText("Reset to my profile")).toBeTruthy();
+  });
+
+  it("offers Search all genders when the defaults find nothing, and runs the search again", async () => {
+    mockProfile = mensProfile;
+    products = [];
+    await render(<SearchScreen />, { wrapper: Providers });
+    await fireEvent.changeText(screen.getByPlaceholderText("Search all stores"), "dress");
+    const action = await screen.findByText("Search all genders");
+    products = [row(5)];
+    await fireEvent.press(action);
+    expect(await screen.findByText("Item 5")).toBeTruthy();
+    await waitFor(() => expect(lastArgs().gender).toBeNull());
+    expect(lastArgs().category).toBe("tops");
+  });
+
+  it("offers Clear filters when the defaults hold no gender", async () => {
+    mockProfile = { ...mensProfile, gender_preference: null };
+    products = [];
+    await render(<SearchScreen />, { wrapper: Providers });
+    await fireEvent.changeText(screen.getByPlaceholderText("Search all stores"), "dress");
+    expect(await screen.findByText("Clear filters")).toBeTruthy();
+    expect(screen.queryByText("Search all genders")).toBeNull();
+  });
+
+  it("does not offer Search all genders on the Stores tab, where gender does not apply", async () => {
+    mockProfile = mensProfile;
+    products = [];
+    await render(<SearchScreen />, { wrapper: Providers });
+    await fireEvent.changeText(screen.getByPlaceholderText("Search all stores"), "zzzz");
+    await screen.findByText("Search all genders");
+    await fireEvent.press(screen.getByText("Stores"));
+    expect(await screen.findByText("Clear filters")).toBeTruthy();
+    expect(screen.queryByText("Search all genders")).toBeNull();
+  });
+});
