@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, ActivityIndicator, StyleSheet } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { useUser } from '../context/UserContext';
 import AuthNavigator from './AuthNavigator';
 import AppNavigator from './AppNavigator';
 import OnboardingNavigator from './OnboardingNavigator';
@@ -9,10 +10,12 @@ import EmptyState from '../components/EmptyState';
 
 export default function RootNavigator() {
   const { session, loading, profile, profileStatus, retryProfile } = useAuth();
+  const { accountDataStatus, retryAccountData } = useUser();
   const { colors } = useTheme();
 
   // With a session, wait for the profile too, so a returning user never sees a flash of onboarding.
-  if (loading || (session != null && profileStatus === 'loading')) {
+  // Also wait for the saved items, so a tap cannot be lost before they load.
+  if (loading || (session != null && (profileStatus === 'loading' || accountDataStatus === 'loading'))) {
     return (
       <View style={[styles.loading, { backgroundColor: colors.background }]}>
         <ActivityIndicator size="large" color={colors.tabActive} />
@@ -35,6 +38,20 @@ export default function RootNavigator() {
           hint="Check your connection and try again."
           actionLabel="Retry"
           onAction={retryProfile}
+        />
+      </View>
+    );
+  }
+
+  if (accountDataStatus === 'error') {
+    return (
+      <View style={[styles.loading, { backgroundColor: colors.background }]}>
+        <EmptyState
+          icon="alert-circle-outline"
+          title="Could not load your saved items"
+          hint="Try again. If it keeps failing, close the app and open it again."
+          actionLabel="Retry"
+          onAction={retryAccountData}
         />
       </View>
     );

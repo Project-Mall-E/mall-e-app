@@ -13,11 +13,14 @@ function mockStub(label: string) {
   return { __esModule: true, default: Stub };
 }
 jest.mock('../context/AuthContext', () => ({ useAuth: () => mockAuth() }));
+const mockUser = jest.fn();
+jest.mock('../context/UserContext', () => ({ useUser: () => mockUser() }));
 jest.mock('./AuthNavigator', () => mockStub('AUTH_NAV'));
 jest.mock('./AppNavigator', () => mockStub('APP_NAV'));
 jest.mock('./OnboardingNavigator', () => mockStub('ONBOARDING_NAV'));
 
 const retryProfile = jest.fn();
+const retryAccountData = jest.fn();
 const auth = (over: object) => ({
   session: { user: { id: 'u1' } },
   loading: false,
@@ -29,6 +32,23 @@ const auth = (over: object) => ({
 const renderRoot = () => render(<RootNavigator />, { wrapper: ThemeProvider });
 
 describe('RootNavigator gate', () => {
+  beforeEach(() => mockUser.mockReturnValue({ accountDataStatus: 'ready', retryAccountData }));
+
+  it('waits for the saved items before showing the app or onboarding', async () => {
+    mockUser.mockReturnValue({ accountDataStatus: 'loading', retryAccountData });
+    mockAuth.mockReturnValue(auth({}));
+    await renderRoot();
+    expect(screen.getByText('Loading…')).toBeTruthy();
+    expect(screen.queryByText('ONBOARDING_NAV')).toBeNull();
+  });
+  it('shows an error with Retry when the saved items fail to load', async () => {
+    mockUser.mockReturnValue({ accountDataStatus: 'error', retryAccountData });
+    mockAuth.mockReturnValue(auth({}));
+    await renderRoot();
+    expect(screen.getByText('Could not load your saved items')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Retry'));
+    expect(retryAccountData).toHaveBeenCalledTimes(1);
+  });
   it('shows the loading screen while the profile loads, never onboarding', async () => {
     mockAuth.mockReturnValue(auth({ profile: null, profileStatus: 'loading' }));
     await renderRoot();

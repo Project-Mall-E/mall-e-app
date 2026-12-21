@@ -1,9 +1,11 @@
 import { renderHook, act, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useUser } from './UserContext';
-import { Providers, makeProduct } from '../testUtils';
+import { UserProvider, useUser } from './UserContext';
+import { Providers, TEST_USER_ID, makeProduct } from '../testUtils';
 
-const KEY = '@mall_e_user_data';
+const SHARED_KEY = '@mall_e_user_data';
+const keyFor = (userId: string) => `${SHARED_KEY}:${userId}`;
+const KEY = keyFor(TEST_USER_ID);
 
 beforeEach(async () => {
   await AsyncStorage.clear();
@@ -111,5 +113,181 @@ describe('UserContext', () => {
     await act(async () => {});
     const saved = JSON.parse((await AsyncStorage.getItem(KEY)) as string);
     expect(saved.subscribedStores).toEqual(['AmericanEagle', 'Zara']);
+  });
+});
+
+describe('UserContext with more than one account', () => {
+  type Props = { userId: string | null };
+
+  // One phone: the same provider stays mounted while accounts sign in and out.
+  const setupAccounts = async (first: string | null) => {
+    let userId = first;
+    const hook = await renderHook(() => useUser(), {
+      wrapper: ({ children }) => <UserProvider userId={userId}>{children}</UserProvider>,
+    });
+    await act(async () => {});
+    const switchTo = async (next: Props['userId']) => {
+      userId = next;
+      await hook.rerender({});
+      await act(async () => {});
+    };
+    return { ...hook, switchTo };
+  };
+
+  const stored = async (key: string) => {
+    const raw = await AsyncStorage.getItem(key);
+    return raw === null ? null : JSON.parse(raw);
+  };
+
+  const shared = {
+    subscribedStores: ['Nike'],
+    favorites: [makeProduct(1)],
+    lists: [{ id: 'l1', name: 'Old list', products: [], createdAt: '2026-01-01T00:00:00.000Z' }],
+    favoritesNewestFirst: true,
+  };
+
+  it('keeps each account to its own data, and gives it back on the next sign-in', async () => {
+    const { result, switchTo } = await setupAccounts('account-a');
+    await act(() => result.current.toggleFavorite(makeProduct(1)));
+    await act(() => result.current.toggleStoreSubscription('Zara'));
+    await act(() => result.current.createList('A list'));
+    await act(() => result.current.followUser('friend'));
+
+    await switchTo(null);
+    expect(result.current.favorites).toEqual([]);
+
+    await switchTo('account-b');
+    expect(result.current.favorites).toEqual([]);
+    expect(result.current.lists).toEqual([]);
+    expect(result.current.subscribedStores).toEqual(['AmericanEagle']);
+    expect(result.current.isFollowing('friend')).toBe(false);
+    await act(() => result.current.toggleFavorite(makeProduct(2)));
+
+    await switchTo(null);
+    await switchTo('account-a');
+    expect(result.current.favorites).toEqual([makeProduct(1)]);
+    expect(result.current.lists.map((l) => l.name)).toEqual(['A list']);
+    expect(result.current.subscribedStores).toEqual(['AmericanEagle', 'Zara']);
+    expect((await stored(keyFor('account-b'))).favorites).toEqual([makeProduct(2)]);
+  });
+
+  it('never shows the previous account while the next one loads', async () => {
+    const seen: { userId: string | null; favorites: number }[] = [];
+    let userId: string | null = 'account-a';
+    const hook = await renderHook(
+      () => {
+        const user = useUser();
+        seen.push({ userId, favorites: user.favorites.length });
+        return user;
+      },
+      { wrapper: ({ children }) => <UserProvider userId={userId}>{children}</UserProvider> }
+    );
+    await act(async () => {});
+    await act(() => hook.result.current.toggleFavorite(makeProduct(1)));
+
+    userId = 'account-b';
+    await hook.rerender({});
+    await act(async () => {});
+    expect(seen.filter((r) => r.userId === 'account-b').every((r) => r.favorites === 0)).toBe(true);
+  });
+
+  it('moves the data from before the update to the first account that signs in', async () => {
+    await AsyncStorage.setItem(SHARED_KEY, JSON.stringify(shared));
+
+    // Signed out: nobody claims the data yet.
+    const { result, switchTo } = await setupAccounts(null);
+    expect(result.current.favorites).toEqual([]);
+    expect(await stored(SHARED_KEY)).toEqual(shared);
+
+    await switchTo('account-a');
+    expect(result.current.favorites).toEqual(shared.favorites);
+    expect(result.current.lists).toEqual(shared.lists);
+    expect(result.current.subscribedStores).toEqual(['Nike']);
+    expect(await stored(SHARED_KEY)).toBeNull();
+    expect(await stored(keyFor('account-a'))).toEqual(shared);
+
+    await switchTo('account-b');
+    expect(result.current.favorites).toEqual([]);
+    expect(result.current.subscribedStores).toEqual(['AmericanEagle']);
+  });
+
+  it('gives the shared data to one account even when removing it fails', async () => {
+    await AsyncStorage.setItem(SHARED_KEY, JSON.stringify(shared));
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    (AsyncStorage.removeItem as jest.Mock).mockRejectedValueOnce(new Error('storage unavailable'));
+
+    const { result, switchTo } = await setupAccounts('account-a');
+    expect(await stored(SHARED_KEY)).toEqual(shared);
+    expect(result.current.favorites).toEqual(shared.favorites);
+
+    await switchTo('account-b');
+    expect(result.current.favorites).toEqual([]);
+    expect(await stored(keyFor('account-b'))).toMatchObject({ favorites: [] });
+
+    await switchTo('account-a');
+    expect(result.current.favorites).toEqual(shared.favorites);
+    error.mockRestore();
+  });
+
+  it('does not bring back data when a reset lands while it is being moved', async () => {
+    await AsyncStorage.setItem(SHARED_KEY, JSON.stringify(shared));
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const getItem = AsyncStorage.getItem as jest.Mock;
+    const original = getItem.getMockImplementation()!;
+    getItem.mockImplementation(async (key: string) => {
+      const value = await original(key);
+      if (key === SHARED_KEY) await gate;
+      return value;
+    });
+
+    const { result } = await setupAccounts('account-a');
+    await act(() => result.current.resetUserData());
+    await act(async () => release());
+    await act(async () => {});
+    getItem.mockImplementation(original);
+
+    expect(result.current.favorites).toEqual([]);
+    expect(await stored(SHARED_KEY)).toBeNull();
+    expect((await stored(keyFor('account-a'))).favorites).toEqual([]);
+  });
+
+  it('clears only the signed-in account on reset', async () => {
+    await AsyncStorage.setItem(keyFor('account-b'), JSON.stringify(shared));
+    const { result, switchTo } = await setupAccounts('account-a');
+    await act(() => result.current.toggleFavorite(makeProduct(2)));
+
+    await act(() => result.current.resetUserData());
+    await act(async () => {});
+    expect(result.current.favorites).toEqual([]);
+    expect((await stored(keyFor('account-a'))).favorites).toEqual([]);
+
+    // Changes made after the reset are still saved.
+    await act(() => result.current.toggleFavorite(makeProduct(3)));
+    await act(async () => {});
+    expect((await stored(keyFor('account-a'))).favorites).toEqual([makeProduct(3)]);
+
+    await switchTo('account-b');
+    expect(result.current.favorites).toEqual(shared.favorites);
+  });
+
+  it('does not overwrite saved data that could not be read', async () => {
+    await AsyncStorage.setItem(keyFor('account-a'), JSON.stringify(shared));
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    (AsyncStorage.getItem as jest.Mock).mockRejectedValueOnce(new Error('storage unavailable'));
+
+    const { result } = await setupAccounts('account-a');
+    expect(result.current.accountDataStatus).toBe('error');
+    await act(() => result.current.toggleStoreSubscription('Zara'));
+    await act(async () => {});
+    expect(await stored(keyFor('account-a'))).toEqual(shared);
+
+    await act(() => result.current.retryAccountData());
+    await act(async () => {});
+    expect(result.current.accountDataStatus).toBe('ready');
+    expect(result.current.subscribedStores).toEqual(['Nike']);
+    error.mockRestore();
   });
 });

@@ -2,7 +2,13 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Product, List, UserData } from '../types';
 
+export type AccountDataStatus = 'loading' | 'ready' | 'error';
+
 interface UserContextType {
+  /** `ready` once the signed-in account's saved items are loaded (or when signed out). */
+  accountDataStatus: AccountDataStatus;
+  /** Reads the saved items again after a failed load. */
+  retryAccountData: () => void;
   subscribedStores: string[];
   favorites: Product[];
   lists: List[];
@@ -17,85 +23,171 @@ interface UserContextType {
   deleteList: (listId: string) => void;
   addToList: (listId: string, product: Product) => void;
   removeFromList: (listId: string, product: Product) => void;
-  /** Clears saved stores, favorites and lists (memory and storage), e.g. after account deletion. */
+  /** Clears the account's saved stores, favorites and lists (memory and storage), e.g. after account deletion. */
   resetUserData: () => void;
 }
 
 const UserContext = createContext<UserContextType | undefined>(undefined);
 
-const STORAGE_KEY = '@mall_e_user_data';
+/** Older versions saved everything under this one key, shared by every account on the phone. */
+const SHARED_STORAGE_KEY = '@mall_e_user_data';
+const storageKey = (userId: string) => `${SHARED_STORAGE_KEY}:${userId}`;
+/** The one account that may take over the shared data. */
+const SHARED_OWNER_KEY = `${SHARED_STORAGE_KEY}_owner`;
 
-export const UserProvider = ({ children }: { children: ReactNode }) => {
-  const [subscribedStores, setSubscribedStores] = useState<string[]>(['AmericanEagle']);
-  const [favorites, setFavorites] = useState<Product[]>([]);
-  const [lists, setLists] = useState<List[]>([]);
-  const [followingIds, setFollowingIds] = useState<Set<string>>(new Set());
-  const currentUserId: string | null = null;
-  // Set by resetUserData so a storage read that is still pending cannot restore old data.
-  const resetRequested = useRef(false);
+/** True when the shared data is unclaimed or already belongs to this account. */
+async function mayClaimSharedData(userId: string) {
+  const owner = await AsyncStorage.getItem(SHARED_OWNER_KEY);
+  return owner === null || owner === userId;
+}
 
-  useEffect(() => {
-    loadUserData();
-  }, []);
+async function removeSharedData(userId: string) {
+  if (!(await mayClaimSharedData(userId))) return;
+  // Claim first, so no other account can copy the data if removing it fails.
+  await AsyncStorage.setItem(SHARED_OWNER_KEY, userId);
+  await AsyncStorage.removeItem(SHARED_STORAGE_KEY);
+}
 
-  const loadUserData = async () => {
-    try {
-      const data = await AsyncStorage.getItem(STORAGE_KEY);
-      if (data && !resetRequested.current) {
-        const userData: UserData = JSON.parse(data);
-        setSubscribedStores(userData.subscribedStores || ['AmericanEagle']);
+interface AccountData {
+  /** The account this data belongs to. `null` while no account's data is loaded. */
+  owner: string | null;
+  subscribedStores: string[];
+  favorites: Product[];
+  lists: List[];
+  followingIds: Set<string>;
+}
 
-        let favorites = userData.favorites || [];
-        const needsFavoritesOrderMigration = !userData.favoritesNewestFirst;
-        if (needsFavoritesOrderMigration) {
-          favorites = [...favorites].reverse();
-        }
-        setFavorites(favorites);
-        setLists(userData.lists || []);
+const emptyData = (): AccountData => ({
+  owner: null,
+  subscribedStores: ['AmericanEagle'],
+  favorites: [],
+  lists: [],
+  followingIds: new Set(),
+});
 
-        if (needsFavoritesOrderMigration) {
-          const migrated: UserData = {
-            ...userData,
-            subscribedStores: userData.subscribedStores || ['AmericanEagle'],
-            favorites,
-            lists: userData.lists || [],
-            favoritesNewestFirst: true,
-          };
-          if (!resetRequested.current) {
-            await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
-          }
-        }
-      }
-    } catch (error) {
-      console.error('Error loading user data:', error);
+/** Reads the account's saved data. The first account to sign in takes over the shared data. */
+async function readAccountData(
+  userId: string,
+  isCurrent: () => boolean
+): Promise<Partial<AccountData>> {
+  let raw = await AsyncStorage.getItem(storageKey(userId));
+  if (raw === null && (await mayClaimSharedData(userId))) {
+    raw = await AsyncStorage.getItem(SHARED_STORAGE_KEY);
+    // A load dropped by a reset or an account change must not write anything.
+    if (raw !== null && isCurrent()) {
+      // One write claims and copies the data, so no reset can land between the two, and no
+      // other account can copy the data if removing the shared key fails.
+      await AsyncStorage.multiSet([
+        [SHARED_OWNER_KEY, userId],
+        [storageKey(userId), raw],
+      ]);
+      await AsyncStorage.removeItem(SHARED_STORAGE_KEY).catch((error) => {
+        console.error('Error removing shared user data:', error);
+      });
     }
+  }
+  if (raw === null) return {};
+
+  try {
+    const saved: UserData = JSON.parse(raw);
+    const favorites = saved.favorites || [];
+    return {
+      subscribedStores: saved.subscribedStores || ['AmericanEagle'],
+      // Older versions saved favorites oldest first.
+      favorites: saved.favoritesNewestFirst ? favorites : [...favorites].reverse(),
+      lists: saved.lists || [],
+    };
+  } catch (error) {
+    console.error('Error parsing user data:', error);
+    return {};
+  }
+}
+
+interface UserProviderProps {
+  /** The signed-in account, or `null` when signed out. */
+  userId: string | null;
+  children: ReactNode;
+}
+
+export const UserProvider = ({ userId, children }: UserProviderProps) => {
+  const [data, setData] = useState<AccountData>(emptyData);
+  const currentUserId: string | null = null;
+  // Counts loads, so a slow read for an earlier account (or before a reset) is dropped.
+  const loadSeq = useRef(0);
+  const [failedFor, setFailedFor] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  // Another account's data is never shown, not even while the new account's data loads.
+  const loaded = userId !== null && data.owner === userId;
+  const { subscribedStores, favorites, lists, followingIds } = loaded ? data : emptyData();
+  const accountDataStatus: AccountDataStatus =
+    userId === null || loaded ? 'ready' : failedFor === userId ? 'error' : 'loading';
+  const retryAccountData = () => {
+    setFailedFor(null);
+    setAttempt((n) => n + 1);
   };
 
-  const saveUserData = useCallback(async () => {
-    try {
-      const userData: UserData = {
-        subscribedStores,
-        favorites,
-        lists,
-        favoritesNewestFirst: true,
-      };
-      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(userData));
-    } catch (error) {
-      console.error('Error saving user data:', error);
-    }
-  }, [subscribedStores, favorites, lists]);
+  useEffect(() => {
+    const seq = ++loadSeq.current;
+    setFailedFor(null);
+    // Unload first, so an account that comes back is not edited before this read ends.
+    setData(emptyData());
+    if (userId === null) return;
+    readAccountData(userId, () => seq === loadSeq.current)
+      .then((saved) => {
+        if (seq !== loadSeq.current) return;
+        setData({ ...emptyData(), ...saved, owner: userId });
+      })
+      .catch((error) => {
+        console.error('Error loading user data:', error);
+        if (seq !== loadSeq.current) return;
+        // Stay unloaded: no edits are accepted, so the saved data is not overwritten.
+        setData(emptyData());
+        setFailedFor(userId);
+      });
+  }, [userId, attempt]);
 
   useEffect(() => {
-    saveUserData();
-  }, [saveUserData]);
+    if (data.owner === null) return;
+    const userData: UserData = {
+      subscribedStores: data.subscribedStores,
+      favorites: data.favorites,
+      lists: data.lists,
+      favoritesNewestFirst: true,
+    };
+    AsyncStorage.setItem(storageKey(data.owner), JSON.stringify(userData)).catch((error) => {
+      console.error('Error saving user data:', error);
+    });
+  }, [data]);
+
+  /** Changes the signed-in account's data. Does nothing while that data is not loaded. */
+  const update = useCallback(
+    (change: (prev: AccountData) => Partial<AccountData>) => {
+      setData((prev) =>
+        userId !== null && prev.owner === userId ? { ...prev, ...change(prev) } : prev
+      );
+    },
+    [userId]
+  );
+
+  const setSubscribedStores = (change: (prev: string[]) => string[]) =>
+    update((d) => ({ subscribedStores: change(d.subscribedStores) }));
+  const setFavorites = (change: (prev: Product[]) => Product[]) =>
+    update((d) => ({ favorites: change(d.favorites) }));
+  const setLists = (change: (prev: List[]) => List[]) =>
+    update((d) => ({ lists: change(d.lists) }));
+  const setFollowingIds = (change: (prev: Set<string>) => Set<string>) =>
+    update((d) => ({ followingIds: change(d.followingIds) }));
 
   const resetUserData = () => {
-    resetRequested.current = true;
-    AsyncStorage.removeItem(STORAGE_KEY).catch(() => {});
-    setSubscribedStores(['AmericanEagle']);
-    setFavorites([]);
-    setLists([]);
-    setFollowingIds(new Set());
+    loadSeq.current++;
+    if (userId === null) return;
+    removeSharedData(userId).catch((error) => {
+      console.error('Error removing shared user data:', error);
+    });
+    // The account stays loaded: the save effect replaces its saved data with the defaults,
+    // and later changes are saved too.
+    setData({ ...emptyData(), owner: userId });
   };
 
   const toggleStoreSubscription = (storeName: string) => {
@@ -179,6 +271,8 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
   return (
     <UserContext.Provider
       value={{
+        accountDataStatus,
+        retryAccountData,
         subscribedStores,
         favorites,
         lists,

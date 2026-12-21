@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import OnboardingNavigator from './OnboardingNavigator';
-import { Providers } from '../testUtils';
+import { Providers, TEST_USER_ID } from '../testUtils';
 
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
@@ -24,7 +24,7 @@ const mount = async () => {
   await render(<OnboardingNavigator />, { wrapper: Providers });
   await act(async () => {});
 };
-const stored = async () => JSON.parse((await AsyncStorage.getItem('@mall_e_user_data')) ?? '{}');
+const stored = async () => JSON.parse((await AsyncStorage.getItem(`@mall_e_user_data:${TEST_USER_ID}`)) ?? '{}');
 
 beforeEach(async () => {
   await AsyncStorage.clear();

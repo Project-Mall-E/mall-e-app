@@ -3,9 +3,11 @@ import { ThemeProvider } from '../context/ThemeContext';
 import { UserProvider } from '../context/UserContext';
 import { Product } from '../types';
 
+export const TEST_USER_ID = 'test-user';
+
 export const Providers = ({ children }: { children: ReactNode }) => (
   <ThemeProvider>
-    <UserProvider>{children}</UserProvider>
+    <UserProvider userId={TEST_USER_ID}>{children}</UserProvider>
   </ThemeProvider>
 );
 
