@@ -12,6 +12,7 @@ import {
 } from './productCardLayout';
 import { formatStoreName } from '../utils/storeName';
 import ProductPrice from './ProductPrice';
+import { getPriceDisplay } from '../utils/priceDisplay';
 import { formatTagLabel } from '../utils/searchFilters';
 
 /** Platform-typical long-press delay (matches RN `Pressable` default; ~400–500ms is common on iOS/Android). */
@@ -37,6 +38,19 @@ const titleBlockHeight =
   PRODUCT_CARD_TEXT.titleLineHeight * PRODUCT_CARD_TEXT.titleMaxLines;
 
 const PRESSED_CARD_STYLE = { opacity: 0.7 } as const;
+
+/** What a screen reader says for a tile that shows only the photo. */
+function getPhotoTileLabel(product: Product): string {
+  const { current, original } = getPriceDisplay(product);
+  return [
+    formatStoreName(product.store),
+    product.item_name,
+    current ? `price ${current}` : '',
+    original ? `original price ${original}` : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
 
 const ProductCard = memo(function ProductCard({
   product,
@@ -74,10 +88,14 @@ const ProductCard = memo(function ProductCard({
   const handleLongPress =
     onRemoveEditModeChange && !removeEditMode ? () => onRemoveEditModeChange(true) : undefined;
 
-  const removeButton = (style: typeof s.removeButton | typeof s.favoriteButton, color: string) => (
+  const removeButton = (
+    style: typeof s.removeButton | typeof s.favoriteButton,
+    color: string,
+    label: string | undefined = removeLabel,
+  ) => (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={removeLabel}
+      accessibilityLabel={label}
       style={style}
       onPress={() => onRemove?.(product)}
     >
@@ -88,6 +106,8 @@ const ProductCard = memo(function ProductCard({
   if (variant === 'imageOnly') {
     return (
       <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={getPhotoTileLabel(product)}
         style={cardStyle}
         delayLongPress={LONG_PRESS_REMOVE_MS}
         onLongPress={handleLongPress}
@@ -99,7 +119,13 @@ const ProductCard = memo(function ProductCard({
           contentFit="cover"
           cachePolicy="memory-disk"
         />
-        {removeEditMode ? removeButton(s.removeButton, colors.textSecondary) : null}
+        {removeEditMode
+          ? removeButton(
+              s.removeButton,
+              colors.textSecondary,
+              removeLabel && `${removeLabel}: ${formatStoreName(product.store)}, ${product.item_name}`,
+            )
+          : null}
       </Pressable>
     );
   }
