@@ -22,7 +22,7 @@ beforeEach(() => {
   });
 });
 
-const styleOf = (text: string) => {
+const styleOf = (text: string | RegExp) => {
   return StyleSheet.flatten(screen.getByText(text).props.style);
 };
 
@@ -38,7 +38,7 @@ describe('app typeface', () => {
     fonts.mockReturnValue([true, null]);
     await render(<App />);
     await screen.findByText('Welcome back');
-    expect(styleOf('Welcome back').fontFamily).toBe('InstrumentSans_500Medium');
+    expect(styleOf(/Don't have an account/).fontFamily).toBe('InstrumentSans_500Medium');
     expect(styleOf('Sign in').fontFamily).toBe('InstrumentSans_600SemiBold');
   });
 

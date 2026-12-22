@@ -1,6 +1,7 @@
 // The four step bodies of the onboarding flow. State and saving live in OnboardingNavigator.
 import React, { useMemo } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../../components/AppText';
 import SearchBar from '../../components/SearchBar';
 import EmptyState from '../../components/EmptyState';
@@ -12,22 +13,39 @@ type Colors = ReturnType<typeof useTheme>['colors'];
 
 export const genderLabel = formatFacetValue;
 
+const CHECK_SIZE = 18;
+const CHECK_GAP = 6;
+const CHIP_PADDING = 28;
+
 function useStyles() {
   const { colors } = useTheme();
   return { colors, s: makeStyles(colors) };
 }
 
-function Option({ label, selected, onPress, multi }: { label: string; selected: boolean; onPress: () => void; multi?: boolean }) {
-  const { s } = useStyles();
+// A selected option shows a check mark as well as the fill, so color is not the only sign.
+type OptionProps = {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  /** One of several picks: a checkbox. Otherwise one choice of a list. */
+  multi?: boolean;
+  /** Sized to its label, for a wrapping row. A multi pick is always one. */
+  chip?: boolean;
+};
+
+function Option({ label, selected, onPress, multi, chip = multi }: OptionProps) {
+  const { colors, s } = useStyles();
   return (
     <Pressable
       onPress={onPress}
-      style={[s.option, selected && s.optionSelected]}
+      style={[s.option, chip && s.chip, selected && s.optionSelected, chip && selected && s.chipSelected]}
       accessibilityRole={multi ? 'checkbox' : 'radio'}
       accessibilityState={multi ? { checked: selected } : { selected }}
       accessibilityLabel={label}
     >
-      <Text style={[s.optionText, selected && s.optionTextSelected]}>{label}</Text>
+      {chip && selected ? <Ionicons name="checkmark" size={CHECK_SIZE} color={colors.primaryText} /> : null}
+      <Text style={[s.optionText, !chip && s.optionTextWide, selected && s.optionTextSelected]}>{label}</Text>
+      {!chip && selected ? <Ionicons name="checkmark" size={CHECK_SIZE} color={colors.primaryText} /> : null}
     </Pressable>
   );
 }
@@ -89,7 +107,7 @@ export function StoresStep({
   if (loading) {
     list = (
       <View style={s.center} accessibilityLabel="Loading stores">
-        <ActivityIndicator size="large" color={colors.tabActive} />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   } else if (error) {
@@ -187,7 +205,7 @@ export function PreferencesStep({
       <Text style={s.group}>Price range</Text>
       <View style={s.wrapRow}>
         {PRICE_BANDS.map((b, i) => (
-          <Option key={b.label} label={b.label} selected={priceIndex === i} onPress={() => onPrice(priceIndex === i ? null : i)} />
+          <Option key={b.label} chip label={b.label} selected={priceIndex === i} onPress={() => onPrice(priceIndex === i ? null : i)} />
         ))}
       </View>
     </ScrollView>
@@ -208,7 +226,7 @@ export function DoneStep() {
 
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
-    body: { paddingHorizontal: 20, paddingTop: 16, gap: 8 },
+    body: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8, gap: 8 },
     grow: { flex: 1 },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     title: { color: colors.text, fontSize: 26, fontWeight: '700' },
@@ -219,16 +237,24 @@ function makeStyles(colors: Colors) {
     option: {
       minHeight: 52,
       paddingHorizontal: 18,
+      paddingVertical: 8,
       borderRadius: 26,
       borderWidth: 1,
       borderColor: colors.border,
-      justifyContent: 'center',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: CHECK_GAP,
       backgroundColor: colors.surface,
     },
-    optionSelected: { backgroundColor: colors.tabActive, borderColor: colors.tabActive },
+    optionSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
+    chip: { paddingHorizontal: CHIP_PADDING },
+    // The check mark takes its room from the padding, so a pick does not move the other chips.
+    chipSelected: { paddingHorizontal: CHIP_PADDING - (CHECK_SIZE + CHECK_GAP) / 2 },
     optionText: { color: colors.text, fontSize: 16, fontWeight: '600' },
+    optionTextWide: { flex: 1 },
     optionTextSelected: { color: colors.primaryText },
-    search: { marginTop: 8 },
+    // A row, so that the search bar keeps its height.
+    search: { flexDirection: 'row', marginTop: 8 },
     storeList: { paddingBottom: 16 },
     letter: { color: colors.textSecondary, fontSize: 14, fontWeight: '700', paddingTop: 12, paddingBottom: 4 },
     storeRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -242,7 +268,7 @@ function makeStyles(colors: Colors) {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    checkOn: { backgroundColor: colors.tabActive, borderColor: colors.tabActive },
+    checkOn: { backgroundColor: colors.primary, borderColor: colors.primary },
     checkMark: { color: colors.primaryText, fontSize: 14, fontWeight: '700' },
   });
 }

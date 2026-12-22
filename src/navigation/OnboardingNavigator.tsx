@@ -1,10 +1,12 @@
 // First-run setup: gender, shops, optional categories and price, then a closing screen.
 // Skip on any step finishes the setup with the picks so far, so the flow does not come back.
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, BackHandler, Pressable, StyleSheet, View } from 'react-native';
+import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
+import { ErrorBox, PrimaryButton } from '../components/Form';
+import KeyboardView from '../components/KeyboardView';
 import { useUser } from '../context/UserContext';
 import { useOnboardingFacets } from '../hooks/useOnboardingFacets';
 import { useShoppingProfile } from '../hooks/useShoppingProfile';
@@ -77,97 +79,77 @@ export default function OnboardingNavigator() {
   const isLast = step === LAST_STEP;
 
   return (
-    <SafeAreaView style={s.screen} edges={['top', 'bottom']}>
-      <View style={s.top}>
-        {step > 0 ? (
-          <Pressable onPress={back} disabled={saving} accessibilityRole="button" accessibilityLabel="Back" hitSlop={8}>
-            <Text style={s.link}>Back</Text>
-          </Pressable>
-        ) : (
-          <View />
-        )}
-        <Text style={s.progress}>{`Step ${step + 1} of ${LAST_STEP + 1}`}</Text>
-        <Pressable onPress={finish} disabled={saving} accessibilityRole="button" accessibilityLabel="Skip" hitSlop={8}>
-          <Text style={s.link}>Skip</Text>
-        </Pressable>
-      </View>
-
-      <View style={s.content} pointerEvents={saving ? 'none' : 'auto'}>
-        {step === 0 ? <GenderStep genders={genders} value={gender} onChange={setGender} /> : null}
-        {step === 1 ? (
-          <StoresStep
-            stores={stores}
-            loading={loading}
-            error={error}
-            refetch={refetch}
-            picked={picked}
-            query={query}
-            onQuery={setQuery}
-            onToggle={togglePick}
-          />
-        ) : null}
-        {step === 2 ? (
-          <PreferencesStep
-            categories={categories}
-            pickedCategories={pickedCategories}
-            onToggleCategory={toggleCategory}
-            priceIndex={priceIndex}
-            onPrice={setPriceIndex}
-          />
-        ) : null}
-        {step === 3 ? <DoneStep /> : null}
-      </View>
-
-      {saveError ? (
-        <View style={s.errorBox} accessibilityRole="alert">
-          <Text style={s.errorText}>{saveError}</Text>
-          <Pressable onPress={finish} disabled={saving} accessibilityRole="button" accessibilityLabel="Retry">
-            <Text style={s.retry}>Retry</Text>
-          </Pressable>
+    <KeyboardView style={s.screen}>
+      <SafeAreaView style={s.fill} edges={['top', 'bottom']}>
+        <View style={s.top}>
+          <View style={s.side}>
+            {step > 0 ? (
+              <Pressable onPress={back} disabled={saving} style={s.topButton} accessibilityRole="button" accessibilityLabel="Back" hitSlop={8}>
+                <Text style={s.link}>Back</Text>
+              </Pressable>
+            ) : null}
+          </View>
+          <Text style={s.progress}>{`Step ${step + 1} of ${LAST_STEP + 1}`}</Text>
+          <View style={[s.side, s.sideEnd]}>
+            <Pressable onPress={finish} disabled={saving} style={s.topButton} accessibilityRole="button" accessibilityLabel="Skip" hitSlop={8}>
+              <Text style={s.link}>Skip</Text>
+            </Pressable>
+          </View>
         </View>
-      ) : null}
 
-      <View style={s.footer}>
-        <Pressable
-          onPress={isLast ? finish : () => setStep((n) => n + 1)}
-          disabled={!canContinue || saving}
-          style={[s.cta, (!canContinue || saving) && s.ctaDisabled]}
-          accessibilityRole="button"
-          accessibilityLabel={isLast ? 'Finish' : 'Continue'}
-          accessibilityState={{ disabled: !canContinue || saving }}
-        >
-          {saving ? (
-            <ActivityIndicator color={colors.primaryText} accessibilityLabel="Saving" />
-          ) : (
-            <Text style={s.ctaText}>{isLast ? 'Finish' : 'Continue'}</Text>
-          )}
-        </Pressable>
-      </View>
-    </SafeAreaView>
+        <View style={s.content} pointerEvents={saving ? 'none' : 'auto'}>
+          {step === 0 ? <GenderStep genders={genders} value={gender} onChange={setGender} /> : null}
+          {step === 1 ? (
+            <StoresStep
+              stores={stores}
+              loading={loading}
+              error={error}
+              refetch={refetch}
+              picked={picked}
+              query={query}
+              onQuery={setQuery}
+              onToggle={togglePick}
+            />
+          ) : null}
+          {step === 2 ? (
+            <PreferencesStep
+              categories={categories}
+              pickedCategories={pickedCategories}
+              onToggleCategory={toggleCategory}
+              priceIndex={priceIndex}
+              onPrice={setPriceIndex}
+            />
+          ) : null}
+          {step === 3 ? <DoneStep /> : null}
+        </View>
+
+        <View style={s.footer}>
+          {saveError ? <ErrorBox message={saveError} onRetry={finish} retryDisabled={saving} /> : null}
+          <PrimaryButton
+            label={isLast ? 'Finish' : 'Continue'}
+            onPress={isLast ? finish : () => setStep((n) => n + 1)}
+            disabled={!canContinue}
+            loading={saving}
+            loadingLabel="Saving"
+          />
+        </View>
+      </SafeAreaView>
+    </KeyboardView>
   );
 }
 
 function makeStyles(colors: ReturnType<typeof useTheme>['colors']) {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background },
-    top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 12 },
-    progress: { color: colors.textSecondary, fontSize: 13 },
-    link: { color: colors.tabActive, fontSize: 16, fontWeight: '600', minWidth: 44 },
+    fill: { flex: 1 },
+    top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 8 },
+    // Equal sides keep the step count centered, with or without Back.
+    side: { minWidth: 72, alignItems: 'flex-start' },
+    sideEnd: { alignItems: 'flex-end' },
+    topButton: { minHeight: 48, justifyContent: 'center' },
+    progress: { flex: 1, textAlign: 'center', color: colors.textSecondary, fontSize: 13 },
+    link: { color: colors.primary, fontSize: 16, fontWeight: '600' },
     content: { flex: 1 },
-    footer: { paddingHorizontal: 20, paddingVertical: 12 },
-    cta: { minHeight: 52, borderRadius: 26, backgroundColor: colors.tabActive, alignItems: 'center', justifyContent: 'center' },
-    ctaDisabled: { opacity: 0.4 },
-    ctaText: { color: colors.primaryText, fontSize: 17, fontWeight: '600' },
-    errorBox: {
-      marginHorizontal: 20,
-      padding: 12,
-      borderRadius: 12,
-      backgroundColor: colors.errorBg,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-    },
-    errorText: { flex: 1, color: colors.error, fontSize: 14 },
-    retry: { color: colors.error, fontSize: 15, fontWeight: '700' },
+    footer: { paddingHorizontal: 20, paddingVertical: 12, gap: 8 },
   });
 }
