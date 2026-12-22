@@ -1,9 +1,11 @@
 import React from 'react';
-import { BackHandler } from 'react-native';
+import { BackHandler, Pressable, Text } from 'react-native';
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import ProfileSavedSection from './ProfileSavedSection';
 import { Providers, TEST_USER_ID, makeProduct } from '../testUtils';
+import { useUser } from '../context/UserContext';
+import { Product } from '../types';
 
 const mockNavigate = jest.fn();
 let mockFocused = true;
@@ -122,6 +124,74 @@ describe('ProfileSavedSection list view', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Back to lists' }));
     await fireEvent.press(screen.getByText('Summer'));
     expect(removeButtons()).toHaveLength(0);
+  });
+});
+
+describe('ProfileSavedSection favorites', () => {
+  /** Stands in for a heart on another screen, which adds or removes the same favorite. */
+  function HeartElsewhere({ product }: { product: Product }) {
+    const { toggleFavorite } = useUser();
+    return (
+      <Pressable onPress={() => toggleFavorite(product)}>
+        <Text>{`Heart ${product.item_name}`}</Text>
+      </Pressable>
+    );
+  }
+
+  const openFavorites = async (favorites: Product[]) => {
+    await AsyncStorage.setItem(
+      KEY,
+      JSON.stringify({ subscribedStores: [], favorites, lists: [], favoritesNewestFirst: true })
+    );
+    await render(
+      <>
+        <ProfileSavedSection contentTab="favorites" />
+        <HeartElsewhere product={first} />
+      </>,
+      { wrapper: Providers }
+    );
+    await act(async () => {});
+  };
+
+  // Favorite tiles show the photo only, so they are found by their spoken label.
+  const tile = () => screen.getByRole('button', { name: new RegExp(`^(?!Remove).*${first.item_name}`) });
+  const longPressFavorite = () => fireEvent(tile(), 'longPress');
+  const removeFavoriteButtons = () =>
+    screen.queryAllByRole('button', { name: /^Remove from favorites/ });
+  const done = () => screen.queryByRole('button', { name: 'Done editing favorites' });
+  const heartElsewhere = () => fireEvent.press(screen.getByText(`Heart ${first.item_name}`));
+
+  it('stays in edit mode while a favorite is left', async () => {
+    await openFavorites([first, second]);
+    await longPressFavorite();
+    await fireEvent.press(removeFavoriteButtons()[0]);
+
+    expect(removeFavoriteButtons()).toHaveLength(1);
+    expect(done()).toBeTruthy();
+  });
+
+  it('ends edit mode after the last favorite, so one added later does not start in it', async () => {
+    await openFavorites([first]);
+    await longPressFavorite();
+    await fireEvent.press(removeFavoriteButtons()[0]);
+
+    expect(screen.getByText('No favorites yet')).toBeTruthy();
+    expect(done()).toBeNull();
+
+    await heartElsewhere();
+    expect(tile()).toBeTruthy();
+    expect(removeFavoriteButtons()).toHaveLength(0);
+    expect(done()).toBeNull();
+  });
+
+  it('ends edit mode when the last favorite is removed on another screen', async () => {
+    await openFavorites([first]);
+    await longPressFavorite();
+    await heartElsewhere();
+
+    expect(done()).toBeNull();
+    await heartElsewhere();
+    expect(removeFavoriteButtons()).toHaveLength(0);
   });
 });
 

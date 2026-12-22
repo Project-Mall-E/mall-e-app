@@ -55,6 +55,9 @@ export default function ProfileSavedSection({ contentTab, paneVisible = true }: 
     setRemoveEditMode(false);
   }, [contentTab]);
 
+  // No favorites left (removed here or on another screen) ends edit mode, so a later one does not start in it.
+  if (removeEditMode && contentTab === 'favorites' && favorites.length === 0) setRemoveEditMode(false);
+
   const handleProductPress = useCallback(
     (product: Product) => {
       navigation.navigate('ProductDetail', { product });
@@ -141,9 +144,7 @@ export default function ProfileSavedSection({ contentTab, paneVisible = true }: 
           onRemoveEditModeChange={setRemoveEditMode}
           onRemove={toggleFavorite}
           removeLabel="Remove from favorites"
-          contentPaddingBottom={
-            removeEditMode && favorites.length > 0 ? DONE_SCROLL_INSET : undefined
-          }
+          contentPaddingBottom={removeEditMode ? DONE_SCROLL_INSET : undefined}
           emptyComponent={
             <EmptyState
               icon="heart-outline"
