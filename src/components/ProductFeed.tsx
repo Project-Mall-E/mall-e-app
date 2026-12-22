@@ -278,6 +278,16 @@ const ProductFeed: React.FC<ProductFeedProps> = ({
         refreshControl={refreshControl}
         onScrollBeginDrag={dismissHint}
       />
+      {/* Keeps the light status bar icons readable on a light photo. It sits over the
+          list, not in each card, so it stays put while the cards scroll. */}
+      {products.length > 0 ? (
+        <LinearGradient
+          testID="feed-status-bar-shade"
+          pointerEvents="none"
+          colors={['rgba(0,0,0,0.7)', 'rgba(0,0,0,0.55)', 'transparent']}
+          style={[styles.topGradient, { height: insets.top * 2 }]}
+        />
+      ) : null}
       {showHint && products.length > 1 ? (
         <Pressable
           style={[styles.hint, { bottom: bottomInset + 96 }]}
@@ -298,6 +308,7 @@ const styles = StyleSheet.create({
   imageContainer: { flex: 1, position: 'relative' },
   productImage: { width: '100%', height: '100%' },
   gradient: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '70%' },
+  topGradient: { position: 'absolute', left: 0, right: 0, top: 0 },
   pagination: {
     flexDirection: 'row',
     alignItems: 'center',

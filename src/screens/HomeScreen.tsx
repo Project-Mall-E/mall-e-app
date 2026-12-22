@@ -195,8 +195,9 @@ const HomeScreen = () => {
   );
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.surface }]} edges={['top']}>
-      <View style={styles.content}>
+    // The safe area takes the header color, so the status bar strip and the header look as one.
+    <SafeAreaView testID="home-safe-area" style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
+      <View testID="home-content" style={[styles.content, { backgroundColor: colors.surface }]}>
       <ProductGrid
         layout="feed"
         loading={loading}

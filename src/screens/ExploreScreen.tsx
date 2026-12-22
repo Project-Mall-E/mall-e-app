@@ -2,7 +2,8 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import { View, StyleSheet, Pressable, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { StatusBar } from 'expo-status-bar';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import ProductFeed from '../components/ProductFeed';
@@ -24,6 +25,7 @@ const ExploreScreen = () => {
   const { products } = useProducts();
   const { colors, dark } = useTheme();
   const insets = useSafeAreaInsets();
+  const isFocused = useIsFocused();
 
   const [showFilter, setShowFilter] = useState(false);
   const [selectedStores, setSelectedStores] = useState<string[]>([]);
@@ -58,6 +60,9 @@ const ExploreScreen = () => {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      {/* The photos are shaded at the top, so the icons must be light in both themes.
+          The tab stays mounted, so only ask for that while Explore is the screen on show. */}
+      {isFocused && displayProducts.length > 0 ? <StatusBar style="light" /> : null}
       <View style={[styles.filterWrap, { top: insets.top + 12 }]} pointerEvents="box-none">
         <Pressable
           style={[

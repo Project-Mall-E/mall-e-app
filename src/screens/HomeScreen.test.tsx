@@ -1,8 +1,10 @@
 import React from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import HomeScreen from "./HomeScreen";
 import { Providers } from "../testUtils";
+import { lightColors } from "../context/ThemeContext";
 import { supabase } from "../lib/supabase";
 
 const mockNavigate = jest.fn();
@@ -10,7 +12,7 @@ jest.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ navigate: mockNavigate }),
 }));
 jest.mock("react-native-safe-area-context", () => ({
-  SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
+  SafeAreaView: jest.requireActual("react-native").View,
   useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 0 }),
 }));
 
@@ -68,6 +70,14 @@ describe("HomeScreen header", () => {
     expect(screen.getByText("BETA")).toBeTruthy();
     expect(screen.queryByText("Home")).toBeNull();
     expect(screen.getByPlaceholderText("Search your stores")).toBeTruthy();
+  });
+
+  it("paints the status bar strip the header color and leaves the feed as it was", async () => {
+    await render(<HomeScreen />, { wrapper: Providers });
+    const header = StyleSheet.flatten(screen.getByTestId("home-sticky-header").props.style);
+    expect(screen.getByTestId("home-safe-area")).toHaveStyle({ backgroundColor: header.backgroundColor });
+    expect(screen.getByTestId("home-content")).toHaveStyle({ backgroundColor: lightColors.surface });
+    expect(header.backgroundColor).toBe(lightColors.background);
   });
 
   it("keeps the header outside the list and keeps search working", async () => {
