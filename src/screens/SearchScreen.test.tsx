@@ -56,6 +56,7 @@ beforeEach(async () => {
     if (name === "search_catalog") return Promise.resolve({ data: products, error: null });
     return Promise.resolve({ data: [], error: null });
   });
+  (supabase.from as jest.Mock).mockImplementation(() => ({ select: () => Promise.resolve({ data: [], error: null }) }));
   jest.spyOn(console, "error").mockImplementation(() => {});
 });
 afterEach(() => jest.restoreAllMocks());
@@ -218,6 +219,28 @@ describe("SearchScreen search error", () => {
     await fireEvent.press(retry);
     expect(await screen.findByText("Stores (1)")).toBeTruthy();
     from.mockRestore();
+  });
+});
+
+describe("SearchScreen Stores tab when the store names fail", () => {
+  it("shows an error with Retry, not No stores match, and Retry lists the store", async () => {
+    let failing = true;
+    jest.spyOn(supabase, "from").mockImplementation((() => ({
+      select: () =>
+        Promise.resolve(
+          failing
+            ? { data: null, error: new Error("offline") }
+            : { data: [{ name: "zara", domain: "zara.com" }], error: null }
+        ),
+    })) as never);
+    await render(<SearchScreen />, { wrapper: Providers });
+    await fireEvent.changeText(screen.getByPlaceholderText("Search all stores"), "zara");
+    await fireEvent.press(screen.getByText("Stores"));
+    expect(await screen.findByText("Stores could not load")).toBeTruthy();
+    expect(screen.queryByText('No stores match "zara"')).toBeNull();
+    failing = false;
+    await fireEvent.press(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Stores (1)")).toBeTruthy();
   });
 });
 

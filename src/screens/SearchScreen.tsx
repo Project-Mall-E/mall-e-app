@@ -87,7 +87,12 @@ const SearchScreen = () => {
   const navigation = useNavigation<NavigationProp>();
   const { subscribedStores, toggleStoreSubscription } = useUser();
   const { products, loading, refreshProducts } = useProducts();
-  const { stores: allStores, error: storesError, refetch: refetchStores } = useStores();
+  const {
+    stores: allStores,
+    loading: storesLoading,
+    error: storesError,
+    refetch: refetchStores,
+  } = useStores();
   const { colors } = useTheme();
   const [activeFilter, setActiveFilter] = useState<FilterType>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -232,7 +237,25 @@ const SearchScreen = () => {
       ? () => setFilters(EMPTY_FILTERS)
       : () => setSearchQuery('');
 
+  const errorState = (title: string) => (
+    <EmptyState
+      icon="cloud-offline-outline"
+      title={title}
+      hint="Check your connection and try again."
+      actionLabel="Retry"
+      onAction={handleRetry}
+    />
+  );
+
   const renderSearchResults = () => {
+    // Without the store names, "no stores match" would be a guess.
+    if (effectiveFilter === 'stores') {
+      if (storesError) return errorState('Stores could not load');
+      if (storesLoading) {
+        return <ActivityIndicator style={styles.pageSpinner} color={colors.tabActive} accessibilityLabel="Loading stores" />;
+      }
+    }
+
     if (!hasResults) {
       return (
         <EmptyState
@@ -274,15 +297,7 @@ const SearchScreen = () => {
             listHeaderComponent={listHeader}
             emptyMessage={productEmptyMessage}
             emptyComponent={
-              searchError ? (
-                <EmptyState
-                  icon="cloud-offline-outline"
-                  title="Search could not load"
-                  hint="Check your connection and try again."
-                  actionLabel="Retry"
-                  onAction={handleRetry}
-                />
-              ) : null
+              searchError ? errorState('Search could not load') : null
             }
             onEndReached={loadMoreResults}
             listFooterComponent={
