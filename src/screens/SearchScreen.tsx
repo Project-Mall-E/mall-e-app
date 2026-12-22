@@ -33,6 +33,7 @@ import {
 } from '../utils/discoveryFeed';
 import { RootStackParamList, Product } from '../types';
 import { formatStoreName } from '../utils/storeName';
+import { storeMatchesQuery } from '../utils/groupStoresByLetter';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type FilterType = 'all' | 'stores' | 'products';
@@ -189,10 +190,7 @@ const SearchScreen = () => {
   const discoveryLoading = loading && products.length === 0;
 
   const getFilteredStores = () =>
-    !searchQuery.trim() ? [] : allStores.filter(s => {
-      const q = searchQuery.trim().toLowerCase();
-      return s.toLowerCase().includes(q) || formatStoreName(s).toLowerCase().includes(q);
-    });
+    !searchQuery.trim() ? [] : allStores.filter(s => storeMatchesQuery(s, searchQuery));
 
   const filteredStores = getFilteredStores();
 

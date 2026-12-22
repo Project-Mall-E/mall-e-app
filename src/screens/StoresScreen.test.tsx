@@ -62,6 +62,16 @@ describe('StoresScreen', () => {
     expect(screen.queryByText('Nike')).toBeNull();
   });
 
+  it('finds a joined name with or without the space and keeps its follow state', async () => {
+    mockUseStores.mockReturnValue(ready(['AmericanEagle', 'Zara']));
+    await renderScreen(['AmericanEagle']);
+    for (const query of ['american eagle', 'americaneagle']) {
+      await fireEvent.changeText(screen.getByPlaceholderText('Search stores'), query);
+      expect(screen.getByLabelText('Following American Eagle. Tap to unfollow.')).toBeTruthy();
+      expect(screen.queryByText('Zara')).toBeNull();
+    }
+  });
+
   it('shows an empty Following state when no store is followed', async () => {
     mockUseStores.mockReturnValue(ready(['Nike']));
     await renderScreen();

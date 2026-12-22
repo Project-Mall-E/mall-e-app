@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import SearchBar from '../../components/SearchBar';
 import EmptyState from '../../components/EmptyState';
 import { useTheme } from '../../context/ThemeContext';
-import { foldText, groupStoresByLetter } from '../../utils/groupStoresByLetter';
+import { groupStoresByLetter, storeMatchesQuery } from '../../utils/groupStoresByLetter';
 import { formatFacetValue, PRICE_BANDS, type FacetOption } from '../../utils/searchFilters';
 
 type Colors = ReturnType<typeof useTheme>['colors'];
@@ -76,11 +76,11 @@ export function StoresStep({
   onToggle: (name: string) => void;
 }) {
   const { colors, s } = useStyles();
-  const trimmed = foldText(query.trim());
+  const trimmed = query.trim();
   const sections = useMemo(
     () =>
       groupStoresByLetter(stores)
-        .map((sec) => ({ ...sec, data: sec.data.filter((e) => !trimmed || foldText(e.display).includes(trimmed)) }))
+        .map((sec) => ({ ...sec, data: sec.data.filter((e) => storeMatchesQuery(e.name, trimmed)) }))
         .filter((sec) => sec.data.length > 0),
     [stores, trimmed]
   );

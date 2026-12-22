@@ -15,7 +15,7 @@ import SearchBar from '../components/SearchBar';
 import { useTheme } from '../context/ThemeContext';
 import { useUser } from '../context/UserContext';
 import { useStores } from '../hooks/useStores';
-import { foldText, groupStoresByLetter, StoreEntry } from '../utils/groupStoresByLetter';
+import { groupStoresByLetter, storeMatchesQuery, StoreEntry } from '../utils/groupStoresByLetter';
 
 export const ROW_HEIGHT = 64;
 export const HEADER_HEIGHT = 32;
@@ -34,7 +34,7 @@ export default function StoresScreen() {
   const [filter, setFilter] = useState<Filter>('all');
   const listRef = useRef<SectionList<StoreEntry>>(null);
 
-  const trimmed = foldText(query.trim());
+  const trimmed = query.trim();
   const sections = useMemo(() => {
     const all = groupStoresByLetter(stores);
     return all
@@ -43,7 +43,7 @@ export default function StoresScreen() {
         data: section.data.filter(
           (e) =>
             (filter === 'all' || subscribedStores.includes(e.name)) &&
-            (!trimmed || foldText(e.display).includes(trimmed))
+            storeMatchesQuery(e.name, trimmed)
         ),
       }))
       .filter((section) => section.data.length > 0);

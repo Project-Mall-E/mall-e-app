@@ -13,6 +13,7 @@ import { Product } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { useUser } from '../context/UserContext';
 import ProductPrice from './ProductPrice';
+import { formatStoreName } from '../utils/storeName';
 
 const THUMB_HEIGHT = 200;
 const THUMB_WIDTH = Math.round(THUMB_HEIGHT * 0.65);
@@ -60,7 +61,7 @@ const ThumbItem = memo(function ThumbItem({
           />
         </View>
         <Text style={[styles.store, { color: colors.textTertiary }]} numberOfLines={1}>
-          {product.store}
+          {formatStoreName(product.store)}
         </Text>
         <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
           {product.item_name}

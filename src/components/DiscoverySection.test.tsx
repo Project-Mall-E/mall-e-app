@@ -26,6 +26,11 @@ describe('DiscoverySection', () => {
     expect(screen.getByText('Store1')).toBeTruthy();
   });
 
+  it('shows a joined store name with its space', async () => {
+    await renderSection({ products: [{ ...makeProduct(1), store: 'BrandyMelville' }] });
+    expect(screen.getByText('Brandy Melville')).toBeTruthy();
+  });
+
   it('has a favorite action per card', async () => {
     await renderSection({ products: [makeProduct(1), makeProduct(2)] });
     expect(screen.getAllByLabelText('Add to favorites')).toHaveLength(2);

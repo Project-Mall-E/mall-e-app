@@ -2,8 +2,20 @@ import { formatStoreName } from './storeName';
 
 describe('formatStoreName', () => {
   it('keeps a name that is already readable', () => {
-    expect(formatStoreName('AmericanEagle')).toBe('AmericanEagle');
+    expect(formatStoreName('Abercrombie')).toBe('Abercrombie');
     expect(formatStoreName('Black & White')).toBe('Black & White');
+  });
+
+  it('adds the spaces to known joined names', () => {
+    expect(formatStoreName('AmericanEagle')).toBe('American Eagle');
+    expect(formatStoreName('AloYoga')).toBe('Alo Yoga');
+    expect(formatStoreName('BrandyMelville')).toBe('Brandy Melville');
+    expect(formatStoreName('PrincessPolly')).toBe('Princess Polly');
+    expect(formatStoreName('PRINCESSPOLLY')).toBe('Princess Polly');
+  });
+
+  it('treats a name that matches an object property as an ordinary name', () => {
+    expect(formatStoreName('constructor')).toBe('Constructor');
   });
 
   it('turns an all-capitals slug into a capitalized word', () => {

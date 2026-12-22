@@ -128,7 +128,7 @@ const FilterModal: React.FC<FilterModalProps> = ({
                   onPress={() => handleStoreToggle(store)}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: isSelected }}
-                  accessibilityLabel={isSubscribed ? `${store}, following` : store}
+                  accessibilityLabel={isSubscribed ? `${formatStoreName(store)}, following` : formatStoreName(store)}
                 >
                   <View style={s.storeInfo}>
                     <View style={s.storeNameRow}>

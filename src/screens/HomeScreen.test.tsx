@@ -91,7 +91,7 @@ describe("HomeScreen profile defaults", () => {
       expect.objectContaining({ q: "", gender: "mens", stores: ["AmericanEagle"], price_max: 80 })
     );
     expect(screen.getByLabelText("Men's, tap to remove")).toBeTruthy();
-    expect(screen.getByLabelText("AmericanEagle, tap to remove")).toBeTruthy();
+    expect(screen.getByLabelText("American Eagle, tap to remove")).toBeTruthy();
     expect(screen.queryByLabelText("Reset to my profile")).toBeNull();
   });
 
@@ -124,7 +124,7 @@ describe("HomeScreen profile defaults", () => {
     await fireEvent.press(screen.getByLabelText("Filters"));
     expect(screen.getByTestId("search-filter-bar")).toBeTruthy();
     expect(screen.getAllByLabelText("Men's, tap to remove")).toHaveLength(1);
-    expect(screen.getAllByLabelText("AmericanEagle, tap to remove")).toHaveLength(1);
+    expect(screen.getAllByLabelText("American Eagle, tap to remove")).toHaveLength(1);
     await fireEvent.press(screen.getByLabelText("Men's, tap to remove"));
     expect(screen.queryByLabelText("Men's, tap to remove")).toBeNull();
     expect(screen.getByTestId("search-filter-bar")).toBeTruthy();
@@ -154,7 +154,7 @@ describe("HomeScreen empty and error states", () => {
     mockProfile = mensProfile;
     mode = { products: [] };
     await render(<HomeScreen />, { wrapper: Providers });
-    expect(await screen.findByText("No products match Men's, AmericanEagle")).toBeTruthy();
+    expect(await screen.findByText("No products match Men's, American Eagle")).toBeTruthy();
     mode = { products: [row(7)] };
     await fireEvent.press(screen.getByText("Clear filters"));
     expect(await screen.findByText("Item 7")).toBeTruthy();

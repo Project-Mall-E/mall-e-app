@@ -18,6 +18,15 @@ export function foldText(text: string): string {
   return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
 
+/** True when the typed text is part of the store name, with or without spaces between words. */
+export function storeMatchesQuery(store: string, query: string): boolean {
+  const squash = (text: string) => foldText(text).replace(/[\s_-]+/g, '');
+  const needle = squash(query);
+  // A query of separators only matches nothing, not every store.
+  if (!needle) return query.trim() === '';
+  return squash(formatStoreName(store)).includes(needle);
+}
+
 function letterOf(display: string): string {
   const first = foldText(display).charAt(0).toUpperCase();
   return first >= 'A' && first <= 'Z' ? first : '#';

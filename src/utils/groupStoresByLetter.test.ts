@@ -1,4 +1,4 @@
-import { groupStoresByLetter } from './groupStoresByLetter';
+import { groupStoresByLetter, storeMatchesQuery } from './groupStoresByLetter';
 
 const titles = (names: string[]) => groupStoresByLetter(names).map((s) => s.title);
 const flat = (names: string[]) => groupStoresByLetter(names).flatMap((s) => s.data.map((d) => d.display));
@@ -9,7 +9,7 @@ describe('groupStoresByLetter', () => {
   });
 
   it('sorts by the display name, not the raw name', () => {
-    // Raw "AmericanEagle" is one word; the shown name comes from formatStoreName.
+    // The raw slug differs from the shown name, which comes from formatStoreName.
     expect(flat(['zara', 'american-eagle', 'Banana Republic'])).toEqual([
       'American Eagle',
       'Banana Republic',
@@ -41,5 +41,22 @@ describe('groupStoresByLetter', () => {
 
   it('drops blank names and duplicates of the same raw name', () => {
     expect(flat(['  ', 'Nike', 'Nike'])).toEqual(['Nike']);
+  });
+});
+
+describe('storeMatchesQuery', () => {
+  it.each([
+    ['AmericanEagle', 'american eagle'],
+    ['AloYoga', 'aloyoga'],
+    ['BrandyMelville', 'Brandy Mel'],
+    ['PrincessPolly', 'cess poll'],
+    ['american-apparel', 'americanapparel'],
+  ])('finds %s with "%s"', (store, query) => {
+    expect(storeMatchesQuery(store, query)).toBe(true);
+  });
+
+  it('rejects a different name and a query of separators only', () => {
+    expect(storeMatchesQuery('AloYoga', 'american')).toBe(false);
+    expect(storeMatchesQuery('AloYoga', '-')).toBe(false);
   });
 });
