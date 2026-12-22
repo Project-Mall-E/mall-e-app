@@ -1,12 +1,14 @@
 // src/navigation/AppNavigator.tsx
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { fontStyle } from '../theme/typography';
 import { LogoArtwork } from '../components/Logo';
+import { tabBarHeight } from './tabBarHeight';
 import HomeScreen from '../screens/HomeScreen';
 import ExploreScreen from '../screens/ExploreScreen';
 import SearchScreen from '../screens/SearchScreen';
@@ -38,6 +40,9 @@ function getIconName(routeName: keyof BottomTabParamList, focused: boolean): key
 
 const TabNavigator = () => {
   const { colors } = useTheme();
+  const { fontScale } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const height = tabBarHeight(fontScale, insets.bottom, Platform.OS);
 
   return (
     <Tab.Navigator
@@ -57,6 +62,7 @@ const TabNavigator = () => {
           shadowOffset: { width: 0, height: -2 },
           shadowRadius: 8,
           backgroundColor: colors.tabBar,
+          ...(height !== undefined && { height }),
         },
         tabBarLabelStyle: {
           fontSize: 11,
