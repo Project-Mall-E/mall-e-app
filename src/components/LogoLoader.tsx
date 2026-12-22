@@ -1,27 +1,41 @@
-// The Mall-E bag as a loading indicator: it swings from its handle and winks.
+// The Mall-E "m" as a loading indicator: it squashes softly and bounces.
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
-import { LogoMark } from './Logo';
+import { LogoArtwork, logoWidth } from './Logo';
 
-const SIZE = 80;
+const HEIGHT = 56;
 const LABEL = 'Loading Mall-E';
-/** One full swing, to one side and the other and back. */
-export const SWING_MS = 1600;
-const MAX_ANGLE = 12;
-/** The top of the handle in the mark's 64-unit view box. */
-// Numbers, not a string: the native string parser reads a decimal such as "14.06%" wrongly.
-export const PIVOT = [SIZE / 2, (SIZE * 9) / 64, 0];
+/** One squash, hop and landing, with a short rest. */
+export const BOUNCE_MS = 1400;
+/** The bottom middle of the mark, so that a squash stays on the ground. */
+export const PIVOT = [logoWidth('mark', HEIGHT) / 2, HEIGHT, 0];
 
-/** The first wink comes early, because the loading screen is often short. */
-export const FIRST_WINK_MS = 800;
-export const WINK_MS = 250;
-export const WINK_EVERY_MS = SWING_MS * 2;
+/** Points of the bounce: when, how high above the ground, and the width and height scale. */
+const KEYS = [
+  { at: 0, lift: 0, x: 1, y: 1 },
+  { at: 0.18, lift: 0, x: 1.08, y: 0.9 },
+  { at: 0.45, lift: 16, x: 0.96, y: 1.05 },
+  { at: 0.7, lift: 0, x: 1.06, y: 0.93 },
+  { at: 0.86, lift: 0, x: 1, y: 1 },
+  { at: 1, lift: 0, x: 1, y: 1 },
+];
 
-// The native driver cannot run a sine easing over a whole loop, so sample the wave.
-const STEPS = 32;
+// The native driver cannot ease between keyframes, so sample an eased curve.
+const STEPS = 50;
 const PHASES = Array.from({ length: STEPS + 1 }, (_, i) => i / STEPS);
-const ANGLES = PHASES.map((phase) => `${(MAX_ANGLE * Math.sin(2 * Math.PI * phase)).toFixed(2)}deg`);
+const sample = (value: (key: (typeof KEYS)[number]) => number) =>
+  PHASES.map((phase) => {
+    const next = KEYS.findIndex((key, i) => i > 0 && phase <= key.at);
+    const from = KEYS[next - 1];
+    const to = KEYS[next];
+    const t = (phase - from.at) / (to.at - from.at);
+    const eased = t * t * (3 - 2 * t);
+    return value(from) + (value(to) - value(from)) * eased;
+  });
+const TRANSLATE_Y = sample((key) => -key.lift);
+const SCALE_X = sample((key) => key.x);
+const SCALE_Y = sample((key) => key.y);
 
 /** `null` until the device has answered, so nothing moves before we know it may. */
 function useReduceMotion(): boolean | null {
@@ -38,7 +52,7 @@ function useReduceMotion(): boolean | null {
       (enabled) => {
         if (!answerIsStale) setReduceMotion(enabled);
       },
-      // With no answer the bag stays still, which is the safe choice.
+      // With no answer the mark stays still, which is the safe choice.
       () => undefined,
     );
     return () => {
@@ -54,7 +68,6 @@ const LogoLoader = () => {
   const { colors } = useTheme();
   const reduceMotion = useReduceMotion();
   const phase = useRef(new Animated.Value(0)).current;
-  const [winking, setWinking] = useState(false);
 
   useEffect(() => {
     AccessibilityInfo.announceForAccessibility(LABEL);
@@ -63,44 +76,31 @@ const LogoLoader = () => {
   useEffect(() => {
     if (reduceMotion !== false) return;
 
-    const swing = Animated.loop(
-      Animated.timing(phase, { toValue: 1, duration: SWING_MS, easing: Easing.linear, useNativeDriver: true }),
+    const bounce = Animated.loop(
+      Animated.timing(phase, { toValue: 1, duration: BOUNCE_MS, easing: Easing.linear, useNativeDriver: true }),
     );
-    swing.start();
-
-    let timer: ReturnType<typeof setTimeout>;
-    const winkAfter = (delay: number) => {
-      timer = setTimeout(() => {
-        setWinking(true);
-        timer = setTimeout(() => {
-          setWinking(false);
-          winkAfter(WINK_EVERY_MS - WINK_MS);
-        }, WINK_MS);
-      }, delay);
-    };
-    winkAfter(FIRST_WINK_MS);
+    bounce.start();
 
     return () => {
-      swing.stop();
-      clearTimeout(timer);
+      bounce.stop();
       phase.setValue(0);
-      setWinking(false);
     };
   }, [reduceMotion, phase]);
 
-  const rotate = phase.interpolate({ inputRange: PHASES, outputRange: ANGLES });
+  const along = (outputRange: number[]) => phase.interpolate({ inputRange: PHASES, outputRange });
+  const transform = [{ translateY: along(TRANSLATE_Y) }, { scaleX: along(SCALE_X) }, { scaleY: along(SCALE_Y) }];
 
   return (
     <View accessible accessibilityRole="progressbar" accessibilityLabel={LABEL}>
-      <Animated.View style={[styles.pivot, { transform: [{ rotate }] }]}>
-        <LogoMark size={SIZE} color={colors.tabActive} faceColor={colors.primaryText} winking={winking} />
+      <Animated.View style={[styles.ground, { transform }]}>
+        <LogoArtwork variant="mark" height={HEIGHT} color={colors.primary} />
       </Animated.View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  pivot: { transformOrigin: PIVOT },
+  ground: { transformOrigin: PIVOT },
 });
 
 export default LogoLoader;

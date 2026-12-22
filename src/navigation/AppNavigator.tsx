@@ -6,6 +6,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { fontStyle } from '../theme/typography';
+import { LogoArtwork } from '../components/Logo';
 import HomeScreen from '../screens/HomeScreen';
 import ExploreScreen from '../screens/ExploreScreen';
 import SearchScreen from '../screens/SearchScreen';
@@ -18,9 +19,16 @@ import { RootStackParamList, BottomTabParamList } from '../types';
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<BottomTabParamList>();
 
-function getTabBarIcon(routeName: keyof BottomTabParamList, focused: boolean): string {
+/** Height of the "m" that stands for Home. */
+const HOME_MARK_HEIGHT = 17;
+
+function getTabBarIcon(routeName: keyof BottomTabParamList, focused: boolean, color: string, size: number) {
+  if (routeName === 'Home') return <LogoArtwork variant="mark" height={HOME_MARK_HEIGHT} color={color} />;
+  return <Ionicons name={getIconName(routeName, focused)} size={size} color={color} />;
+}
+
+function getIconName(routeName: keyof BottomTabParamList, focused: boolean): keyof typeof Ionicons.glyphMap {
   switch (routeName) {
-    case 'Home':      return focused ? 'home'    : 'home-outline';
     case 'Explore':   return focused ? 'compass' : 'compass-outline';
     case 'Search':    return focused ? 'search'  : 'search-outline';
     case 'Profile':   return focused ? 'person'  : 'person-outline';
@@ -34,19 +42,16 @@ const TabNavigator = () => {
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
-        tabBarIcon: ({ focused, color, size }) => (
-          <Ionicons
-            name={getTabBarIcon(route.name, focused) as keyof typeof Ionicons.glyphMap}
-            size={size}
-            color={color}
-          />
-        ),
-        tabBarActiveTintColor: colors.tabActive,
+        // The navigator's active tint also colors the label, which stays in the text color,
+        // so the selected icon takes the brand color here.
+        tabBarIcon: ({ focused, color, size }) =>
+          getTabBarIcon(route.name, focused, focused ? colors.tabActive : color, size),
+        tabBarActiveTintColor: colors.text,
         tabBarInactiveTintColor: colors.tabInactive,
         headerShown: false,
         tabBarStyle: {
           borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: colors.tabBarBorder,
+          borderTopColor: colors.border,
           elevation: 0,
           shadowOpacity: 0.05,
           shadowOffset: { width: 0, height: -2 },

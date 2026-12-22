@@ -1,11 +1,13 @@
 // Layout and scroll maths for the sticky Home header.
 import { HEADER_TOP_PAD, HEADER_TITLE_ROW_HEIGHT } from '../navigation/ScreenHeader';
 import { SEARCH_BAR_HEIGHT } from '../components/SearchBar';
+import { logoWidth } from '../components/Logo';
 
 export const SEARCH_GAP = 12;
 export const HEADER_BOTTOM_PAD = 12;
 export const HEADER_SIDE_PAD = 16;
-export const LOGO_MARK_SIZE = 32;
+export const LOGO_MARK_HEIGHT = 20;
+export const LOGO_MARK_WIDTH = logoWidth('mark', LOGO_MARK_HEIGHT);
 export const MARK_GAP = 10;
 
 /** Row of filter chips under the search row. It stays visible when the header collapses. */

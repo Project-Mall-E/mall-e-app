@@ -23,7 +23,7 @@ type NavigationProp = NativeStackNavigationProp<AuthStackParamList>;
 // Lower than the rule for new passwords on purpose: accounts made under the old
 // 6-character rule must still be able to sign in.
 const MIN_SIGN_IN_PASSWORD_LENGTH = 6;
-const LOGO_HEIGHT = 56;
+const LOGO_HEIGHT = 52;
 const FIELD_HEIGHT = 52;
 
 export default function SignInScreen() {

@@ -24,7 +24,8 @@ import {
   HEADER_COLLAPSED_HEIGHT,
   HEADER_FULL_HEIGHT,
   HEADER_SIDE_PAD,
-  LOGO_MARK_SIZE,
+  LOGO_MARK_HEIGHT,
+  LOGO_MARK_WIDTH,
   MARK_GAP,
   SEARCH_TOP_COLLAPSED,
   SEARCH_TOP_FULL,
@@ -80,7 +81,7 @@ const HomeScreen = () => {
       markTranslateX: between(-12, 0),
       searchTop: between(SEARCH_TOP_FULL, SEARCH_TOP_COLLAPSED),
       chipsTop: between(SEARCH_TOP_FULL + SEARCH_ROW_HEIGHT, SEARCH_TOP_COLLAPSED + SEARCH_ROW_HEIGHT),
-      searchLeft: between(HEADER_SIDE_PAD, HEADER_SIDE_PAD + LOGO_MARK_SIZE + MARK_GAP),
+      searchLeft: between(HEADER_SIDE_PAD, HEADER_SIDE_PAD + LOGO_MARK_WIDTH + MARK_GAP),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scrollY]);
@@ -157,7 +158,7 @@ const HomeScreen = () => {
         pointerEvents="none"
         style={[styles.wordmarkRow, { opacity: headerMotion.wordmarkOpacity }]}
       >
-        <Logo variant="wordmark" beta height={32} />
+        <Logo variant="wordmark" height={28} />
       </Animated.View>
 
       <Animated.View
@@ -168,7 +169,7 @@ const HomeScreen = () => {
           { opacity: headerMotion.markOpacity, transform: [{ translateX: headerMotion.markTranslateX }] },
         ]}
       >
-        <Logo variant="mark" height={LOGO_MARK_SIZE} />
+        <Logo variant="mark" height={LOGO_MARK_HEIGHT} />
       </Animated.View>
 
       <Animated.View
@@ -255,7 +256,7 @@ const styles = StyleSheet.create({
   markSlot: {
     position: 'absolute',
     left: HEADER_SIDE_PAD,
-    top: SEARCH_TOP_COLLAPSED + (SEARCH_ROW_HEIGHT - LOGO_MARK_SIZE) / 2,
+    top: SEARCH_TOP_COLLAPSED + (SEARCH_ROW_HEIGHT - LOGO_MARK_HEIGHT) / 2,
   },
   searchRow: {
     position: 'absolute',

@@ -67,7 +67,7 @@ describe("HomeScreen header", () => {
   it('shows the Mall-E logo in place of the text "Home"', async () => {
     await render(<HomeScreen />, { wrapper: Providers });
     expect(screen.getAllByLabelText("Mall-E").length).toBeGreaterThan(0);
-    expect(screen.getByText("BETA")).toBeTruthy();
+    expect(screen.queryByText("BETA")).toBeNull();
     expect(screen.queryByText("Home")).toBeNull();
     expect(screen.getByPlaceholderText("Search your stores")).toBeTruthy();
   });
