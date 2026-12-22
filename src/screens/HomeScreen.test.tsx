@@ -1,6 +1,6 @@
 import React from "react";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react-native";
+import { BackHandler, StyleSheet } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import HomeScreen from "./HomeScreen";
 import { Providers } from "../testUtils";
@@ -8,9 +8,17 @@ import { lightColors } from "../context/ThemeContext";
 import { supabase } from "../lib/supabase";
 
 const mockNavigate = jest.fn();
-jest.mock("@react-navigation/native", () => ({
-  useNavigation: () => ({ navigate: mockNavigate }),
-}));
+let mockFocused = true;
+jest.mock("@react-navigation/native", () => {
+  const { useEffect } = jest.requireActual("react");
+  return {
+    useNavigation: () => ({ navigate: mockNavigate }),
+    useFocusEffect: (effect: () => void | (() => void)) => {
+      const focused = mockFocused;
+      useEffect(() => (focused ? effect() : undefined), [effect, focused]);
+    },
+  };
+});
 jest.mock("react-native-safe-area-context", () => ({
   SafeAreaView: jest.requireActual("react-native").View,
   useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 0 }),
@@ -287,5 +295,89 @@ describe("HomeScreen empty and error states", () => {
     mode = { products: [row(3)] };
     await fireEvent.press(screen.getByText("Retry"));
     expect(await screen.findByText("Item 3")).toBeTruthy();
+  });
+});
+
+describe("HomeScreen Android Back", () => {
+  const handlers: (() => boolean | null | undefined)[] = [];
+  beforeEach(() => {
+    mockFocused = true;
+    handlers.length = 0;
+    jest.spyOn(BackHandler, "addEventListener").mockImplementation((_event, handler) => {
+      handlers.push(handler);
+      return { remove: () => void handlers.splice(handlers.indexOf(handler), 1) };
+    });
+  });
+
+  /** Presses Back and says whether the screen took it. False means Android leaves the app. */
+  const back = async () => {
+    let taken = false;
+    await act(async () => {
+      taken = handlers[handlers.length - 1]?.() === true;
+    });
+    return taken;
+  };
+  const open = async () => {
+    await render(<HomeScreen />, { wrapper: Providers });
+    await screen.findByText("Item 1");
+  };
+  const openPriceOptions = async () => {
+    await fireEvent.press(screen.getByLabelText("Filters"));
+    await fireEvent.press(screen.getByLabelText("Price filter"));
+  };
+
+  it("does not take Back when nothing is open", async () => {
+    await open();
+    expect(await back()).toBe(false);
+  });
+
+  it("closes the option row, then the filter row, then leaves Back alone", async () => {
+    await open();
+    await openPriceOptions();
+    expect(await back()).toBe(true);
+    expect(screen.queryByLabelText("Under $25")).toBeNull();
+    expect(screen.getByTestId("home-filter-panel")).toBeTruthy();
+    expect(await back()).toBe(true);
+    expect(screen.queryByTestId("home-filter-panel")).toBeNull();
+    expect(await back()).toBe(false);
+  });
+
+  it("closes search and clears the query", async () => {
+    await open();
+    await fireEvent.press(screen.getByLabelText("Search"));
+    await fireEvent.changeText(screen.getByPlaceholderText("Search all stores"), "shoes");
+    await waitFor(() => expect(lastArgs().q).toBe("shoes"));
+    expect(await back()).toBe(true);
+    expect(screen.queryByPlaceholderText(/Search/)).toBeNull();
+    await waitFor(() => expect(lastArgs().q).toBe(""));
+    expect(await back()).toBe(false);
+  });
+
+  it("closes the filters before the search when search was opened last", async () => {
+    await open();
+    await openPriceOptions();
+    await fireEvent.press(screen.getByLabelText("Search"));
+    await back();
+    expect(screen.queryByLabelText("Under $25")).toBeNull();
+    await back();
+    expect(screen.queryByTestId("home-filter-panel")).toBeNull();
+    expect(screen.getByPlaceholderText("Search all stores")).toBeTruthy();
+    await back();
+    expect(screen.queryByPlaceholderText(/Search/)).toBeNull();
+  });
+
+  it("opens the filter row with no options after the icon closed it", async () => {
+    await open();
+    await openPriceOptions();
+    await fireEvent.press(screen.getByLabelText("Filters"));
+    await fireEvent.press(screen.getByLabelText("Filters"));
+    expect(screen.queryByLabelText("Under $25")).toBeNull();
+  });
+
+  it("does not take Back while another screen is in front", async () => {
+    mockFocused = false;
+    await open();
+    await openPriceOptions();
+    expect(await back()).toBe(false);
   });
 });

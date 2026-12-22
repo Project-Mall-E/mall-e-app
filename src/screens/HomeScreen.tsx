@@ -1,8 +1,8 @@
 // src/screens/HomeScreen.tsx
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, StyleSheet, Animated, ActivityIndicator, Pressable } from 'react-native';
+import { View, StyleSheet, Animated, ActivityIndicator, Pressable, BackHandler } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import HomeFeed from '../components/HomeFeed';
@@ -10,7 +10,7 @@ import Logo, { logoWidth } from '../components/Logo';
 import EmptyState from '../components/EmptyState';
 import HomeFilterChips from '../components/HomeFilterChips';
 import HomeTabs from '../components/HomeTabs';
-import SearchFilterBar from '../components/SearchFilterBar';
+import SearchFilterBar, { FilterGroup } from '../components/SearchFilterBar';
 import SearchBar from '../components/SearchBar';
 import { useSupabaseProductSearch } from '../hooks/useSupabaseProductSearch';
 import { useProfileFilters, filtersKey } from '../hooks/useProfileFilters';
@@ -46,6 +46,7 @@ const HomeScreen = () => {
   const toBase = useCallback((profile: SearchFilters) => tabFilters(tab, profile), [tab]);
   const { filters, defaults, isModified, setFilters, reset } = useProfileFilters(toBase);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [openGroup, setOpenGroup] = useState<FilterGroup | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [collapsed, setCollapsed] = useState(false);
@@ -164,7 +165,26 @@ const HomeScreen = () => {
     },
     [tab, reset]
   );
-  const togglePanel = useCallback(() => setPanelOpen(o => !o), []);
+  // A panel that opens again starts with no options showing.
+  const togglePanel = useCallback(() => {
+    setPanelOpen(o => !o);
+    setOpenGroup(null);
+  }, []);
+
+  // Android Back closes what is open here, the top layer first, before it can leave the app.
+  // Only while this screen is in front, so Back on another screen is not taken.
+  useFocusEffect(
+    useCallback(() => {
+      if (!panelOpen && !searchOpen) return;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (openGroup !== null) setOpenGroup(null);
+        else if (panelOpen) togglePanel();
+        else closeSearch();
+        return true;
+      });
+      return () => sub.remove();
+    }, [panelOpen, openGroup, searchOpen, togglePanel, closeSearch]),
+  );
 
   const handleProductPress = useCallback((product: Product) => {
     navigation.navigate('ProductDetail', { product });
@@ -276,7 +296,14 @@ const HomeScreen = () => {
           testID="home-filter-panel"
           style={[styles.panel, { top: headerMotion.height, backgroundColor: colors.background }]}
         >
-          <SearchFilterBar filters={filters} facets={facets} onChange={setFilters} hideChips />
+          <SearchFilterBar
+            filters={filters}
+            facets={facets}
+            onChange={setFilters}
+            hideChips
+            openGroup={openGroup}
+            onOpenGroupChange={setOpenGroup}
+          />
         </Animated.View>
       ) : null}
       </View>

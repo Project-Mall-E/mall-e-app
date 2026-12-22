@@ -16,9 +16,9 @@ import {
   formatFacetValue,
 } from '../utils/searchFilters';
 
-type Group = 'store' | 'gender' | 'category' | 'colour' | 'price';
+export type FilterGroup = 'store' | 'gender' | 'category' | 'colour' | 'price';
 
-const GROUPS: { key: Group; label: string }[] = [
+const GROUPS: { key: FilterGroup; label: string }[] = [
   { key: 'store', label: 'Store' },
   { key: 'gender', label: 'Gender' },
   { key: 'category', label: 'Category' },
@@ -35,18 +35,23 @@ type Props = {
   onReset?: () => void;
   /** Leaves out the row of active-filter chips, for a screen that already shows them. */
   hideChips?: boolean;
+  /** The group whose options show. Pass it with `onOpenGroupChange` when the screen must close it itself. */
+  openGroup?: FilterGroup | null;
+  onOpenGroupChange?: (group: FilterGroup | null) => void;
 };
 
 function toggle(list: string[], value: string): string[] {
   return list.includes(value) ? list.filter(v => v !== value) : [...list, value];
 }
 
-const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChange, modified = false, onReset, hideChips = false }: Props) {
+const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChange, modified = false, onReset, hideChips = false, openGroup, onOpenGroupChange }: Props) {
   const { colors } = useTheme();
   const chips = filterChips(filters);
-  const [open, setOpen] = useState<Group | null>(null);
+  const [ownOpen, setOwnOpen] = useState<FilterGroup | null>(null);
+  const open = openGroup === undefined ? ownOpen : openGroup;
+  const setOpen = onOpenGroupChange ?? setOwnOpen;
 
-  const selectedCount = (g: Group): number => {
+  const selectedCount = (g: FilterGroup): number => {
     switch (g) {
       case 'store':
         return filters.stores.length;
