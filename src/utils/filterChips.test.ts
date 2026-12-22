@@ -12,6 +12,10 @@ describe('filterChips', () => {
     expect(describeFilters(f)).toBe("Men's, 3 shops");
   });
 
+  it('counts several colors', () => {
+    expect(filterChips({ ...EMPTY_FILTERS, colours: ['red', 'blue'] })[0].label).toBe('2 colors');
+  });
+
   it('labels one store by its name', () => {
     expect(filterChips({ ...EMPTY_FILTERS, stores: ['zara'] })[0].label).toBe('Zara');
   });

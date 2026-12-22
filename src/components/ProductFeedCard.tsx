@@ -8,6 +8,7 @@ import { Product } from '../types';
 import { useUser } from '../context/UserContext';
 import { formatStoreName } from '../utils/storeName';
 import ProductPrice from './ProductPrice';
+import { formatTagLabel } from '../utils/searchFilters';
 
 interface ProductFeedCardProps {
   product: Product;
@@ -65,7 +66,7 @@ const ProductFeedCard: React.FC<ProductFeedCardProps> = ({
             <View style={styles.tags}>
               {product.tags.slice(0, 3).map((tag, index) => (
                 <Pressable key={index} style={styles.tag} onPress={(e) => handleTagPress(tag, e)}>
-                  <Text style={styles.tagText}>{tag}</Text>
+                  <Text style={styles.tagText}>{formatTagLabel(tag)}</Text>
                 </Pressable>
               ))}
             </View>
@@ -100,7 +101,7 @@ const ProductFeedCard: React.FC<ProductFeedCardProps> = ({
             <View style={styles.tags}>
               {product.tags.slice(0, 4).map((tag, index) => (
                 <Pressable key={index} style={[styles.tag, styles.featuredTagItem]} onPress={(e) => handleTagPress(tag, e)}>
-                  <Text style={styles.tagText}>{tag}</Text>
+                  <Text style={styles.tagText}>{formatTagLabel(tag)}</Text>
                 </Pressable>
               ))}
             </View>
@@ -165,7 +166,7 @@ const ProductFeedCard: React.FC<ProductFeedCardProps> = ({
               <View style={styles.tags}>
                 {product.tags.slice(0, 3).map((tag, index) => (
                   <Pressable key={index} style={styles.tag} onPress={(e) => handleTagPress(tag, e)}>
-                    <Text style={styles.tagText}>{tag}</Text>
+                    <Text style={styles.tagText}>{formatTagLabel(tag)}</Text>
                   </Pressable>
                 ))}
               </View>

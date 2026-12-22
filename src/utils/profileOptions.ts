@@ -1,8 +1,7 @@
 import { formatFacetValue, PRICE_BANDS } from './searchFilters';
 import type { ShoppingProfileValues } from '../hooks/useShoppingProfile';
 
-const GENDER_LABELS: Record<string, string> = { mens: "Men's", womens: "Women's" };
-export const genderLabel = (value: string) => GENDER_LABELS[value] ?? formatFacetValue(value);
+export const genderLabel = formatFacetValue;
 
 /** Index of the price band that matches the range exactly, or -1. */
 export function priceBandIndex(min: number | null, max: number | null): number {

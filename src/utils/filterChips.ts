@@ -8,8 +8,6 @@ export type FilterChip = {
   without: (f: SearchFilters) => SearchFilters;
 };
 
-const GENDER_LABELS: Record<string, string> = { mens: "Men's", womens: "Women's" };
-
 function priceLabel(min: number | null, max: number | null): string {
   const band = PRICE_BANDS.find(b => b.min === min && b.max === max);
   if (band) return band.label;
@@ -24,7 +22,7 @@ export function filterChips(f: SearchFilters): FilterChip[] {
   if (f.gender) {
     chips.push({
       key: 'gender',
-      label: GENDER_LABELS[f.gender] ?? formatFacetValue(f.gender),
+      label: formatFacetValue(f.gender),
       without: x => ({ ...x, gender: null }),
     });
   }
@@ -48,7 +46,7 @@ export function filterChips(f: SearchFilters): FilterChip[] {
   if (f.colours.length > 0) {
     chips.push({
       key: 'colours',
-      label: f.colours.length === 1 ? formatFacetValue(f.colours[0]) : `${f.colours.length} colours`,
+      label: f.colours.length === 1 ? formatFacetValue(f.colours[0]) : `${f.colours.length} colors`,
       without: x => ({ ...x, colours: [] }),
     });
   }

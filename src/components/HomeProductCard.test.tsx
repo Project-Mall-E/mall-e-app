@@ -15,6 +15,16 @@ describe('HomeProductCard', () => {
     expect(screen.getByLabelText(/^(Follow|Unfollow) /)).toBeTruthy();
   });
 
+  it('shows gender tags with an apostrophe and searches with the stored tag', async () => {
+    const onTagPress = jest.fn();
+    await render(<HomeProductCard product={{ ...product, tags: ['Womens'] }} onPress={jest.fn()} onTagPress={onTagPress} />, {
+      wrapper: Providers,
+    });
+    await fireEvent.press(screen.getByText("Women's"));
+    expect(screen.getByLabelText("Search for Women's")).toBeTruthy();
+    expect(onTagPress).toHaveBeenCalledWith('Womens');
+  });
+
   it('opens details from the photo and the name', async () => {
     const onPress = jest.fn();
     await render(<HomeProductCard product={product} onPress={onPress} />, { wrapper: Providers });

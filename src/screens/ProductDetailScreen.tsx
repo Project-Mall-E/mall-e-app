@@ -25,6 +25,7 @@ import AddToListSheet from '../components/AddToListSheet';
 import StoreFollowButton from '../components/StoreFollowButton';
 import ProductPrice from '../components/ProductPrice';
 import { RootStackParamList } from '../types';
+import { formatTagLabel } from '../utils/searchFilters';
 
 type ProductDetailRouteProp = RouteProp<RootStackParamList, 'ProductDetail'>;
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -132,7 +133,7 @@ const ProductDetailScreen = () => {
             <View style={s.tagsContainer}>
               {product.tags.map((tag, index) => (
                 <View key={index} style={s.tag}>
-                  <Text style={s.tagText}>{tag}</Text>
+                  <Text style={s.tagText}>{formatTagLabel(tag)}</Text>
                 </View>
               ))}
             </View>

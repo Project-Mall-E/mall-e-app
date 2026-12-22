@@ -23,6 +23,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useUser } from '../context/UserContext';
 import StoreFollowButton from './StoreFollowButton';
 import ProductPrice from './ProductPrice';
+import { formatTagLabel } from '../utils/searchFilters';
 
 export const SWIPE_HINT_KEY = 'explore_swipe_hint_seen';
 
@@ -54,7 +55,7 @@ const ProductTagPill = memo(function ProductTagPill({
 
   return (
     <Pressable style={styles.tag} onPress={handlePress}>
-      <Text style={styles.tagText}>#{tag}</Text>
+      <Text style={styles.tagText}>#{formatTagLabel(tag)}</Text>
     </Pressable>
   );
 });

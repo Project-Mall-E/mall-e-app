@@ -9,6 +9,7 @@ import { useTheme } from '../context/ThemeContext';
 import StoreFollowButton from './StoreFollowButton';
 import ProductPrice from './ProductPrice';
 import { FEED_CARD } from './productCardLayout';
+import { formatTagLabel } from '../utils/searchFilters';
 
 interface HomeProductCardProps {
   product: Product;
@@ -72,12 +73,12 @@ const HomeProductCard = memo(function HomeProductCard({
           <Pressable
             key={`${tag}-${index}`}
             accessibilityRole="button"
-            accessibilityLabel={`Search for ${tag}`}
+            accessibilityLabel={`Search for ${formatTagLabel(tag)}`}
             style={[styles.tag, { backgroundColor: colors.tagBg }]}
             onPress={() => onTagPress?.(tag)}
           >
             <Text style={[styles.tagText, { color: colors.text }]} numberOfLines={1}>
-              {tag}
+              {formatTagLabel(tag)}
             </Text>
           </Pressable>
         ))}

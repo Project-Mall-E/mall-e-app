@@ -9,8 +9,7 @@ import { formatFacetValue, PRICE_BANDS, type FacetOption } from '../../utils/sea
 
 type Colors = ReturnType<typeof useTheme>['colors'];
 
-const GENDER_LABELS: Record<string, string> = { mens: "Men's", womens: "Women's" };
-export const genderLabel = (value: string) => GENDER_LABELS[value] ?? formatFacetValue(value);
+export const genderLabel = formatFacetValue;
 
 function useStyles() {
   const { colors } = useTheme();

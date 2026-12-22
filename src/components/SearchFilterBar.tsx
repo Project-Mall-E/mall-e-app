@@ -21,7 +21,7 @@ const GROUPS: { key: Group; label: string }[] = [
   { key: 'store', label: 'Store' },
   { key: 'gender', label: 'Gender' },
   { key: 'category', label: 'Category' },
-  { key: 'colour', label: 'Colour' },
+  { key: 'colour', label: 'Color' },
   { key: 'price', label: 'Price' },
 ];
 

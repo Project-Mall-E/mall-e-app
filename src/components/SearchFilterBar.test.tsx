@@ -26,7 +26,7 @@ describe('SearchFilterBar', () => {
 
   it('opens a group and shows each option with its count', async () => {
     await renderBar();
-    await fireEvent.press(screen.getByLabelText('Colour filter'));
+    await fireEvent.press(screen.getByLabelText('Color filter'));
     expect(screen.getByText('Red (3)')).toBeTruthy();
     expect(screen.getByText('Blue (0)')).toBeTruthy();
   });
@@ -34,13 +34,13 @@ describe('SearchFilterBar', () => {
   it('selects an option', async () => {
     const onChange = await renderBar();
     await fireEvent.press(screen.getByLabelText('Gender filter'));
-    await fireEvent.press(screen.getByText('Womens (9)'));
+    await fireEvent.press(screen.getByText("Women's (9)"));
     expect(onChange).toHaveBeenCalledWith({ ...EMPTY_FILTERS, gender: 'womens' });
   });
 
   it('adds a second colour to the first', async () => {
     const onChange = await renderBar({ ...EMPTY_FILTERS, colours: ['blue'] });
-    await fireEvent.press(screen.getByLabelText('Colour filter'));
+    await fireEvent.press(screen.getByLabelText('Color filter'));
     await fireEvent.press(screen.getByText('Red (3)'));
     expect(onChange).toHaveBeenCalledWith({ ...EMPTY_FILTERS, colours: ['blue', 'red'] });
   });

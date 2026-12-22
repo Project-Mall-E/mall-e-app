@@ -3,6 +3,7 @@ import {
   buildFilterArgs,
   countActiveFilters,
   formatFacetValue,
+  formatTagLabel,
   hasActiveFilters,
   parseFacets,
   withSelected,
@@ -75,6 +76,15 @@ describe('searchFilters', () => {
 
   it('formats facet values as labels', () => {
     expect(formatFacetValue('t-shirts')).toBe('T shirts');
-    expect(formatFacetValue('womens')).toBe('Womens');
+    expect(formatFacetValue('womens')).toBe("Women's");
+    expect(formatFacetValue('mens')).toBe("Men's");
+  });
+
+  it('adds the apostrophe to gender tags and leaves other tags as they are', () => {
+    expect(formatTagLabel('Womens')).toBe("Women's");
+    expect(formatTagLabel('Mens')).toBe("Men's");
+    expect(formatTagLabel('T-Shirts')).toBe('T-Shirts');
+    expect(formatTagLabel('New Arrivals')).toBe('New Arrivals');
+    expect(formatTagLabel('constructor')).toBe('constructor');
   });
 });

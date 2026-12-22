@@ -109,8 +109,21 @@ export const PRICE_BANDS: { label: string; min: number | null; max: number | nul
   { label: '$100 and up', min: 100, max: null },
 ];
 
+// A Map, so that a tag such as "constructor" does not find an inherited object property.
+const GENDER_LABELS = new Map([
+  ['mens', "Men's"],
+  ['womens', "Women's"],
+]);
+
+/** Product tag as shown on screen. Search with the tag itself, not with this label. */
+export function formatTagLabel(tag: string): string {
+  return GENDER_LABELS.get(tag.toLowerCase()) ?? tag;
+}
+
 /** Raw facet value such as "womens" or "t-shirts" as a label. */
 export function formatFacetValue(value: string): string {
+  const gender = GENDER_LABELS.get(value.toLowerCase());
+  if (gender) return gender;
   const spaced = value.replace(/[-_]+/g, ' ').trim();
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }

@@ -12,6 +12,7 @@ import {
 } from './productCardLayout';
 import { formatStoreName } from '../utils/storeName';
 import ProductPrice from './ProductPrice';
+import { formatTagLabel } from '../utils/searchFilters';
 
 /** Platform-typical long-press delay (matches RN `Pressable` default; ~400–500ms is common on iOS/Android). */
 const LONG_PRESS_REMOVE_MS = 500;
@@ -151,12 +152,12 @@ const ProductCard = memo(function ProductCard({
             <Pressable
               key={tag}
               accessibilityRole="button"
-              accessibilityLabel={`Search for ${tag}`}
+              accessibilityLabel={`Search for ${formatTagLabel(tag)}`}
               style={s.tag}
               onPress={() => !removeEditMode && onTagPress?.(tag)}
             >
               <Text style={s.tagText} numberOfLines={1}>
-                {tag}
+                {formatTagLabel(tag)}
               </Text>
             </Pressable>
           ))}
