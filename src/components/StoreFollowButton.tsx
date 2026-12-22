@@ -1,6 +1,7 @@
 // Store name that follows or unfollows the store when tapped.
 import React from 'react';
-import { Pressable, StyleSheet, Text, TextStyle } from 'react-native';
+import { Pressable, StyleSheet, TextStyle } from 'react-native';
+import { Text } from './AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { useUser } from '../context/UserContext';
 import { formatStoreName } from '../utils/storeName';

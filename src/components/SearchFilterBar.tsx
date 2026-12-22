@@ -1,5 +1,6 @@
 import React, { memo, useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { View, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { Text } from './AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { formatStoreName } from '../utils/storeName';
@@ -76,7 +77,7 @@ const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChang
       accessibilityLabel={opts.a11yLabel ?? label}
       style={[
         styles.pill,
-        { backgroundColor: selected ? colors.tabActive : colors.surfaceRaised },
+        { backgroundColor: selected ? colors.tabActive : colors.surface },
         opts.disabled && styles.pillDisabled,
       ]}
     >

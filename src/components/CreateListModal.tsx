@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, TextInput, Modal } from 'react-native';
+import { View, StyleSheet, Pressable, Modal } from 'react-native';
+import { Text, TextInput, type TextInputRef } from './AppText';
 import { useTheme } from '../context/ThemeContext';
 import { useUser } from '../context/UserContext';
 
@@ -17,7 +18,7 @@ export default function CreateListModal({ visible, onClose, onCreate }: Props) {
   const { colors } = useTheme();
   const { lists } = useUser();
   const [name, setName] = useState('');
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputRef>(null);
 
   const trimmed = name.trim();
   // Names that differ only in case or outer spaces look the same on the list cards.

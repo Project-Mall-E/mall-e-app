@@ -15,6 +15,8 @@ import RootNavigator from './src/navigation/RootNavigator';
 import { isAuthDeepLink, setSessionFromUrl } from './src/lib/authRedirect';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { ThemedToast } from './src/components/ThemedToast';
+import { FontGate } from './src/components/FontGate';
+import { navigationFonts } from './src/theme/typography';
 
 function useAuthDeepLink() {
   useEffect(() => {
@@ -40,6 +42,7 @@ function ThemedNavigation() {
     const base = dark ? DarkTheme : DefaultTheme;
     return {
       ...base,
+      fonts: navigationFonts(base.fonts),
       colors: {
         ...base.colors,
         primary: colors.tabActive,
@@ -75,7 +78,9 @@ export default function App() {
       <ThemeProvider>
         <AuthProvider>
           <AccountUserProvider>
-            <ThemedNavigation />
+            <FontGate>
+              <ThemedNavigation />
+            </FontGate>
           </AccountUserProvider>
         </AuthProvider>
       </ThemeProvider>

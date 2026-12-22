@@ -93,7 +93,7 @@ const LogoLoader = () => {
   return (
     <View accessible accessibilityRole="progressbar" accessibilityLabel={LABEL}>
       <Animated.View style={[styles.pivot, { transform: [{ rotate }] }]}>
-        <LogoMark size={SIZE} color={colors.tabActive} winking={winking} />
+        <LogoMark size={SIZE} color={colors.tabActive} faceColor={colors.primaryText} winking={winking} />
       </Animated.View>
     </View>
   );

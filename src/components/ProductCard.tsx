@@ -1,10 +1,11 @@
 import React, { memo, useCallback } from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
+import { Text } from './AppText';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Product } from '../types';
 import { useUser } from '../context/UserContext';
-import { useTheme } from '../context/ThemeContext';
+import { useTheme, darkColors } from '../context/ThemeContext';
 import {
   getProductCardWidth,
   PRODUCT_CARD_IMAGE,
@@ -67,7 +68,9 @@ const ProductCard = memo(function ProductCard({
   const { colors, dark } = useTheme();
   const favorite = isFavorite(product);
   const cardWidth = getProductCardWidth(numColumns);
-  const s = makeStyles(colors, dark, cardWidth, variant);
+  // The text slots are fixed so a row lines up; they must grow with the phone's font size.
+  const { fontScale } = useWindowDimensions();
+  const s = makeStyles(colors, dark, cardWidth, variant, fontScale);
 
   const cardStyle = useCallback(
     ({ pressed }: { pressed: boolean }) =>
@@ -154,7 +157,7 @@ const ProductCard = memo(function ProductCard({
             <Ionicons
               name={favorite ? 'heart' : 'heart-outline'}
               size={20}
-              color={favorite ? colors.error : colors.inverseText}
+              color={favorite ? darkColors.primary : colors.inverseText}
             />
           </Pressable>
         )}
@@ -174,7 +177,8 @@ const ProductCard = memo(function ProductCard({
           originalColor={colors.textSecondary}
         />
         <View style={s.tagsContainer}>
-          {product.tags.slice(0, 2).map(tag => (
+          {/* At large font sizes only one tag fits a column without being cut off. */}
+          {product.tags.slice(0, fontScale > 1.15 ? 1 : 2).map(tag => (
             <Pressable
               key={tag}
               accessibilityRole="button"
@@ -198,11 +202,12 @@ const makeStyles = (
   dark: boolean,
   cardWidth: number,
   variant: 'default' | 'imageOnly',
+  fontScale: number,
 ) =>
   StyleSheet.create({
     card: {
       width: variant === 'imageOnly' ? cardWidth : '100%',
-      backgroundColor: variant === 'imageOnly' ? colors.surfaceRaised : 'transparent',
+      backgroundColor: variant === 'imageOnly' ? colors.surface : 'transparent',
       borderRadius: variant === 'imageOnly' ? 8 : 0,
       borderCurve: 'continuous',
       marginBottom:
@@ -261,7 +266,7 @@ const makeStyles = (
       fontWeight: '600',
       letterSpacing: 0.2,
       lineHeight: PRODUCT_CARD_TEXT.storeLineHeight,
-      height: PRODUCT_CARD_TEXT.storeLineHeight,
+      height: PRODUCT_CARD_TEXT.storeLineHeight * fontScale,
       marginBottom: PRODUCT_CARD_TEXT.storeMarginBottom,
       includeFontPadding: false,
     },
@@ -271,7 +276,7 @@ const makeStyles = (
       color: colors.text,
       marginBottom: PRODUCT_CARD_TEXT.titleMarginBottom,
       lineHeight: PRODUCT_CARD_TEXT.titleLineHeight,
-      height: titleBlockHeight,
+      height: titleBlockHeight * fontScale,
       includeFontPadding: false,
     },
     price: {
@@ -282,16 +287,15 @@ const makeStyles = (
       includeFontPadding: false,
     },
     priceLine: {
-      height: PRODUCT_CARD_TEXT.priceLineHeight,
+      height: PRODUCT_CARD_TEXT.priceLineHeight * fontScale,
       marginBottom: PRODUCT_CARD_TEXT.priceMarginBottom,
       overflow: 'hidden',
     },
     tagsContainer: {
       flexDirection: 'row',
       flexWrap: 'nowrap',
-      alignItems: 'center',
       gap: 6,
-      height: PRODUCT_CARD_TEXT.tagsRowHeight,
+      height: PRODUCT_CARD_TEXT.tagsRowHeight * fontScale,
       overflow: 'hidden',
     },
     tag: {
@@ -301,7 +305,6 @@ const makeStyles = (
       borderRadius: 999,
       borderCurve: 'continuous',
       flexShrink: 1,
-      maxWidth: (cardWidth - 6) / 2,
     },
     tagText: {
       fontSize: 11,

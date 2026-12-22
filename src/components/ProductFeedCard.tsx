@@ -1,6 +1,7 @@
 // src/components/ProductFeedCard.tsx
 import React from 'react';
-import { View, Text, StyleSheet, Pressable, Dimensions } from 'react-native';
+import { View, StyleSheet, Pressable, Dimensions } from 'react-native';
+import { Text } from './AppText';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -9,6 +10,7 @@ import { useUser } from '../context/UserContext';
 import { formatStoreName } from '../utils/storeName';
 import ProductPrice from './ProductPrice';
 import { formatTagLabel } from '../utils/searchFilters';
+import { lightColors, darkColors } from '../context/ThemeContext';
 
 interface ProductFeedCardProps {
   product: Product;
@@ -73,7 +75,7 @@ const ProductFeedCard: React.FC<ProductFeedCardProps> = ({
           </View>
           <View style={styles.actions}>
             <Pressable style={styles.actionButton} onPress={handleFavoriteToggle}>
-              <Ionicons name={favorite ? 'heart' : 'heart-outline'} size={32} color={favorite ? '#FF3B30' : '#FFF'} />
+              <Ionicons name={favorite ? 'heart' : 'heart-outline'} size={32} color={favorite ? darkColors.primary : '#FFF'} />
             </Pressable>
           </View>
         </View>
@@ -89,7 +91,7 @@ const ProductFeedCard: React.FC<ProductFeedCardProps> = ({
         <LinearGradient colors={['rgba(0,0,0,0.4)', 'transparent', 'rgba(0,0,0,0.9)']} style={styles.gradient} />
         <View style={styles.topActions}>
           <Pressable style={[styles.storeTag, styles.featuredTag, isSubscribed && styles.storeTagSubscribed]} onPress={handleSubscribeToggle}>
-            <Ionicons name="flame" size={14} color={isSubscribed ? '#FFF' : '#FF3B30'} />
+            <Ionicons name="flame" size={14} color={isSubscribed ? '#FFF' : darkColors.primary} />
             <Text style={styles.storeText}>{formatStoreName(product.store)}</Text>
             <Ionicons name={isSubscribed ? 'checkmark-circle' : 'add-circle-outline'} size={16} color="#FFF" />
           </Pressable>
@@ -108,7 +110,7 @@ const ProductFeedCard: React.FC<ProductFeedCardProps> = ({
           </View>
           <View style={styles.actions}>
             <Pressable style={[styles.actionButton, styles.featuredButton]} onPress={handleFavoriteToggle}>
-              <Ionicons name={favorite ? 'heart' : 'heart-outline'} size={36} color={favorite ? '#FF3B30' : '#FFF'} />
+              <Ionicons name={favorite ? 'heart' : 'heart-outline'} size={36} color={favorite ? darkColors.primary : '#FFF'} />
             </Pressable>
           </View>
         </View>
@@ -129,7 +131,7 @@ const ProductFeedCard: React.FC<ProductFeedCardProps> = ({
               <Ionicons name={isSubscribed ? 'checkmark-circle' : 'add-circle-outline'} size={12} color="#FFF" />
             </Pressable>
             <Pressable style={[styles.actionButton, styles.compactAction]} onPress={handleFavoriteToggle}>
-              <Ionicons name={favorite ? 'heart' : 'heart-outline'} size={24} color={favorite ? '#FF3B30' : '#FFF'} />
+              <Ionicons name={favorite ? 'heart' : 'heart-outline'} size={24} color={favorite ? darkColors.primary : '#FFF'} />
             </Pressable>
           </View>
           <View style={styles.compactBottom}>
@@ -157,7 +159,7 @@ const ProductFeedCard: React.FC<ProductFeedCardProps> = ({
                 <Ionicons name={isSubscribed ? 'checkmark-circle' : 'add-circle-outline'} size={14} color="#FFF" />
               </Pressable>
               <Pressable style={styles.actionButton} onPress={handleFavoriteToggle}>
-                <Ionicons name={favorite ? 'heart' : 'heart-outline'} size={28} color={favorite ? '#FF3B30' : '#FFF'} />
+                <Ionicons name={favorite ? 'heart' : 'heart-outline'} size={28} color={favorite ? darkColors.primary : '#FFF'} />
               </Pressable>
             </View>
             <View style={styles.wideInfo}>
@@ -186,7 +188,7 @@ const styles = StyleSheet.create({
   gradient: { position: 'absolute', bottom: 0, left: 0, right: 0, height: '50%' },
   topActions: { position: 'absolute', top: 16, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   storeTag: { backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  storeTagSubscribed: { backgroundColor: 'rgba(109,40,217,0.85)' },
+  storeTagSubscribed: { backgroundColor: lightColors.primary },
   featuredTag: { backgroundColor: 'rgba(0,0,0,0.8)', paddingHorizontal: 14, paddingVertical: 8 },
   storeText: { color: '#FFF', fontSize: 12, fontWeight: '700', letterSpacing: 0.5 },
   bottomInfo: { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', paddingHorizontal: 20, paddingTop: 20 },

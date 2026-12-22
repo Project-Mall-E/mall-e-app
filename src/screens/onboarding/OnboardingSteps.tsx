@@ -1,6 +1,7 @@
 // The four step bodies of the onboarding flow. State and saving live in OnboardingNavigator.
 import React, { useMemo } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../../components/AppText';
 import SearchBar from '../../components/SearchBar';
 import EmptyState from '../../components/EmptyState';
 import { useTheme } from '../../context/ThemeContext';
@@ -226,7 +227,7 @@ function makeStyles(colors: Colors) {
     },
     optionSelected: { backgroundColor: colors.tabActive, borderColor: colors.tabActive },
     optionText: { color: colors.text, fontSize: 16, fontWeight: '600' },
-    optionTextSelected: { color: colors.inverseText },
+    optionTextSelected: { color: colors.primaryText },
     search: { marginTop: 8 },
     storeList: { paddingBottom: 16 },
     letter: { color: colors.textSecondary, fontSize: 14, fontWeight: '700', paddingTop: 12, paddingBottom: 4 },
@@ -242,6 +243,6 @@ function makeStyles(colors: Colors) {
       justifyContent: 'center',
     },
     checkOn: { backgroundColor: colors.tabActive, borderColor: colors.tabActive },
-    checkMark: { color: colors.inverseText, fontSize: 14, fontWeight: '700' },
+    checkMark: { color: colors.primaryText, fontSize: 14, fontWeight: '700' },
   });
 }

@@ -1,16 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   Pressable,
-  TextInput,
   ActivityIndicator,
   Modal,
   KeyboardAvoidingView,
   ScrollView,
   Platform,
 } from 'react-native';
+import { Text, TextInput } from './AppText';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';

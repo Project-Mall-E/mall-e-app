@@ -1,7 +1,8 @@
 // First-run setup: gender, shops, optional categories and price, then a closing screen.
 // Skip on any step finishes the setup with the picks so far, so the flow does not come back.
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
 import { useUser } from '../context/UserContext';
@@ -136,7 +137,7 @@ export default function OnboardingNavigator() {
           accessibilityState={{ disabled: !canContinue || saving }}
         >
           {saving ? (
-            <ActivityIndicator color={colors.inverseText} accessibilityLabel="Saving" />
+            <ActivityIndicator color={colors.primaryText} accessibilityLabel="Saving" />
           ) : (
             <Text style={s.ctaText}>{isLast ? 'Finish' : 'Continue'}</Text>
           )}
@@ -156,7 +157,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>['colors']) {
     footer: { paddingHorizontal: 20, paddingVertical: 12 },
     cta: { minHeight: 52, borderRadius: 26, backgroundColor: colors.tabActive, alignItems: 'center', justifyContent: 'center' },
     ctaDisabled: { opacity: 0.4 },
-    ctaText: { color: colors.inverseText, fontSize: 17, fontWeight: '600' },
+    ctaText: { color: colors.primaryText, fontSize: 17, fontWeight: '600' },
     errorBox: {
       marginHorizontal: 20,
       padding: 12,

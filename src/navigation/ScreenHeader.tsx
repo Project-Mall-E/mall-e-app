@@ -2,7 +2,8 @@
 // One header pattern for the four tabs: a 28pt bold title, left-aligned on
 // the shared 16pt gutter, with an optional control at the right edge.
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '../components/AppText';
 import { useTheme } from '../context/ThemeContext';
 
 /** Left/right padding shared by tab titles and search bars. */

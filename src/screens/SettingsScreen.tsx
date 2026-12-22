@@ -1,5 +1,6 @@
 import React, { useState, useRef } from "react";
-import { ScrollView, Linking, View, Text, StyleSheet } from "react-native";
+import { ScrollView, Linking, View, StyleSheet } from "react-native";
+import { Text } from "../components/AppText";
 import Constants from "expo-constants";
 import Toast from "react-native-toast-message";
 import { useAuth } from "../context/AuthContext";

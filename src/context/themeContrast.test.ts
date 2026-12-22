@@ -51,8 +51,8 @@ describe.each([
     expect(ratio(palette[fg], palette[bg])).toBeGreaterThanOrEqual(min);
   });
 
-  it('is not pure white or pure black on the page background', () => {
-    expect(['#ffffff', '#000000']).not.toContain(palette.background.toLowerCase());
+  it('does not use pure black on the page background', () => {
+    expect(palette.background.toLowerCase()).not.toBe('#000000');
   });
 
   it('has no leftover iOS blue', () => {

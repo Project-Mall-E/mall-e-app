@@ -5,6 +5,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
+import { fontStyle } from '../theme/typography';
 import HomeScreen from '../screens/HomeScreen';
 import ExploreScreen from '../screens/ExploreScreen';
 import SearchScreen from '../screens/SearchScreen';
@@ -54,7 +55,7 @@ const TabNavigator = () => {
         },
         tabBarLabelStyle: {
           fontSize: 11,
-          fontWeight: '500',
+          ...fontStyle('500'),
         },
       })}
     >
@@ -84,7 +85,7 @@ const AppNavigator = () => {
           headerBackTitle: 'Back',
           headerStyle: { backgroundColor: colors.headerBg },
           headerTintColor: colors.headerText,
-          headerTitleStyle: { fontWeight: '700', color: colors.headerText },
+          headerTitleStyle: { ...fontStyle('600'), color: colors.headerText },
         }}
       />
       <Stack.Screen
@@ -95,7 +96,7 @@ const AppNavigator = () => {
           headerBackTitle: 'Back',
           headerStyle: { backgroundColor: colors.headerBg },
           headerTintColor: colors.headerText,
-          headerTitleStyle: { fontWeight: '700', color: colors.headerText },
+          headerTitleStyle: { ...fontStyle('600'), color: colors.headerText },
         }}
       />
       <Stack.Screen
@@ -106,7 +107,7 @@ const AppNavigator = () => {
           headerBackTitle: 'Back',
           headerStyle: { backgroundColor: colors.headerBg },
           headerTintColor: colors.headerText,
-          headerTitleStyle: { fontWeight: '700', color: colors.headerText },
+          headerTitleStyle: { ...fontStyle('600'), color: colors.headerText },
         }}
       />
     </Stack.Navigator>

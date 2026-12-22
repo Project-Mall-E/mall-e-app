@@ -2,13 +2,13 @@
 import React, { useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   Pressable,
   ScrollView,
   Modal,
   Switch,
 } from 'react-native';
+import { Text } from './AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useUser } from '../context/UserContext';
@@ -94,7 +94,7 @@ const FilterModal: React.FC<FilterModalProps> = ({
                   value={filterSubscribedOnly}
                   onValueChange={setFilterSubscribedOnly}
                   trackColor={{ false: colors.border, true: colors.tabActive }}
-                  thumbColor={colors.inverseText}
+                  thumbColor={filterSubscribedOnly ? colors.primaryText : colors.inverseText}
                 />
               </View>
             </View>

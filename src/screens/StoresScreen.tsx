@@ -6,9 +6,9 @@ import {
   Pressable,
   SectionList,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import { Text } from '../components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import EmptyState from '../components/EmptyState';
 import SearchBar from '../components/SearchBar';
@@ -223,7 +223,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>['colors']) {
     toggleItem: { flex: 1, minHeight: 36, alignItems: 'center', justifyContent: 'center' },
     toggleActive: { backgroundColor: colors.tabActive },
     toggleText: { color: colors.text, fontSize: 14, fontWeight: '600' },
-    toggleTextActive: { color: colors.inverseText },
+    toggleTextActive: { color: colors.primaryText },
     listWrap: { flex: 1, marginTop: 8 },
     header: {
       height: HEADER_HEIGHT,
@@ -248,7 +248,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>['colors']) {
       justifyContent: 'center',
       backgroundColor: colors.tabActive,
     },
-    avatarText: { color: colors.inverseText, fontSize: 18, fontWeight: '700' },
+    avatarText: { color: colors.primaryText, fontSize: 18, fontWeight: '700' },
     name: { flex: 1, color: colors.text, fontSize: 16, fontWeight: '600' },
     followingButton: {
       paddingVertical: 8,
@@ -259,7 +259,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>['colors']) {
     },
     followingText: { color: colors.text, fontSize: 14, fontWeight: '600' },
     followButton: { backgroundColor: colors.tabActive, borderColor: colors.tabActive },
-    followText: { color: colors.inverseText },
+    followText: { color: colors.primaryText },
     index: {
       position: 'absolute',
       right: 0,

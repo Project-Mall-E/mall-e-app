@@ -2,7 +2,6 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   Pressable,
   FlatList,
@@ -13,13 +12,14 @@ import {
   RefreshControl,
   ListRenderItemInfo,
 } from 'react-native';
+import { Text } from './AppText';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Product } from '../types';
-import { useTheme } from '../context/ThemeContext';
+import { useTheme, darkColors } from '../context/ThemeContext';
 import { useUser } from '../context/UserContext';
 import StoreFollowButton from './StoreFollowButton';
 import ProductPrice from './ProductPrice';
@@ -173,7 +173,7 @@ const ProductCard: React.FC<{
           accessibilityLabel={favorite ? 'Remove from favorites' : 'Save to favorites'}
           hitSlop={8}
         >
-          <Ionicons name={favorite ? 'heart' : 'heart-outline'} size={28} color={favorite ? '#FF3B30' : '#FFF'} />
+          <Ionicons name={favorite ? 'heart' : 'heart-outline'} size={28} color={favorite ? darkColors.primary : '#FFF'} />
         </Pressable>
       </View>
     </View>

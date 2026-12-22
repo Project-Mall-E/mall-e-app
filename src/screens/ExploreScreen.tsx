@@ -1,6 +1,7 @@
 // src/screens/ExploreScreen.tsx
 import React, { useState, useCallback, useMemo } from 'react';
-import { View, StyleSheet, Pressable, Text } from 'react-native';
+import { View, StyleSheet, Pressable } from 'react-native';
+import { Text } from '../components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
@@ -56,7 +57,7 @@ const ExploreScreen = () => {
   }, [products, selectedStores, shuffleKey]);
 
   const filterIconColor =
-    selectedStores.length > 0 ? colors.inverseText : dark ? colors.inverseText : colors.text;
+    selectedStores.length > 0 ? colors.primaryText : dark ? colors.inverseText : colors.text;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>

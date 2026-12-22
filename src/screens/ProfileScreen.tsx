@@ -2,7 +2,6 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   Pressable,
   ActivityIndicator,
@@ -11,6 +10,7 @@ import {
   NativeSyntheticEvent,
   NativeScrollEvent,
 } from 'react-native';
+import { Text } from '../components/AppText';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import Toast from 'react-native-toast-message';
@@ -247,7 +247,7 @@ export default function ProfileScreen() {
             </View>
           ) : (
             <View style={s.avatarBadge}>
-              <Ionicons name="camera" size={16} color={colors.inverseText} />
+              <Ionicons name="camera" size={16} color={colors.primaryText} />
             </View>
           )}
         </Pressable>
@@ -359,7 +359,7 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
     avatar: {
       width: 112,
       height: 112,
-      backgroundColor: colors.surfaceRaised,
+      backgroundColor: colors.surface,
     },
     avatarLoadingOverlay: {
       ...StyleSheet.absoluteFillObject,
@@ -395,7 +395,7 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
     },
     subTabActive: {
       borderBottomColor: colors.tabActive,
-      backgroundColor: colors.surfaceRaised,
+      backgroundColor: colors.surface,
     },
     subTabLabel: {
       fontSize: 13,

@@ -2,7 +2,6 @@
 import React, { useCallback, useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
   Pressable,
@@ -13,6 +12,7 @@ import {
   Alert,
   Dimensions,
 } from 'react-native';
+import { Text } from '../components/AppText';
 import { Image } from 'expo-image';
 import { RouteProp, useRoute } from '@react-navigation/native';
 import { favoriteLabel, ADD_TO_LIST_LABEL, OPEN_IN_STORE_LABEL } from '../utils/productActions';
@@ -150,7 +150,7 @@ const ProductDetailScreen = () => {
               <Ionicons
                 name={favorite ? 'heart' : 'heart-outline'}
                 size={24}
-                color={favorite ? colors.error : colors.text}
+                color={favorite ? colors.primary : colors.text}
               />
               <Text style={s.actionLabel}>{favoriteLabel(favorite)}</Text>
             </Pressable>
@@ -181,7 +181,7 @@ const ProductDetailScreen = () => {
             onPress={handleOpenLink}
           >
             <Text style={s.shopButtonText}>Shop Now</Text>
-            <Ionicons name="arrow-forward" size={20} color={colors.inverseText} />
+            <Ionicons name="arrow-forward" size={20} color={colors.primaryText} />
           </Pressable>
         </View>
       </ScrollView>
@@ -332,7 +332,7 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
     shopButtonText: {
       fontSize: 18,
       fontWeight: '700',
-      color: colors.inverseText,
+      color: colors.primaryText,
     },
   });
 

@@ -1,6 +1,7 @@
 // src/components/ProfileStoresSection.tsx
 import React, { useState } from "react";
-import { View, Text, StyleSheet, Pressable, ScrollView } from "react-native";
+import { View, StyleSheet, Pressable, ScrollView } from "react-native";
+import { Text } from "./AppText";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -109,7 +110,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       gap: 12,
       padding: 12,
       borderRadius: 12,
-      backgroundColor: colors.surfaceRaised,
+      backgroundColor: colors.surface,
     },
     avatar: {
       width: 44,

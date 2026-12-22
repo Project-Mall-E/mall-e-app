@@ -1,16 +1,16 @@
 import React, { memo, useCallback } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   Pressable,
   FlatList,
   ListRenderItemInfo,
 } from 'react-native';
+import { Text } from './AppText';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Product } from '../types';
-import { useTheme } from '../context/ThemeContext';
+import { useTheme, darkColors } from '../context/ThemeContext';
 import { useUser } from '../context/UserContext';
 import ProductPrice from './ProductPrice';
 import { formatStoreName } from '../utils/storeName';
@@ -52,7 +52,7 @@ const ThumbItem = memo(function ThumbItem({
         accessibilityRole="button"
         accessibilityLabel={product.item_name}
       >
-        <View style={[styles.thumbWrap, { backgroundColor: colors.surfaceRaised }]}>
+        <View style={[styles.thumbWrap, { backgroundColor: colors.surface }]}>
           <Image
             source={{ uri: product.item_image_link }}
             style={styles.thumbImage}
@@ -84,7 +84,7 @@ const ThumbItem = memo(function ThumbItem({
         <Ionicons
           name={favorite ? 'heart' : 'heart-outline'}
           size={18}
-          color={favorite ? colors.error : colors.inverseText}
+          color={favorite ? darkColors.primary : colors.inverseText}
         />
       </Pressable>
     </View>

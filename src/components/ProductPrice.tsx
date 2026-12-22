@@ -1,5 +1,6 @@
 import React, { memo } from 'react';
-import { View, Text, StyleSheet, StyleProp, TextStyle, ViewStyle } from 'react-native';
+import { View, StyleSheet, StyleProp, TextStyle, ViewStyle } from 'react-native';
+import { Text } from './AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { Product } from '../types';
 import { getPriceDisplay } from '../utils/priceDisplay';

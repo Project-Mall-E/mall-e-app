@@ -2,13 +2,13 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   Pressable,
   ScrollView,
   Alert,
   BackHandler,
 } from 'react-native';
+import { Text } from './AppText';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
@@ -227,7 +227,7 @@ export default function ProfileSavedSection({ contentTab, paneVisible = true }: 
             {lists.map(list => (
               <Pressable
                 key={list.id}
-                style={[s.listCard, { backgroundColor: colors.surfaceRaised }]}
+                style={[s.listCard, { backgroundColor: colors.surface }]}
                 onPress={() => setSelectedList(list.id)}
               >
                 <View style={s.listCardHeader}>

@@ -1,6 +1,7 @@
 // Large full-width product card for Home, in the style of a social feed post.
 import React, { memo, useCallback } from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, StyleSheet, Pressable } from 'react-native';
+import { Text } from './AppText';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Product } from '../types';
@@ -90,13 +91,13 @@ const HomeProductCard = memo(function HomeProductCard({
 const styles = StyleSheet.create({
   card: { width: '100%', marginBottom: FEED_CARD.cardMarginBottom },
   header: {
-    height: FEED_CARD.headerHeight,
+    minHeight: FEED_CARD.headerHeight,
     paddingHorizontal: FEED_CARD.headerPaddingHorizontal,
     justifyContent: 'center',
   },
   image: { width: '100%', aspectRatio: FEED_CARD.imageAspectRatio },
   actionRow: {
-    height: FEED_CARD.actionRowHeight,
+    minHeight: FEED_CARD.actionRowHeight,
     paddingHorizontal: FEED_CARD.textPaddingHorizontal,
     flexDirection: 'row',
     alignItems: 'center',
@@ -110,7 +111,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    height: FEED_CARD.tagsRowHeight,
+    minHeight: FEED_CARD.tagsRowHeight,
     marginTop: 6,
     overflow: 'hidden',
   },

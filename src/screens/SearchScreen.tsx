@@ -2,13 +2,13 @@
 import React, { useState, useCallback, useMemo, memo } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   Pressable,
   ScrollView,
   RefreshControl,
   ActivityIndicator,
 } from 'react-native';
+import { Text } from '../components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ScreenHeader from '../navigation/ScreenHeader';
 import { useNavigation } from '@react-navigation/native';
@@ -61,7 +61,7 @@ const SearchStoresHeader = memo(function SearchStoresHeader({
           <Text style={[headerStyles.sectionTitle, { color: colors.text }]}>
             Stores ({filteredStores.length})
           </Text>
-          <View style={[headerStyles.storesList, { backgroundColor: colors.surfaceRaised }]}>
+          <View style={[headerStyles.storesList, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>
             {filteredStores.map((store, index) => {
               const isSubscribed = subscribedStores.includes(store);
               return (
@@ -69,7 +69,7 @@ const SearchStoresHeader = memo(function SearchStoresHeader({
                   key={store}
                   style={[
                     headerStyles.storeItem,
-                    { borderBottomColor: colors.surface },
+                    { borderBottomColor: colors.border },
                     index === filteredStores.length - 1 && headerStyles.storeItemLast,
                   ]}
                 >
@@ -119,7 +119,7 @@ const headerStyles = StyleSheet.create({
   block: { marginBottom: 16 },
   sectionTitle: { fontSize: 20, fontWeight: '700', paddingHorizontal: 4, marginBottom: 12 },
   productsHeading: { fontSize: 20, fontWeight: '700', paddingHorizontal: 4, marginBottom: 4, marginTop: 8 },
-  storesList: { borderRadius: 12, overflow: 'hidden' },
+  storesList: { borderRadius: 12, overflow: 'hidden', borderWidth: 1 },
   storeItem: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -306,7 +306,7 @@ const SearchScreen = () => {
         <ScrollView style={styles.flex} showsVerticalScrollIndicator={false}>
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>Stores ({filteredStores.length})</Text>
-            <View style={[styles.storesList, { backgroundColor: colors.surfaceRaised }]}>
+            <View style={[styles.storesList, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>
               {filteredStores.map((store, index) => {
                 const isSubscribed = subscribedStores.includes(store);
                 return (
@@ -314,7 +314,7 @@ const SearchScreen = () => {
                     key={store}
                     style={[
                       styles.storeItem,
-                      { borderBottomColor: colors.surface },
+                      { borderBottomColor: colors.border },
                       index === filteredStores.length - 1 && styles.storeItemLast,
                     ]}
                   >
@@ -402,7 +402,7 @@ const SearchScreen = () => {
                 key={f}
                 style={[
                   styles.filterPill,
-                  { backgroundColor: colors.surfaceRaised },
+                  { backgroundColor: colors.surface },
                   activeFilter === f && { backgroundColor: colors.tabActive },
                 ]}
                 onPress={() => setActiveFilter(f)}
@@ -496,7 +496,7 @@ const styles = StyleSheet.create({
   discoverySections: { paddingHorizontal: 16 },
   section: { marginTop: 8, marginBottom: 8 },
   sectionTitle: { fontSize: 20, fontWeight: '700', paddingHorizontal: 20, marginBottom: 12 },
-  storesList: { marginHorizontal: 16, borderRadius: 12, overflow: 'hidden' },
+  storesList: { marginHorizontal: 16, borderRadius: 12, overflow: 'hidden', borderWidth: 1 },
   storeItem: {
     flexDirection: 'row',
     alignItems: 'center',

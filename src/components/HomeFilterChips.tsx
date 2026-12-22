@@ -1,5 +1,6 @@
 import React, { memo, useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from './AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { SearchFilters } from '../utils/searchFilters';
@@ -36,7 +37,7 @@ const HomeFilterChips = memo(function HomeFilterChips({
         accessibilityRole="button"
         accessibilityLabel="Filters"
         accessibilityState={{ expanded: filtersPressed }}
-        style={[styles.chip, { backgroundColor: filtersPressed ? colors.tabActive : colors.surfaceRaised }]}
+        style={[styles.chip, { backgroundColor: filtersPressed ? colors.tabActive : colors.surface }]}
       >
         <Ionicons name="options-outline" size={16} color={filtersPressed ? colors.primaryText : colors.text} />
         <Text style={[styles.text, { color: filtersPressed ? colors.primaryText : colors.text }]}>Filters</Text>
