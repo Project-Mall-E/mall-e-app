@@ -15,7 +15,7 @@ import {
 import { Text } from '../components/AppText';
 import { Image } from 'expo-image';
 import { RouteProp, useRoute } from '@react-navigation/native';
-import { ADD_TO_LIST_LABEL, OPEN_IN_STORE_LABEL } from '../utils/productActions';
+import { ADD_TO_LIST_LABEL } from '../utils/productActions';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useUser } from '../context/UserContext';
@@ -66,14 +66,17 @@ const ProductDetailScreen = () => {
     listRef.current?.scrollToOffset({ offset: activeImageIndex * width, animated: false });
   };
 
+  const showOpenLinkError = () => Alert.alert('Error', 'Failed to open link');
+
   const handleOpenLink = async () => {
     try {
-      const canOpen = await Linking.canOpenURL(product.item_link);
-      if (canOpen) {
+      if (await Linking.canOpenURL(product.item_link)) {
         await Linking.openURL(product.item_link);
+      } else {
+        showOpenLinkError();
       }
     } catch (_error) {
-      Alert.alert('Error', 'Failed to open link');
+      showOpenLinkError();
     }
   };
 
@@ -145,16 +148,6 @@ const ProductDetailScreen = () => {
             >
               <Ionicons name="list-outline" size={20} color={colors.text} />
               <Text style={s.actionLabel}>{ADD_TO_LIST_LABEL}</Text>
-            </Pressable>
-
-            <Pressable
-              style={s.actionButton}
-              onPress={handleOpenLink}
-              accessibilityRole="link"
-              accessibilityLabel={OPEN_IN_STORE_LABEL}
-            >
-              <Ionicons name="storefront-outline" size={20} color={colors.text} />
-              <Text style={s.actionLabel}>{OPEN_IN_STORE_LABEL}</Text>
             </Pressable>
           </View>
 

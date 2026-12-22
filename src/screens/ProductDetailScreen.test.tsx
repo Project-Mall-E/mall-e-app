@@ -1,5 +1,5 @@
 import React from 'react';
-import { Linking } from 'react-native';
+import { Alert, Linking } from 'react-native';
 import { render, screen, fireEvent } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import ProductDetailScreen from './ProductDetailScreen';
@@ -27,13 +27,35 @@ const renderScreen = () =>
   });
 
 describe('ProductDetailScreen', () => {
-  it('opens the store from Shop now and from Open in store', async () => {
+  // Linking comes mocked by the preset, so its calls carry over unless cleared.
+  beforeEach(() => jest.clearAllMocks());
+
+  it('has one button that opens the store', async () => {
     jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true);
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     await renderScreen();
+    expect(screen.getAllByRole('link')).toHaveLength(1);
     await fireEvent.press(screen.getByText('Shop now'));
-    await fireEvent.press(screen.getByLabelText('Open in store'));
-    expect(openURL.mock.calls).toEqual([[mockProduct.item_link], [mockProduct.item_link]]);
+    expect(openURL.mock.calls).toEqual([[mockProduct.item_link]]);
+  });
+
+  it('tells the user when the link cannot open', async () => {
+    jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(false);
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await renderScreen();
+    await fireEvent.press(screen.getByText('Shop now'));
+    expect(alert.mock.calls).toEqual([['Error', 'Failed to open link']]);
+    expect(openURL).not.toHaveBeenCalled();
+  });
+
+  it('tells the user when opening the link fails', async () => {
+    jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true);
+    jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no handler'));
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await renderScreen();
+    await fireEvent.press(screen.getByText('Shop now'));
+    expect(alert.mock.calls).toEqual([['Error', 'Failed to open link']]);
   });
 
   it('keeps Favorite and Add to list, and shows both prices', async () => {
