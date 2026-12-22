@@ -20,8 +20,11 @@ export default function RootNavigator() {
   if (loading || (session != null && (profileStatus === 'loading' || accountDataStatus === 'loading'))) {
     return (
       <View style={[styles.loading, { backgroundColor: colors.background }]}>
-        <LogoLoader />
-        <Text style={[styles.loadingText, { color: colors.textSecondary }]}>Loading…</Text>
+        {/* The caption hangs below, so the "m" stays centered, where the splash screen had it. */}
+        <View>
+          <LogoLoader />
+          <Text style={[styles.loadingText, { color: colors.textSecondary }]}>Loading…</Text>
+        </View>
       </View>
     );
   }
@@ -72,9 +75,14 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 12,
   },
   loadingText: {
+    position: 'absolute',
+    top: '100%',
+    left: -40,
+    right: -40,
+    marginTop: 12,
+    textAlign: 'center',
     fontSize: 16,
   },
 });

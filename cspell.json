@@ -6,7 +6,7 @@
     "evenodd",
     "pricetag",
     "doomscrolling",
-    "Pressable", 
+    "Pressable",
     "questionmark",
     "celestialdragonfly",
     "supabase",
@@ -25,6 +25,14 @@
     "americaneagle",
     "americanapparel",
     "brandymelville",
-    "princesspolly"
+    "princesspolly",
+    "hdpi",
+    "xhdpi",
+    "xxhdpi",
+    "xxxhdpi",
+    "LANCZOS",
+    "XCASSETS",
+    "imageset",
+    "appiconset"
   ]
 }

@@ -12,11 +12,15 @@ import expo.modules.ReactActivityDelegateWrapper
 
 class MainActivity : ReactActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
-    // Set the theme to AppTheme BEFORE onCreate to support
-    // coloring the background, status bar, and navigation bar.
-    // This is required for expo-splash-screen.
-    setTheme(R.style.AppTheme);
+    // Swap the splash theme for the app theme before onCreate. Its window background keeps the
+    // "m" on screen until React draws the loading screen.
+    setTheme(R.style.Theme_App_Main);
     super.onCreate(null)
+    // Android 12 and later fade the splash "m" out before the app shows, which blinks. Removing
+    // the splash screen at once swaps it for the same "m" underneath.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      splashScreen.setOnExitAnimationListener { it.remove() }
+    }
   }
 
   /**

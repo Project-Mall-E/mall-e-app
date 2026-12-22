@@ -1,3 +1,5 @@
+<!-- The window behind the app: the "m" where the loading screen draws it. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
   <item android:drawable="@color/splashscreen_background"/>
+  <item android:gravity="center" android:width="110.02dp" android:height="56dp" android:drawable="@drawable/splash_mark"/>
 </layer-list>
