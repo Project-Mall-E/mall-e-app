@@ -9,13 +9,15 @@ interface PhotoButtonProps {
   label: string | undefined;
   onPress: () => void;
   color?: string;
+  /** A dark see-through circle, for a white icon on a full-screen photo. */
+  dark?: boolean;
 }
 
-/** A 44 pt touch area in the photo's top right corner. The circle is white in both modes. */
-export function PhotoButton({ icon, label, onPress, color = lightColors.text }: PhotoButtonProps) {
+/** A 44 pt touch area in the photo's top right corner. The circle is white unless `dark`. */
+export function PhotoButton({ icon, label, onPress, color = lightColors.text, dark = false }: PhotoButtonProps) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} style={styles.touch} onPress={onPress}>
-      <View style={styles.circle}>
+      <View style={[styles.circle, dark && styles.darkCircle]}>
         <Ionicons name={icon} size={17} color={color} />
       </View>
     </Pressable>
@@ -26,15 +28,18 @@ interface HeartButtonProps {
   favorite: boolean;
   onPress: () => void;
   saveLabel?: string;
+  /** On Explore the unsaved heart is white on a dark circle; a saved one looks as everywhere. */
+  onPhoto?: boolean;
 }
 
-export default function HeartButton({ favorite, onPress, saveLabel = 'Save to favorites' }: HeartButtonProps) {
+export default function HeartButton({ favorite, onPress, saveLabel = 'Save to favorites', onPhoto = false }: HeartButtonProps) {
   return (
     <PhotoButton
       icon={favorite ? 'heart' : 'heart-outline'}
       label={favorite ? 'Remove from favorites' : saveLabel}
-      // The circle is white in both modes, so the heart takes the light palette.
-      color={favorite ? lightColors.primary : lightColors.text}
+      // A white circle takes the light palette in both modes.
+      color={favorite ? lightColors.primary : onPhoto ? '#FFFFFF' : lightColors.text}
+      dark={onPhoto ? !favorite : false}
       onPress={onPress}
     />
   );
@@ -61,4 +66,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  darkCircle: { backgroundColor: 'rgba(0,0,0,0.55)' },
 });

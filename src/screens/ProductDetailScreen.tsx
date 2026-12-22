@@ -1,5 +1,5 @@
 // src/screens/ProductDetailScreen.tsx
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -10,30 +10,33 @@ import {
   NativeSyntheticEvent,
   Linking,
   Alert,
-  Dimensions,
+  useWindowDimensions,
 } from 'react-native';
 import { Text } from '../components/AppText';
 import { Image } from 'expo-image';
 import { RouteProp, useRoute } from '@react-navigation/native';
-import { favoriteLabel, ADD_TO_LIST_LABEL, OPEN_IN_STORE_LABEL } from '../utils/productActions';
+import { ADD_TO_LIST_LABEL, OPEN_IN_STORE_LABEL } from '../utils/productActions';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useUser } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
 import AddToListSheet from '../components/AddToListSheet';
 import StoreFollowButton from '../components/StoreFollowButton';
 import ProductPrice from '../components/ProductPrice';
+import HeartButton from '../components/HeartButton';
+import { FEED } from '../components/feedLayout';
 import { RootStackParamList } from '../types';
 import { formatTagLabel } from '../utils/searchFilters';
 
 type ProductDetailRouteProp = RouteProp<RootStackParamList, 'ProductDetail'>;
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 const ProductDetailScreen = () => {
   const route = useRoute<ProductDetailRouteProp>();
   const { product } = route.params;
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  // The same 4:5 shape as the large photos on Home.
+  const slideSize = { width, height: Math.round(width * 1.25) };
   const insets = useSafeAreaInsets();
   const s = makeStyles(colors);
   const { isFavorite, toggleFavorite } = useUser();
@@ -56,6 +59,13 @@ const ProductDetailScreen = () => {
 
   const favorite = isFavorite(product);
 
+  // A new window width moves every slide, so put the photo on show back in place
+  // once the list has its new size.
+  const listRef = useRef<FlatList<string>>(null);
+  const realignPhotos = () => {
+    listRef.current?.scrollToOffset({ offset: activeImageIndex * width, animated: false });
+  };
+
   const handleOpenLink = async () => {
     try {
       const canOpen = await Linking.canOpenURL(product.item_link);
@@ -73,8 +83,10 @@ const ProductDetailScreen = () => {
         showsVerticalScrollIndicator={false}
         contentInsetAdjustmentBehavior="automatic"
       >
-        <View style={s.imageContainer}>
+        <View style={[s.imageContainer, { height: slideSize.height }]}>
           <FlatList
+            ref={listRef}
+            onContentSizeChange={realignPhotos}
             data={images}
             horizontal
             pagingEnabled
@@ -82,7 +94,7 @@ const ProductDetailScreen = () => {
             keyExtractor={(imageUrl, index) => `${imageUrl}-${index}`}
             onMomentumScrollEnd={handleImageScroll}
             renderItem={({ item: imageUrl }) => (
-              <View style={s.imageSlide}>
+              <View style={[s.imageSlide, slideSize]}>
                 <View style={s.imageBackdropWrap} pointerEvents="none">
                   <Image
                     source={{ uri: imageUrl }}
@@ -109,59 +121,29 @@ const ProductDetailScreen = () => {
               ))}
             </View>
           ) : null}
-          <LinearGradient
-            colors={['transparent', 'rgba(0,0,0,0.7)']}
-            style={s.gradient}
-          />
+          <View style={s.heart}>
+            <HeartButton favorite={favorite} onPress={() => toggleFavorite(product)} />
+          </View>
         </View>
 
-        <View style={[s.content, { paddingBottom: 20 + insets.bottom }]}>
-          <View style={s.headerSection}>
-            <View style={s.storeContainer}>
-              <StoreFollowButton store={product.store} color={colors.textSecondary} />
-            </View>
-            <Text style={s.itemName}>{product.item_name}</Text>
-            <ProductPrice
-              product={product}
-              textStyle={s.price}
-              iconColor={colors.tabActive}
-              originalColor={colors.textSecondary}
-            />
-          </View>
+        <View style={[s.content, { paddingBottom: FEED.groupGap + insets.bottom }]}>
+          <StoreFollowButton store={product.store} color={colors.textSecondary} />
+          <Text style={[s.itemName, { color: colors.text }]}>{product.item_name}</Text>
+          <ProductPrice product={product} color={colors.text} secondaryColor={colors.textSecondary} />
 
-          <View style={s.tagsSection}>
-            <View style={s.tagsContainer}>
-              {product.tags.map((tag, index) => (
-                <View key={index} style={s.tag}>
-                  <Text style={s.tagText}>{formatTagLabel(tag)}</Text>
-                </View>
-              ))}
-            </View>
-          </View>
+          <Pressable style={s.shopButton} onPress={handleOpenLink} accessibilityRole="link">
+            <Text style={s.shopButtonText}>Shop now</Text>
+            <Ionicons name="arrow-forward" size={18} color={colors.primaryText} />
+          </Pressable>
 
           <View style={s.actionsSection}>
-            <Pressable
-              style={s.actionButton}
-              onPress={() => toggleFavorite(product)}
-              accessibilityRole="button"
-              accessibilityLabel={favoriteLabel(favorite)}
-              accessibilityState={{ selected: favorite }}
-            >
-              <Ionicons
-                name={favorite ? 'heart' : 'heart-outline'}
-                size={24}
-                color={favorite ? colors.primary : colors.text}
-              />
-              <Text style={s.actionLabel}>{favoriteLabel(favorite)}</Text>
-            </Pressable>
-
             <Pressable
               style={s.actionButton}
               onPress={() => setShowListModal(true)}
               accessibilityRole="button"
               accessibilityLabel={ADD_TO_LIST_LABEL}
             >
-              <Ionicons name="list-outline" size={24} color={colors.text} />
+              <Ionicons name="list-outline" size={20} color={colors.text} />
               <Text style={s.actionLabel}>{ADD_TO_LIST_LABEL}</Text>
             </Pressable>
 
@@ -171,18 +153,18 @@ const ProductDetailScreen = () => {
               accessibilityRole="link"
               accessibilityLabel={OPEN_IN_STORE_LABEL}
             >
-              <Ionicons name="storefront-outline" size={24} color={colors.text} />
+              <Ionicons name="storefront-outline" size={20} color={colors.text} />
               <Text style={s.actionLabel}>{OPEN_IN_STORE_LABEL}</Text>
             </Pressable>
           </View>
 
-          <Pressable
-            style={s.shopButton}
-            onPress={handleOpenLink}
-          >
-            <Text style={s.shopButtonText}>Shop Now</Text>
-            <Ionicons name="arrow-forward" size={20} color={colors.primaryText} />
-          </Pressable>
+          <View style={s.tagsContainer}>
+            {product.tags.map((tag, index) => (
+              <View key={index} style={s.tag}>
+                <Text style={s.tagText}>{formatTagLabel(tag)}</Text>
+              </View>
+            ))}
+          </View>
         </View>
       </ScrollView>
 
@@ -203,13 +185,10 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
     },
     imageContainer: {
       width: '100%',
-      height: 400,
       position: 'relative',
       backgroundColor: colors.surface,
     },
     imageSlide: {
-      width: SCREEN_WIDTH,
-      height: '100%',
       overflow: 'hidden',
     },
     imageBackdropWrap: {
@@ -245,44 +224,69 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
       backgroundColor: 'rgba(255,255,255,0.45)',
     },
     dotActive: { backgroundColor: colors.inverseText },
-    gradient: {
+    heart: {
       position: 'absolute',
-      bottom: 0,
-      left: 0,
-      right: 0,
-      height: 100,
+      top: FEED.sidePad - 7,
+      right: FEED.sidePad - 7,
+      width: 44,
+      height: 44,
     },
     content: {
-      padding: 20,
-    },
-    headerSection: {
-      marginBottom: 24,
-    },
-    storeContainer: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      marginBottom: 12,
+      paddingHorizontal: FEED.sidePad,
+      paddingTop: FEED.textTopGap,
     },
     itemName: {
-      fontSize: 24,
-      fontWeight: '700',
+      fontSize: 15,
+      lineHeight: 20,
+    },
+    shopButton: {
+      backgroundColor: colors.primary,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 48,
+      paddingVertical: 12,
+      paddingHorizontal: FEED.sidePad,
+      marginTop: FEED.sidePad,
+      borderRadius: 8,
+      borderCurve: 'continuous',
+      gap: 8,
+    },
+    shopButtonText: {
+      fontSize: 15,
+      fontWeight: '600',
+      color: colors.primaryText,
+    },
+    actionsSection: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: FEED.columnGap,
+      marginTop: FEED.columnGap,
+    },
+    actionButton: {
+      flexGrow: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 48,
+      paddingVertical: 8,
+      paddingHorizontal: 12,
+      gap: 8,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 8,
+      borderCurve: 'continuous',
+    },
+    actionLabel: {
+      fontSize: 13,
+      fontWeight: '600',
       color: colors.text,
-      marginBottom: 12,
-      lineHeight: 32,
-    },
-    price: {
-      fontSize: 32,
-      fontWeight: '700',
-      color: colors.tabActive,
-    },
-    tagsSection: {
-      marginBottom: 24,
     },
     tagsContainer: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: 8,
+      marginTop: FEED.groupGap,
     },
     tag: {
       backgroundColor: colors.surface,
@@ -295,44 +299,6 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
       fontSize: 13,
       color: colors.textSecondary,
       fontWeight: '500',
-    },
-    actionsSection: {
-      flexDirection: 'row',
-      justifyContent: 'space-around',
-      marginBottom: 24,
-      paddingVertical: 16,
-      borderTopWidth: 1,
-      borderBottomWidth: 1,
-      borderColor: colors.border,
-    },
-    actionButton: {
-      alignItems: 'center',
-      justifyContent: 'center',
-      flex: 1,
-      minWidth: 48,
-      minHeight: 56,
-      padding: 8,
-      gap: 4,
-    },
-    actionLabel: {
-      fontSize: 12,
-      textAlign: 'center',
-      color: colors.text,
-    },
-    shopButton: {
-      backgroundColor: colors.tabActive,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: 18,
-      borderRadius: 12,
-      borderCurve: 'continuous',
-      gap: 8,
-    },
-    shopButtonText: {
-      fontSize: 18,
-      fontWeight: '700',
-      color: colors.primaryText,
     },
   });
 

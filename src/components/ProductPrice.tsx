@@ -1,63 +1,71 @@
+// The price line under a product everywhere: the price, then the old price crossed out.
 import React, { memo } from 'react';
-import { View, StyleSheet, StyleProp, TextStyle, ViewStyle } from 'react-native';
+import { View, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import { Text } from './AppText';
-import { Ionicons } from '@expo/vector-icons';
 import { Product } from '../types';
 import { getPriceDisplay } from '../utils/priceDisplay';
 
+/** Shown for a sale product that has no original price to cross out. */
+export const SALE_TEXT = 'Sale';
+
 interface ProductPriceProps {
   product: Product;
-  /** Text style of the current price; the original price and icon scale from its font size. */
-  textStyle: StyleProp<TextStyle>;
-  /** Color of the sale tag icon. */
-  iconColor: string;
-  /** Color of the crossed-out original price. */
-  originalColor: string;
-  /** Layout of the whole line (margins, fixed height). */
+  /** `large` is the bigger of the two text sizes of the Home grid. */
+  size?: 'large' | 'small';
+  color: string;
+  /** Color of the crossed-out original price, or of the word "Sale". */
+  secondaryColor: string;
   style?: StyleProp<ViewStyle>;
+  /** False inside a button that already reads the price out. */
+  announce?: boolean;
 }
 
 const ProductPrice = memo(function ProductPrice({
   product,
-  textStyle,
-  iconColor,
-  originalColor,
+  size = 'large',
+  color,
+  secondaryColor,
   style,
+  announce = true,
 }: ProductPriceProps) {
   const { current, original, onSale } = getPriceDisplay(product);
-  const fontSize = StyleSheet.flatten(textStyle)?.fontSize ?? 14;
-  const label = original ? `Price ${current}, original price ${original}` : `Price ${current}`;
+  const saleOnly = onSale && !original;
+  const label = [`Price ${current}`, original ? `original price ${original}` : null, saleOnly ? 'on sale' : null]
+    .filter(Boolean)
+    .join(', ');
+  const line = size === 'large' ? styles.largeLine : styles.smallLine;
 
   return (
-    <View style={[styles.row, style]}>
-      {onSale ? (
-        <View accessible accessibilityRole="image" accessibilityLabel="On sale">
-          <Ionicons name="pricetag" size={Math.round(fontSize * 0.85)} color={iconColor} />
-        </View>
-      ) : null}
-      <View style={styles.prices} accessible accessibilityLabel={label}>
-        <Text style={[textStyle, styles.current]} numberOfLines={1}>
-          {current}
+    // A long original price wraps to a second line; the current price is never cut.
+    <View
+      style={[styles.prices, style]}
+      accessible={announce}
+      accessibilityLabel={announce ? label : undefined}
+    >
+      {/* One line each: Android can otherwise measure a price that fits as two lines. */}
+      <Text numberOfLines={1} style={[line, styles.current, { color }]}>
+        {current}
+      </Text>
+      {original ? (
+        <Text numberOfLines={1} style={[line, styles.original, { color: secondaryColor }]}>
+          {original}
         </Text>
-        {original ? (
-          <Text
-            style={[textStyle, styles.original, { color: originalColor, fontSize: Math.round(fontSize * 0.8) }]}
-            numberOfLines={1}
-          >
-            {original}
-          </Text>
-        ) : null}
-      </View>
+      ) : null}
+      {saleOnly ? (
+        <Text numberOfLines={1} style={[line, { color: secondaryColor }]}>
+          {SALE_TEXT}
+        </Text>
+      ) : null}
     </View>
   );
 });
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%' },
-  prices: { flexDirection: 'row', alignItems: 'baseline', gap: 6, flexShrink: 1 },
-  // The line's margins and height belong to the row, not to the two texts in it.
-  current: { marginTop: 0, marginBottom: 0, height: undefined },
-  original: { fontWeight: '500', textDecorationLine: 'line-through', flexShrink: 1 },
+  prices: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 6, maxWidth: '100%' },
+  largeLine: { fontSize: 15, lineHeight: 20, includeFontPadding: false },
+  smallLine: { fontSize: 13, lineHeight: 18, includeFontPadding: false },
+  current: { fontWeight: '600' },
+  original: { textDecorationLine: 'line-through' },
 });
 
 export default ProductPrice;

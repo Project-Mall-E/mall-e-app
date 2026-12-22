@@ -54,4 +54,18 @@ describe('ProductFeed', () => {
     expect(onProductPress).not.toHaveBeenCalled();
     expect(await screen.findByLabelText('Remove from favorites')).toBeTruthy();
   });
+
+  it('shows each kind of price', async () => {
+    const onSale = { ...makeProduct(3), price: '$70', original_price: '$100', on_sale: true };
+    const noOriginal = { ...makeProduct(4), price: '$30', on_sale: true };
+    const plain = makeProduct(5);
+    await render(
+      <ProductFeed products={[onSale, noOriginal, plain]} onProductPress={jest.fn()} onTagPress={jest.fn()} />,
+      { wrapper: Wrapper },
+    );
+    expect(screen.getByLabelText('Price $70, original price $100')).toBeTruthy();
+    expect(screen.getByLabelText('Price $30, on sale')).toBeTruthy();
+    expect(screen.getByLabelText('Price $5.00')).toBeTruthy();
+    expect(screen.getAllByText('Sale')).toHaveLength(1);
+  });
 });

@@ -19,10 +19,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Product } from '../types';
-import { useTheme, darkColors } from '../context/ThemeContext';
+import { useTheme } from '../context/ThemeContext';
 import { useUser } from '../context/UserContext';
 import StoreFollowButton from './StoreFollowButton';
 import ProductPrice from './ProductPrice';
+import HeartButton from './HeartButton';
+import { FEED } from './feedLayout';
 import { formatTagLabel } from '../utils/searchFilters';
 
 export const SWIPE_HINT_KEY = 'explore_swipe_hint_seen';
@@ -137,14 +139,13 @@ const ProductCard: React.FC<{
           style={styles.gradient}
         />
         <Pressable style={productInfoStyle} onPress={onImagePress}>
-          <StoreFollowButton store={item.store} color="rgba(255,255,255,0.9)" />
+          <StoreFollowButton store={item.store} color="#FFF" />
           <Text style={styles.productName} numberOfLines={2}>{item.item_name}</Text>
           <ProductPrice
             product={item}
-            textStyle={styles.productPrice}
+            color="#FFF"
+            secondaryColor="rgba(255,255,255,0.8)"
             style={styles.productPriceLine}
-            iconColor="#FFF"
-            originalColor="rgba(255,255,255,0.75)"
           />
           {item.tags && item.tags.length > 0 ? (
             <View style={styles.tagsContainer}>
@@ -166,15 +167,9 @@ const ProductCard: React.FC<{
             </View>
           ) : null}
         </Pressable>
-        <Pressable
-          style={[styles.heartButton, { bottom: bottomInset }]}
-          onPress={onHeartPress}
-          accessibilityRole="button"
-          accessibilityLabel={favorite ? 'Remove from favorites' : 'Save to favorites'}
-          hitSlop={8}
-        >
-          <Ionicons name={favorite ? 'heart' : 'heart-outline'} size={28} color={favorite ? darkColors.primary : '#FFF'} />
-        </Pressable>
+        <View style={[styles.heart, { bottom: bottomInset }]}>
+          <HeartButton favorite={favorite} onPress={onHeartPress} onPhoto />
+        </View>
       </View>
     </View>
   );
@@ -302,6 +297,13 @@ const ProductFeed: React.FC<ProductFeedProps> = ({
   );
 };
 
+// Lifts white text off a light photo where the shade behind it is still thin.
+const TEXT_SHADOW = {
+  textShadowColor: 'rgba(0,0,0,0.6)',
+  textShadowOffset: { width: 0, height: 1 },
+  textShadowRadius: 3,
+};
+
 const styles = StyleSheet.create({
   container: { flex: 1 },
   slide: { position: 'relative' },
@@ -312,7 +314,7 @@ const styles = StyleSheet.create({
   pagination: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'center',
+    alignSelf: 'flex-start',
     gap: 6,
     marginTop: 12,
     backgroundColor: 'rgba(0,0,0,0.25)',
@@ -322,16 +324,8 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
   },
   paginationText: { color: '#FFF', fontSize: 12, fontWeight: '600' },
-  heartButton: {
-    position: 'absolute',
-    right: 16,
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+  // The button's 30 pt circle sits inside a 44 pt touch area; this puts the circle on the side margin.
+  heart: { position: 'absolute', right: FEED.sidePad - 7, width: 44, height: 44 },
   hint: {
     position: 'absolute',
     alignSelf: 'center',
@@ -344,10 +338,9 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   hintText: { color: '#FFF', fontSize: 14, fontWeight: '600' },
-  productInfo: { position: 'absolute', bottom: 0, left: 0, right: 80, paddingLeft: 20 },
-  productName: { fontSize: 22, fontWeight: '700', color: '#FFF', marginBottom: 6, lineHeight: 26 },
-  productPrice: { fontSize: 18, fontWeight: '700', color: '#FFF' },
-  productPriceLine: { marginBottom: 10 },
+  productInfo: { position: 'absolute', bottom: 0, left: 0, right: 64, paddingLeft: FEED.sidePad },
+  productName: { fontSize: 15, lineHeight: 20, color: '#FFF', ...TEXT_SHADOW },
+  productPriceLine: { marginBottom: 12 },
   tagsContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tag: { backgroundColor: 'rgba(255,255,255,0.2)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16 },
   tagText: { fontSize: 13, fontWeight: '600', color: '#FFF' },

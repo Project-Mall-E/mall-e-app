@@ -79,7 +79,7 @@ export default function CreateListModal({ visible, onClose, onCreate }: Props) {
             <Pressable
               style={[
                 styles.button,
-                { backgroundColor: colors.tabActive },
+                { backgroundColor: colors.primary },
                 !canCreate && styles.buttonDisabled,
               ]}
               onPress={handleCreate}
