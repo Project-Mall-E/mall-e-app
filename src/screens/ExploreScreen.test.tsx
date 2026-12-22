@@ -7,6 +7,7 @@ import { Providers, makeProduct } from '../testUtils';
 let mockFocused = true;
 let mockProducts: unknown[] = [];
 let mockLoading = false;
+let mockFailed = false;
 const mockUseExplore = jest.fn();
 const mockRefresh = jest.fn();
 const mockLoadMore = jest.fn();
@@ -18,7 +19,7 @@ jest.mock('@react-navigation/native', () => ({
 jest.mock('../hooks/useExploreProducts', () => ({
   useExploreProducts: (stores: string[]) => {
     mockUseExplore(stores);
-    return { products: mockProducts, loading: mockLoading, refreshing: false, loadMore: mockLoadMore, refresh: mockRefresh };
+    return { products: mockProducts, loading: mockLoading, failed: mockFailed, refreshing: false, loadMore: mockLoadMore, refresh: mockRefresh };
   },
 }));
 jest.mock('../components/FilterModal', () => {
@@ -104,5 +105,38 @@ describe('ExploreScreen feed', () => {
     mockLoading = true;
     await renderExplore();
     expect(screen.getByLabelText('Loading Mall-E')).toBeTruthy();
+  });
+});
+
+describe('ExploreScreen with no products', () => {
+  beforeEach(() => {
+    mockLoading = false;
+    mockFailed = false;
+    mockProducts = [];
+    jest.clearAllMocks();
+  });
+
+  it('says the load failed and loads again on Retry', async () => {
+    mockFailed = true;
+    await renderExplore();
+    expect(screen.getByText('Could not load Explore')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+    expect(mockRefresh).toHaveBeenCalled();
+  });
+
+  it('says the filter has no matches and clears it', async () => {
+    await renderExplore();
+    await fireEvent.press(screen.getByText('pick-store'));
+    expect(screen.getByText('No products match this filter')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Clear filter' }));
+    expect(mockUseExplore).toHaveBeenLastCalledWith([]);
+    expect(screen.queryByText('No products match this filter')).toBeNull();
+  });
+
+  it('offers a refresh when there is no filter and no product', async () => {
+    await renderExplore();
+    expect(screen.getByText('No products yet')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Refresh' }));
+    expect(mockRefresh).toHaveBeenCalled();
   });
 });

@@ -50,7 +50,7 @@ async function fetchBatch(states: StoreState[]) {
   const noAnswer = failed > 0 && answered === 0;
   // With no answer at all, stop asking; a refresh starts again.
   const hasMore = !noAnswer && next.some(state => !state.done);
-  return { next, products, hasMore, noAnswer };
+  return { next, products, hasMore, noAnswer, failed: failed > 0 };
 }
 
 /** Appends `batch`, mixed by store, without moving the rows already on screen. */
@@ -75,6 +75,9 @@ export const useExploreProducts = (selectedStores: string[]) => {
   const [refreshing, setRefreshing] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [hasMore, setHasMore] = useState(false);
+  const [failed, setFailed] = useState(false);
+  /** The stores asked by the last load that finished. */
+  const [settledKey, setSettledKey] = useState<string | null>(null);
   const statesRef = useRef<StoreState[]>([]);
   const busyRef = useRef(false);
   /** Bumped by every new first page so a request still in flight is dropped. */
@@ -131,6 +134,8 @@ export const useExploreProducts = (selectedStores: string[]) => {
         setHasMore(batch.hasMore);
       }
       refreshRef.current = false;
+      setFailed(batch.failed);
+      setSettledKey(targetsKey);
       setLoading(false);
       setRefreshing(false);
     })();
@@ -157,5 +162,15 @@ export const useExploreProducts = (selectedStores: string[]) => {
     if (stores.length === 0) void refetchStores();
   }, [stores.length, refetchStores]);
 
-  return { products, loading, refreshing, hasMore, loadMore, refresh };
+  return {
+    products,
+    // Also true right after a new filter, before its load starts, so no empty state flashes.
+    loading: loading || settledKey !== targetsKey,
+    /** A store request of the last first page failed. With an empty list, this is why it is empty. */
+    failed,
+    refreshing,
+    hasMore,
+    loadMore,
+    refresh,
+  };
 };

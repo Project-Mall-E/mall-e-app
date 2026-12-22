@@ -120,6 +120,52 @@ describe('useExploreProducts', () => {
     const { result } = await load();
     expect(result.current.products).toEqual([]);
     expect(result.current.hasMore).toBe(false);
+    expect(result.current.failed).toBe(true);
+  });
+
+  it('reports a failure when one store fails and the others have no products', async () => {
+    rpc.mockImplementation((_name: string, args: Args) =>
+      args.stores?.[0] === 'old'
+        ? Promise.resolve({ data: null, error: new Error('timeout') })
+        : Promise.resolve({ data: [], error: null })
+    );
+    const { result } = await load(['old', 'small']);
+    expect(result.current.products).toEqual([]);
+    expect(result.current.failed).toBe(true);
+  });
+
+  it('clears the failure when a retry gets an answer', async () => {
+    rpc.mockImplementation(() => Promise.resolve({ data: null, error: new Error('offline') }));
+    const { result } = await load();
+    rpc.mockImplementation((_name: string, args: Args) => answer(args));
+    await act(async () => result.current.refresh());
+    await waitFor(() => expect(result.current.refreshing).toBe(false));
+    expect(result.current.failed).toBe(false);
+    expect(result.current.products.length).toBeGreaterThan(0);
+  });
+
+  it('is loading from the first render of a new selection', async () => {
+    const seen: { selected: string; loading: boolean; count: number }[] = [];
+    const view = await renderHook(
+      (selected: string[]) => {
+        const value = useExploreProducts(selected);
+        seen.push({ selected: selected.join(), loading: value.loading, count: value.products.length });
+        return value;
+      },
+      { initialProps: ['nothing'] }
+    );
+    await waitFor(() => expect(view.result.current.loading).toBe(false));
+    seen.length = 0;
+    await view.rerender(['small']);
+    await waitFor(() => expect(view.result.current.loading).toBe(false));
+    // No render may look like a finished load with no products.
+    expect(seen.filter(r => !r.loading && r.count === 0)).toEqual([]);
+  });
+
+  it('does not stay loading when a filter of every store is cleared', async () => {
+    const view = await load(Object.keys(CATALOG));
+    await view.rerender([]);
+    expect(view.result.current.loading).toBe(false);
   });
 
   it('still shows products when the store list does not load', async () => {

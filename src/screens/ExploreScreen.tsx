@@ -10,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import ProductFeed from '../components/ProductFeed';
 import FilterModal from '../components/FilterModal';
 import LogoLoader from '../components/LogoLoader';
+import EmptyState from '../components/EmptyState';
 import { useExploreProducts } from '../hooks/useExploreProducts';
 import { useTheme } from '../context/ThemeContext';
 import { RootStackParamList, Product } from '../types';
@@ -29,7 +30,7 @@ const ExploreScreen = () => {
 
   const [showFilter, setShowFilter] = useState(false);
   const [selectedStores, setSelectedStores] = useState<string[]>([]);
-  const { products, loading, refreshing, loadMore, refresh } = useExploreProducts(selectedStores);
+  const { products, loading, failed, refreshing, loadMore, refresh } = useExploreProducts(selectedStores);
 
   const handleRefresh = useCallback(() => {
     setSelectedStores([]);
@@ -43,6 +44,32 @@ const ExploreScreen = () => {
   const handleProductPress = useCallback((product: Product) => {
     navigate('ProductDetail', { product });
   }, [navigate]);
+
+  const emptyState = failed ? (
+    <EmptyState
+      icon="cloud-offline-outline"
+      title="Could not load Explore"
+      hint="Check your connection and try again."
+      actionLabel="Retry"
+      onAction={refresh}
+    />
+  ) : selectedStores.length > 0 ? (
+    <EmptyState
+      icon="funnel-outline"
+      title="No products match this filter"
+      hint="Try other stores or clear the filter."
+      actionLabel="Clear filter"
+      onAction={() => setSelectedStores([])}
+    />
+  ) : (
+    <EmptyState
+      icon="bag-outline"
+      title="No products yet"
+      hint="Check again later."
+      actionLabel="Refresh"
+      onAction={refresh}
+    />
+  );
 
   const filterIconColor =
     selectedStores.length > 0 ? colors.primaryText : dark ? colors.inverseText : colors.text;
@@ -77,10 +104,14 @@ const ExploreScreen = () => {
       </View>
 
       <View style={[styles.feedContainer, { backgroundColor: colors.background }]}>
-        {loading && products.length === 0 ? (
-          <View style={styles.loader}>
-            <LogoLoader />
-          </View>
+        {products.length === 0 ? (
+          loading ? (
+            <View style={styles.loader}>
+              <LogoLoader />
+            </View>
+          ) : (
+            emptyState
+          )
         ) : (
           <ProductFeed
             products={products}
