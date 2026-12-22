@@ -222,7 +222,7 @@ const HomeScreen = () => {
           testID="home-filter-panel"
           style={[styles.panel, { top: headerMotion.height, backgroundColor: colors.background }]}
         >
-          <SearchFilterBar filters={filters} facets={facets} onChange={setFilters} />
+          <SearchFilterBar filters={filters} facets={facets} onChange={setFilters} hideChips />
         </Animated.View>
       ) : null}
       </View>

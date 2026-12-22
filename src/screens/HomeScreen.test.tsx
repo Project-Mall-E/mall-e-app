@@ -116,6 +116,20 @@ describe("HomeScreen profile defaults", () => {
     expect(screen.queryByLabelText("Reset to my profile")).toBeNull();
   });
 
+  it("shows each active filter as one chip while the filter panel is open", async () => {
+    mockProfile = mensProfile;
+    await render(<HomeScreen />, { wrapper: Providers });
+    await screen.findByText("Item 1");
+    expect(screen.getAllByLabelText("Men's, tap to remove")).toHaveLength(1);
+    await fireEvent.press(screen.getByLabelText("Filters"));
+    expect(screen.getByTestId("search-filter-bar")).toBeTruthy();
+    expect(screen.getAllByLabelText("Men's, tap to remove")).toHaveLength(1);
+    expect(screen.getAllByLabelText("AmericanEagle, tap to remove")).toHaveLength(1);
+    await fireEvent.press(screen.getByLabelText("Men's, tap to remove"));
+    expect(screen.queryByLabelText("Men's, tap to remove")).toBeNull();
+    expect(screen.getByTestId("search-filter-bar")).toBeTruthy();
+  });
+
   it("does not write a changed filter to the profile", async () => {
     mockProfile = mensProfile;
     await render(<HomeScreen />, { wrapper: Providers });

@@ -32,13 +32,15 @@ type Props = {
   /** True when the filters differ from the profile defaults. Shows "Reset to my profile" when `onReset` is also given. */
   modified?: boolean;
   onReset?: () => void;
+  /** Leaves out the row of active-filter chips, for a screen that already shows them. */
+  hideChips?: boolean;
 };
 
 function toggle(list: string[], value: string): string[] {
   return list.includes(value) ? list.filter(v => v !== value) : [...list, value];
 }
 
-const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChange, modified = false, onReset }: Props) {
+const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChange, modified = false, onReset, hideChips = false }: Props) {
   const { colors } = useTheme();
   const chips = filterChips(filters);
   const [open, setOpen] = useState<Group | null>(null);
@@ -164,7 +166,7 @@ const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChang
           </Pressable>
         ) : null}
       </ScrollView>
-      {chips.length > 0 || (modified && onReset) ? (
+      {!hideChips && (chips.length > 0 || (modified && onReset)) ? (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
