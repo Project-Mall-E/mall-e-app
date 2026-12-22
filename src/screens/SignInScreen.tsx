@@ -21,7 +21,9 @@ import type { AuthStackParamList } from '../types';
 
 type NavigationProp = NativeStackNavigationProp<AuthStackParamList>;
 
-const MIN_PASSWORD_LENGTH = 6;
+// Lower than the rule for new passwords on purpose: accounts made under the old
+// 6-character rule must still be able to sign in.
+const MIN_SIGN_IN_PASSWORD_LENGTH = 6;
 const LOGO_HEIGHT = 56;
 const FIELD_HEIGHT = 52;
 
@@ -48,8 +50,8 @@ export default function SignInScreen() {
       setError('Please enter your password.');
       return;
     }
-    if (password.length < MIN_PASSWORD_LENGTH) {
-      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+    if (password.length < MIN_SIGN_IN_PASSWORD_LENGTH) {
+      setError(`Password must be at least ${MIN_SIGN_IN_PASSWORD_LENGTH} characters.`);
       return;
     }
     setLoading(true);

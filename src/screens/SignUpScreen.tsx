@@ -15,12 +15,12 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
 import { validateEmail } from '../lib/emailValidation';
+import { MIN_PASSWORD_LENGTH } from '../lib/passwordValidation';
 import { useTheme } from '../context/ThemeContext';
 import type { AuthStackParamList } from '../types';
 
 type NavigationProp = NativeStackNavigationProp<AuthStackParamList>;
 
-const MIN_PASSWORD_LENGTH = 6;
 const MAX_USERNAME_LENGTH = 50;
 const MAX_NAME_LENGTH = 100;
 
@@ -126,7 +126,7 @@ export default function SignUpScreen() {
           />
           <TextInput
             style={s.input}
-            placeholder="Password (min 6 characters)"
+            placeholder={`Password (min ${MIN_PASSWORD_LENGTH} characters)`}
             placeholderTextColor={colors.textTertiary}
             value={password}
             onChangeText={setPassword}

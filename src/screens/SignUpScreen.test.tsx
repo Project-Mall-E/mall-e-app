@@ -12,7 +12,7 @@ jest.mock('react-native-safe-area-context', () => ({
 
 const fill = async (email: string) => {
   await fireEvent.changeText(screen.getByPlaceholderText('Email'), email);
-  await fireEvent.changeText(screen.getByPlaceholderText('Password (min 6 characters)'), 'secret-pass');
+  await fireEvent.changeText(screen.getByPlaceholderText('Password (min 8 characters)'), 'secret-pass');
   await fireEvent.press(screen.getByText('Sign up'));
 };
 
@@ -40,5 +40,25 @@ describe('SignUpScreen email check', () => {
   it('calls signUp for a valid email', async () => {
     await fill('sam@gmail.com');
     await waitFor(() => expect(mockSignUp).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('SignUpScreen password length', () => {
+  const submit = async (password: string) => {
+    await fireEvent.changeText(screen.getByPlaceholderText('Email'), 'sam@gmail.com');
+    await fireEvent.changeText(screen.getByPlaceholderText('Password (min 8 characters)'), password);
+    await fireEvent.press(screen.getByText('Sign up'));
+  };
+
+  it('rejects 7 characters and skips signUp', async () => {
+    await submit('seven77');
+    expect(screen.getByText('Password must be at least 8 characters.')).toBeTruthy();
+    expect(mockSignUp).not.toHaveBeenCalled();
+  });
+  it('accepts 8 characters', async () => {
+    await submit('eight888');
+    await waitFor(() =>
+      expect(mockSignUp).toHaveBeenCalledWith(expect.objectContaining({ password: 'eight888' })),
+    );
   });
 });

@@ -39,6 +39,13 @@ describe('SignInScreen', () => {
     expect(mockSignIn).not.toHaveBeenCalled();
   });
 
+  it('still signs in with an older 6-character password', async () => {
+    await fireEvent.changeText(screen.getByPlaceholderText('Email'), 'sam@example.com');
+    await fireEvent.changeText(screen.getByPlaceholderText('Password'), 'old666');
+    await fireEvent.press(screen.getByText('Sign in'));
+    await waitFor(() => expect(mockSignIn).toHaveBeenCalledTimes(1));
+  });
+
   it('shows the error box when sign in fails', async () => {
     mockSignIn.mockResolvedValue({ error: { message: 'Invalid login credentials' } });
     await fireEvent.changeText(screen.getByPlaceholderText('Email'), 'sam@example.com');
