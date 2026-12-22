@@ -1,55 +1,60 @@
 // src/screens/HomeScreen.tsx
-import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { View, StyleSheet, Animated, ActivityIndicator } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { View, StyleSheet, Animated, ActivityIndicator, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { Ionicons } from '@expo/vector-icons';
 import ProductGrid from '../components/ProductGrid';
-import Logo from '../components/Logo';
+import Logo, { logoWidth } from '../components/Logo';
 import EmptyState from '../components/EmptyState';
 import HomeFilterChips from '../components/HomeFilterChips';
+import HomeTabs from '../components/HomeTabs';
 import SearchFilterBar from '../components/SearchFilterBar';
 import SearchBar from '../components/SearchBar';
 import { useSupabaseProductSearch } from '../hooks/useSupabaseProductSearch';
-import { useProfileFilters } from '../hooks/useProfileFilters';
+import { useProfileFilters, filtersKey } from '../hooks/useProfileFilters';
 import { useUser } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
-import { EMPTY_FILTERS, hasActiveFilters } from '../utils/searchFilters';
+import { EMPTY_FILTERS, SearchFilters } from '../utils/searchFilters';
 import { describeFilters } from '../utils/filterChips';
+import { HomeTab, searchPlaceholder, tabFilters } from '../utils/homeTabs';
 import { RootStackParamList, Product } from '../types';
-import { HEADER_TOP_PAD, HEADER_TITLE_ROW_HEIGHT } from '../navigation/ScreenHeader';
 import {
-  CHIPS_ROW_HEIGHT,
+  collapseProgress,
+  headerHeights,
   COLLAPSE_RANGE,
-  HEADER_COLLAPSED_HEIGHT,
-  HEADER_FULL_HEIGHT,
+  HEADER_BORDER_WIDTH,
+  HEADER_ROW_HEIGHT,
   HEADER_SIDE_PAD,
-  LOGO_MARK_HEIGHT,
-  LOGO_MARK_WIDTH,
-  MARK_GAP,
-  SEARCH_TOP_COLLAPSED,
-  SEARCH_TOP_FULL,
+  ICON_SIZE,
+  ICON_TOUCH_SIZE,
+  WORDMARK_WIDTH,
 } from './homeHeaderMotion';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
-const SEARCH_FILTER_GAP = 8;
-const SEARCH_ROW_HEIGHT = 48;
+const WORDMARK_HEIGHT = WORDMARK_WIDTH / logoWidth('wordmark', 1);
+/** Pulls the icon buttons out so that the icons, not their touch areas, sit on the side margin. */
+const ICON_EDGE_PAD = HEADER_SIDE_PAD - (ICON_TOUCH_SIZE - ICON_SIZE) / 2;
 
 const HomeScreen = () => {
   const navigation = useNavigation<NavigationProp>();
   const { subscribedStores } = useUser();
   const { colors } = useTheme();
-  const { filters, isModified, setFilters, reset } = useProfileFilters();
+  const [tab, setTab] = useState<HomeTab>('new');
+  const toBase = useCallback((profile: SearchFilters) => tabFilters(tab, profile), [tab]);
+  const { filters, defaults, isModified, setFilters, reset } = useProfileFilters(toBase);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchFocus, setSearchFocus] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [collapsed, setCollapsed] = useState(false);
   const scrollY = useRef(new Animated.Value(0)).current;
 
   const queryActive = searchQuery.trim() !== '';
-  const followsNoStores = subscribedStores.length === 0;
-  // Following no stores and not picking one on Home keeps the "Follow a store" screen, with no search.
-  const showFollowPrompt = followsNoStores && filters.stores.length === 0 && !queryActive;
-
+  // "Your shops" has nothing to show until a store is followed or picked in the filter panel.
+  const showFollowPrompt = tab === 'shops' && subscribedStores.length === 0 && filters.stores.length === 0;
   const {
     data: products,
     loading,
@@ -62,31 +67,37 @@ const HomeScreen = () => {
     facets,
   } = useSupabaseProductSearch(searchQuery, filters, { browseAll: true, spread: true, enabled: !showFollowPrompt });
 
-  const range = [0, COLLAPSE_RANGE];
-  const headerMotion = useMemo(() => {
-    const between = (from: number, to: number) =>
-      scrollY.interpolate({ inputRange: range, outputRange: [from, to], extrapolate: 'clamp' });
-    return {
-      height: between(HEADER_FULL_HEIGHT, HEADER_COLLAPSED_HEIGHT),
-      wordmarkOpacity: scrollY.interpolate({
-        inputRange: [0, COLLAPSE_RANGE * 0.5],
+  const { full: fullHeight, collapsed: collapsedHeight } = headerHeights(isModified);
+  const headerMotion = useMemo(
+    () => ({
+      height: scrollY.interpolate({
+        inputRange: [0, COLLAPSE_RANGE],
+        outputRange: [fullHeight, collapsedHeight],
+        extrapolate: 'clamp',
+      }),
+      logoRowOpacity: scrollY.interpolate({
+        inputRange: [0, COLLAPSE_RANGE],
         outputRange: [1, 0],
         extrapolate: 'clamp',
       }),
-      markOpacity: scrollY.interpolate({
-        inputRange: [COLLAPSE_RANGE * 0.5, COLLAPSE_RANGE],
-        outputRange: [0, 1],
-        extrapolate: 'clamp',
-      }),
-      markTranslateX: between(-12, 0),
-      searchTop: between(SEARCH_TOP_FULL, SEARCH_TOP_COLLAPSED),
-      chipsTop: between(SEARCH_TOP_FULL + SEARCH_ROW_HEIGHT, SEARCH_TOP_COLLAPSED + SEARCH_ROW_HEIGHT),
-      searchLeft: between(HEADER_SIDE_PAD, HEADER_SIDE_PAD + LOGO_MARK_WIDTH + MARK_GAP),
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }),
+    [scrollY, fullHeight, collapsedHeight]
+  );
+
+  // A screen reader must not reach the logo row while it is out of sight.
+  useEffect(() => {
+    const id = scrollY.addListener(({ value }) => setCollapsed(collapseProgress(value) === 1));
+    return () => scrollY.removeListener(id);
   }, [scrollY]);
 
-  // The header's height and the search bar's width cannot use the native driver,
+  // Another tab, a new search and the follow message all put a new list at the top, so the whole
+  // header shows again. Without this, a screen too short to scroll would keep the logo row hidden.
+  useEffect(() => {
+    scrollY.setValue(0);
+    setCollapsed(false);
+  }, [tab, loading, showFollowPrompt, scrollY]);
+
+  // The header's height cannot use the native driver,
   // so the scroll event drives the JS thread. The header is small, so this stays smooth.
   const onScroll = useMemo(
     () =>
@@ -101,12 +112,15 @@ const HomeScreen = () => {
   }, [navigation]);
 
   const filtersText = describeFilters(filters);
+  // Clearing keeps what the tab is about: the followed stores, or sale products.
+  const cleared: SearchFilters = { ...EMPTY_FILTERS, stores: defaults.stores, onSale: defaults.onSale };
+  const canClear = filtersKey(filters) !== filtersKey(cleared);
 
   const emptyComponent = showFollowPrompt ? (
     <EmptyState
       icon="storefront-outline"
-      title="Follow a store to fill your Home"
-      hint="Home shows products from the stores you follow. Browse all stores to find some."
+      title="Follow a store to fill your shops"
+      hint="Your shops shows products from the stores you follow. Browse all stores to find some."
       actionLabel="Discover stores"
       onAction={goToSearch}
     />
@@ -123,20 +137,43 @@ const HomeScreen = () => {
       icon="search-outline"
       title={`No products match "${searchQuery.trim()}"`}
       hint={filtersText ? `Searching within ${filtersText}. Check the spelling or clear the filters.` : 'Check the spelling or try a different word.'}
-      actionLabel={hasActiveFilters(filters) ? 'Clear filters' : 'Clear search'}
-      onAction={hasActiveFilters(filters) ? () => setFilters(EMPTY_FILTERS) : () => setSearchQuery('')}
+      actionLabel={canClear ? 'Clear filters' : 'Clear search'}
+      onAction={canClear ? () => setFilters(cleared) : () => setSearchQuery('')}
     />
-  ) : hasActiveFilters(filters) ? (
+  ) : filtersText ? (
     <EmptyState
       icon="funnel-outline"
       title={`No products match ${filtersText}`}
-      hint="Try removing a filter."
-      actionLabel="Clear filters"
-      onAction={() => setFilters(EMPTY_FILTERS)}
+      hint={canClear ? 'Try removing a filter.' : 'Check again later.'}
+      actionLabel={canClear ? 'Clear filters' : undefined}
+      onAction={canClear ? () => setFilters(cleared) : undefined}
     />
   ) : undefined;
 
-  const handleTagPress = useCallback((tag: string) => setSearchQuery(tag), [setSearchQuery]);
+  const handleTagPress = useCallback((tag: string) => {
+    setSearchFocus(false);
+    setSearchOpen(true);
+    setSearchQuery(tag);
+    // The same tag again starts no new search, so bring the search field into view here.
+    scrollY.setValue(0);
+  }, [scrollY]);
+  const openSearch = useCallback(() => {
+    setSearchFocus(true);
+    setSearchOpen(true);
+  }, []);
+  const closeSearch = useCallback(() => {
+    setSearchQuery('');
+    setSearchOpen(false);
+  }, []);
+  // Each tab starts from its own filters, so changes made on the last one are dropped.
+  const selectTab = useCallback(
+    (next: HomeTab) => {
+      if (next === tab) return;
+      reset();
+      setTab(next);
+    },
+    [tab, reset]
+  );
   const togglePanel = useCallback(() => setPanelOpen(o => !o), []);
 
   const handleProductPress = useCallback((product: Product) => {
@@ -144,8 +181,25 @@ const HomeScreen = () => {
   }, [navigation]);
 
   // Takes the header's place at the top of the list so the first rows start below it.
-  const listHeaderSpacer = <View style={{ height: HEADER_FULL_HEIGHT }} />;
+  const listHeaderSpacer = <View style={{ height: fullHeight }} />;
 
+  const filtersIcon = (
+    <Pressable
+      onPress={togglePanel}
+      accessibilityRole="button"
+      accessibilityLabel="Filters"
+      accessibilityHint={isModified ? 'The filters are changed from your profile' : undefined}
+      accessibilityState={{ expanded: panelOpen }}
+      style={styles.iconButton}
+    >
+      <Ionicons name="options-outline" size={ICON_SIZE} color={panelOpen ? colors.tabActive : colors.text} />
+      {isModified ? (
+        <View testID="home-filter-dot" style={[styles.dot, { backgroundColor: colors.primary, borderColor: colors.background }]} />
+      ) : null}
+    </Pressable>
+  );
+
+  // The rows hang from the bottom edge, so the logo row slides out first as the header shrinks.
   const stickyHeader = (
     <Animated.View
       testID="home-sticky-header"
@@ -154,44 +208,52 @@ const HomeScreen = () => {
         { backgroundColor: colors.background, borderBottomColor: colors.border, height: headerMotion.height },
       ]}
     >
-      <Animated.View
-        pointerEvents="none"
-        style={[styles.wordmarkRow, { opacity: headerMotion.wordmarkOpacity }]}
-      >
-        <Logo variant="wordmark" height={28} />
-      </Animated.View>
-
-      <Animated.View
-        testID="home-header-mark"
-        pointerEvents="none"
-        style={[
-          styles.markSlot,
-          { opacity: headerMotion.markOpacity, transform: [{ translateX: headerMotion.markTranslateX }] },
-        ]}
-      >
-        <Logo variant="mark" height={LOGO_MARK_HEIGHT} />
-      </Animated.View>
-
-      <Animated.View
-        style={[
-          styles.searchRow,
-          { top: headerMotion.searchTop, left: headerMotion.searchLeft },
-        ]}
-      >
-        <SearchBar value={searchQuery} onChangeText={setSearchQuery} placeholder="Search your stores" />
-
-      </Animated.View>
-
-      <Animated.View style={[styles.chipsRow, { top: headerMotion.chipsTop }]}>
-        <HomeFilterChips
-          filters={filters}
-          modified={isModified}
-          panelOpen={panelOpen}
-          onChange={setFilters}
-          onReset={reset}
-          onTogglePanel={togglePanel}
-        />
-      </Animated.View>
+      <View style={styles.headerRows}>
+        <Animated.View
+          testID="home-logo-row"
+          accessibilityElementsHidden={collapsed}
+          importantForAccessibility={collapsed ? 'no-hide-descendants' : 'auto'}
+          style={[styles.logoRow, { opacity: headerMotion.logoRowOpacity }]}
+        >
+          {searchOpen ? (
+            <>
+              <View style={styles.searchField}>
+                <SearchBar
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  placeholder={searchPlaceholder(tab)}
+                  autoFocus={searchFocus}
+                />
+              </View>
+              <Pressable
+                onPress={closeSearch}
+                accessibilityRole="button"
+                accessibilityLabel="Close search"
+                style={styles.iconButton}
+              >
+                <Ionicons name="close" size={ICON_SIZE} color={colors.text} />
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <View style={styles.wordmark}>
+                <Logo variant="wordmark" height={WORDMARK_HEIGHT} />
+              </View>
+              <Pressable
+                onPress={openSearch}
+                accessibilityRole="button"
+                accessibilityLabel="Search"
+                style={styles.iconButton}
+              >
+                <Ionicons name="search" size={ICON_SIZE} color={colors.text} />
+              </Pressable>
+            </>
+          )}
+          {filtersIcon}
+        </Animated.View>
+        <HomeTabs selected={tab} onSelect={selectTab} />
+        {isModified ? <HomeFilterChips filters={filters} onChange={setFilters} onReset={reset} /> : null}
+      </View>
     </Animated.View>
   );
 
@@ -200,6 +262,7 @@ const HomeScreen = () => {
     <SafeAreaView testID="home-safe-area" style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <View testID="home-content" style={[styles.content, { backgroundColor: colors.surface }]}>
       <ProductGrid
+        key={tab}
         layout="feed"
         loading={loading}
         refreshing={refreshing}
@@ -210,7 +273,7 @@ const HomeScreen = () => {
         emptyComponent={emptyComponent}
         listHeaderComponent={listHeaderSpacer}
         onScroll={onScroll}
-        refreshOffset={HEADER_FULL_HEIGHT}
+        refreshOffset={fullHeight}
         onEndReached={loadMore}
         listFooterComponent={
           loadingMore ? <ActivityIndicator style={styles.pageSpinner} color={colors.tabActive} accessibilityLabel="Loading more" /> : null
@@ -243,30 +306,20 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     overflow: 'hidden',
-    borderBottomWidth: 1,
+    borderBottomWidth: HEADER_BORDER_WIDTH,
   },
-  wordmarkRow: {
-    position: 'absolute',
-    top: HEADER_TOP_PAD,
-    left: HEADER_SIDE_PAD,
-    right: HEADER_SIDE_PAD,
-    height: HEADER_TITLE_ROW_HEIGHT,
-    justifyContent: 'center',
-  },
-  markSlot: {
-    position: 'absolute',
-    left: HEADER_SIDE_PAD,
-    top: SEARCH_TOP_COLLAPSED + (SEARCH_ROW_HEIGHT - LOGO_MARK_HEIGHT) / 2,
-  },
-  searchRow: {
-    position: 'absolute',
-    right: HEADER_SIDE_PAD,
+  headerRows: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  logoRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: SEARCH_ROW_HEIGHT,
-    gap: SEARCH_FILTER_GAP,
+    height: HEADER_ROW_HEIGHT,
+    paddingLeft: HEADER_SIDE_PAD,
+    paddingRight: ICON_EDGE_PAD,
   },
-  chipsRow: { position: 'absolute', left: 0, right: 0, height: CHIPS_ROW_HEIGHT },
+  wordmark: { flex: 1, alignItems: 'flex-start' },
+  searchField: { flex: 1 },
+  iconButton: { width: ICON_TOUCH_SIZE, height: ICON_TOUCH_SIZE, alignItems: 'center', justifyContent: 'center' },
+  dot: { position: 'absolute', top: 8, right: 8, width: 10, height: 10, borderRadius: 5, borderWidth: 1.5 },
   panel: { position: 'absolute', left: 0, right: 0, paddingTop: 4 },
 });
 

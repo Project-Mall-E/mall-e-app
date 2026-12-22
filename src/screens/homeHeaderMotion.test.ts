@@ -1,11 +1,4 @@
-import {
-  collapseProgress,
-  COLLAPSE_RANGE,
-  HEADER_COLLAPSED_HEIGHT,
-  HEADER_COLLAPSED_SEARCH_HEIGHT,
-  CHIPS_ROW_HEIGHT,
-  HEADER_FULL_HEIGHT,
-} from "./homeHeaderMotion";
+import { collapseProgress, headerHeights, COLLAPSE_RANGE } from "./homeHeaderMotion";
 
 describe("collapseProgress", () => {
   it("is 0 at the top and for overscroll above it", () => {
@@ -19,9 +12,13 @@ describe("collapseProgress", () => {
     expect(collapseProgress(COLLAPSE_RANGE)).toBe(1);
     expect(collapseProgress(COLLAPSE_RANGE * 10)).toBe(1);
   });
-  it("collapsed search part is 56 px, the chips row stays, and the header is shorter than the full one", () => {
-    expect(HEADER_COLLAPSED_SEARCH_HEIGHT).toBe(56);
-    expect(HEADER_COLLAPSED_HEIGHT).toBe(56 + CHIPS_ROW_HEIGHT);
-    expect(HEADER_FULL_HEIGHT).toBeGreaterThan(HEADER_COLLAPSED_HEIGHT);
+});
+
+describe("headerHeights", () => {
+  it("hides only the 52 px logo row and keeps the tabs", () => {
+    expect(headerHeights(false)).toEqual({ full: 97, collapsed: 45 });
+  });
+  it("keeps the filter row when it shows", () => {
+    expect(headerHeights(true)).toEqual({ full: 141, collapsed: 89 });
   });
 });

@@ -1,30 +1,21 @@
-// Layout and scroll maths for the sticky Home header.
-import { HEADER_TOP_PAD, HEADER_TITLE_ROW_HEIGHT } from '../navigation/ScreenHeader';
-import { SEARCH_BAR_HEIGHT } from '../components/SearchBar';
-import { logoWidth } from '../components/Logo';
+// Layout and scroll maths for the slim Home header: a logo row, a tabs row and, when the
+// filters are changed, a row of active filters. Scrolling down hides the logo row only.
 
-export const SEARCH_GAP = 12;
-export const HEADER_BOTTOM_PAD = 12;
+export const HEADER_ROW_HEIGHT = 52;
+export const TABS_ROW_HEIGHT = 44;
+export const FILTER_ROW_HEIGHT = 44;
+export const HEADER_BORDER_WIDTH = 1;
 export const HEADER_SIDE_PAD = 16;
-export const LOGO_MARK_HEIGHT = 20;
-export const LOGO_MARK_WIDTH = logoWidth('mark', LOGO_MARK_HEIGHT);
-export const MARK_GAP = 10;
+export const WORDMARK_WIDTH = 104;
+export const ICON_TOUCH_SIZE = 44;
+export const ICON_SIZE = 24;
+/** Scroll distance (px) over which the logo row leaves. It moves with the list. */
+export const COLLAPSE_RANGE = HEADER_ROW_HEIGHT;
 
-/** Row of filter chips under the search row. It stays visible when the header collapses. */
-export const CHIPS_ROW_HEIGHT = 44;
-/** Full header: wordmark row, search row, then the chips row. */
-export const HEADER_FULL_HEIGHT =
-  HEADER_TOP_PAD + HEADER_TITLE_ROW_HEIGHT + SEARCH_GAP + SEARCH_BAR_HEIGHT + HEADER_BOTTOM_PAD + CHIPS_ROW_HEIGHT;
-/** Collapsed search part: the search row alone with 4 px above and below (56 px). */
-export const COLLAPSED_PAD = 4;
-export const HEADER_COLLAPSED_SEARCH_HEIGHT = SEARCH_BAR_HEIGHT + COLLAPSED_PAD * 2;
-/** Collapsed header: the search part plus the chips row. */
-export const HEADER_COLLAPSED_HEIGHT = HEADER_COLLAPSED_SEARCH_HEIGHT + CHIPS_ROW_HEIGHT;
-/** Search row top edge in each state. */
-export const SEARCH_TOP_FULL = HEADER_TOP_PAD + HEADER_TITLE_ROW_HEIGHT + SEARCH_GAP;
-export const SEARCH_TOP_COLLAPSED = COLLAPSED_PAD;
-/** Scroll distance (px) over which the header changes state. */
-export const COLLAPSE_RANGE = 60;
+export function headerHeights(filterRow: boolean): { full: number; collapsed: number } {
+  const collapsed = TABS_ROW_HEIGHT + (filterRow ? FILTER_ROW_HEIGHT : 0) + HEADER_BORDER_WIDTH;
+  return { full: HEADER_ROW_HEIGHT + collapsed, collapsed };
+}
 
 /** 0 at the top of the list, 1 once fully collapsed; clamped at both ends. */
 export function collapseProgress(scrollY: number): number {

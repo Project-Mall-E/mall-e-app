@@ -11,10 +11,14 @@ export function filtersKey(f: SearchFilters): string {
  * The filters a screen starts with (the shopping profile and the followed stores) plus the changes
  * the user makes on top. Changes live in memory for the session and never write to the profile.
  * `reset()` drops the changes. Without changes the filters follow the profile.
+ * `toBase` narrows or widens the profile filters for one view; keep its identity stable.
  */
-export function useProfileFilters() {
+export function useProfileFilters(toBase?: (profile: SearchFilters) => SearchFilters) {
   const { toSearchFilters } = useShoppingProfile();
-  const defaults = useMemo(() => toSearchFilters(), [toSearchFilters]);
+  const defaults = useMemo(
+    () => (toBase ? toBase(toSearchFilters()) : toSearchFilters()),
+    [toSearchFilters, toBase]
+  );
   const [changed, setChanged] = useState<SearchFilters | null>(null);
 
   const filters = changed ?? defaults;

@@ -61,15 +61,29 @@ afterEach(() => jest.restoreAllMocks());
 const productCalls = () => rpc.mock.calls.filter(c => c[0] === "search_catalog");
 const lastArgs = () => productCalls()[productCalls().length - 1][1];
 
-const mensProfile = { gender_preference: "mens", category_preferences: [], price_min: null, price_max: null, onboarded_at: "x" };
+function mensProfileValues() {
+  return { gender_preference: "mens", category_preferences: [] as string[], price_min: null, price_max: null as number | null, onboarded_at: "x" };
+}
+const mensProfile = mensProfileValues();
+
+const tab = (name: string) => screen.getByRole("tab", { name });
+const openShops = async () => {
+  await fireEvent.press(tab("Your shops"));
+};
 
 describe("HomeScreen header", () => {
-  it('shows the Mall-E logo in place of the text "Home"', async () => {
+  it("shows the logo, the icons and three tabs, with New in selected", async () => {
     await render(<HomeScreen />, { wrapper: Providers });
     expect(screen.getAllByLabelText("Mall-E").length).toBeGreaterThan(0);
-    expect(screen.queryByText("BETA")).toBeNull();
-    expect(screen.queryByText("Home")).toBeNull();
-    expect(screen.getByPlaceholderText("Search your stores")).toBeTruthy();
+    expect(screen.getByLabelText("Search")).toBeTruthy();
+    expect(screen.getByLabelText("Filters")).toBeTruthy();
+    expect(tab("New in").props.accessibilityState).toEqual({ selected: true });
+    expect(tab("Your shops").props.accessibilityState).toEqual({ selected: false });
+    expect(tab("On sale").props.accessibilityState).toEqual({ selected: false });
+    expect(screen.getByTestId("home-tab-underline-new")).toBeTruthy();
+    expect(screen.queryByPlaceholderText(/Search/)).toBeNull();
+    expect(screen.queryByTestId("home-filter-dot")).toBeNull();
+    expect(screen.queryByTestId("home-filter-chips")).toBeNull();
   });
 
   it("paints the status bar strip the header color and leaves the feed as it was", async () => {
@@ -80,82 +94,155 @@ describe("HomeScreen header", () => {
     expect(header.backgroundColor).toBe(lightColors.background);
   });
 
-  it("keeps the header outside the list and keeps search working", async () => {
+  it("opens a search field from the icon, and the close button clears it and brings back the logo", async () => {
     await render(<HomeScreen />, { wrapper: Providers });
-    expect(screen.getByTestId("home-sticky-header")).toBeTruthy();
-    expect(screen.getByTestId("home-header-mark")).toBeTruthy();
+    await screen.findByText("Item 1");
+    await fireEvent.press(screen.getByLabelText("Search"));
+    const field = screen.getByPlaceholderText("Search all stores");
+    expect(field.props.autoFocus).toBe(true);
+    expect(screen.queryByLabelText("Mall-E")).toBeNull();
+    await fireEvent.changeText(field, "shoes");
+    await waitFor(() => expect(lastArgs().q).toBe("shoes"));
+    await fireEvent.press(screen.getByLabelText("Close search"));
+    expect(screen.queryByPlaceholderText(/Search/)).toBeNull();
+    expect(screen.getByLabelText("Mall-E")).toBeTruthy();
+    await waitFor(() => expect(lastArgs().q).toBe(""));
+  });
+
+  it("hides the logo row when scrolled down, and shows it again on the follow message", async () => {
+    await AsyncStorage.setItem(
+      "@mall_e_user_data",
+      JSON.stringify({ subscribedStores: [], favorites: [], lists: [], favoritesNewestFirst: true })
+    );
+    await render(<HomeScreen />, { wrapper: Providers });
+    const hidden = () =>
+      screen.getByTestId("home-logo-row", { includeHiddenElements: true }).props.accessibilityElementsHidden;
     await fireEvent.scroll(await screen.findByText("Item 1"), { nativeEvent: { contentOffset: { y: 200 } } });
-    await fireEvent.changeText(screen.getByPlaceholderText("Search your stores"), "shoes");
-    expect(screen.getByPlaceholderText("Search your stores").props.value).toBe("shoes");
-    await fireEvent.press(screen.getAllByLabelText("Clear search")[0]);
-    expect(screen.getByPlaceholderText("Search your stores").props.value).toBe("");
+    expect(hidden()).toBe(true);
+    expect(tab("Your shops")).toBeTruthy();
+    await openShops();
+    expect(await screen.findByText("Discover stores")).toBeTruthy();
+    expect(hidden()).toBe(false);
+  });
+
+  it("names the scope of the tab in the search field", async () => {
+    await render(<HomeScreen />, { wrapper: Providers });
+    await fireEvent.press(screen.getByLabelText("Search"));
+    await openShops();
+    expect(screen.getByPlaceholderText("Search your shops")).toBeTruthy();
+    await fireEvent.press(tab("On sale"));
+    expect(screen.getByPlaceholderText("Search all stores")).toBeTruthy();
   });
 });
 
-describe("HomeScreen profile defaults", () => {
-  it("loads products with the gender and the followed stores from the profile", async () => {
-    mockProfile = { ...mensProfile, price_max: 80 };
+describe("HomeScreen tabs", () => {
+  const profile = { ...mensProfileValues(), price_max: 80, category_preferences: ["jeans"] };
+
+  it("sends the filters of each tab", async () => {
+    mockProfile = profile;
     await render(<HomeScreen />, { wrapper: Providers });
-    expect(await screen.findByText("Item 1")).toBeTruthy();
-    expect(lastArgs()).toEqual(
-      expect.objectContaining({ q: "", gender: "mens", stores: ["AmericanEagle"], price_max: 80 })
-    );
-    expect(screen.getByLabelText("Men's, tap to remove")).toBeTruthy();
-    expect(screen.getByLabelText("American Eagle, tap to remove")).toBeTruthy();
-    expect(screen.queryByLabelText("Reset to my profile")).toBeNull();
+    await screen.findByText("Item 1");
+    const shared = { gender: "mens", category: "jeans", price_max: 80 };
+    expect(lastArgs()).toEqual(expect.objectContaining({ ...shared, stores: null, only_on_sale: null }));
+    await openShops();
+    await waitFor(() => expect(lastArgs().stores).toEqual(["AmericanEagle"]));
+    expect(lastArgs()).toEqual(expect.objectContaining({ ...shared, only_on_sale: null }));
+    await fireEvent.press(tab("On sale"));
+    await waitFor(() => expect(lastArgs().only_on_sale).toBe(true));
+    expect(lastArgs()).toEqual(expect.objectContaining({ ...shared, stores: null }));
   });
 
-  it("shows no gender chip and sends no gender for a user without one", async () => {
+  it("starts a new tab with its own filters", async () => {
+    mockProfile = profile;
+    await render(<HomeScreen />, { wrapper: Providers });
+    await screen.findByText("Item 1");
+    await fireEvent.press(screen.getByLabelText("Filters"));
+    await fireEvent.press(screen.getByLabelText("Gender filter"));
+    await fireEvent.press(tab("On sale"));
+    await waitFor(() => expect(lastArgs().only_on_sale).toBe(true));
+    await fireEvent.press(screen.getByLabelText("Clear all filters"));
+    expect(screen.getByTestId("home-filter-dot")).toBeTruthy();
+    await openShops();
+    expect(screen.queryByTestId("home-filter-dot")).toBeNull();
+    await waitFor(() => expect(lastArgs().gender).toBe("mens"));
+  });
+
+  it("asks to follow a store on Your shops only", async () => {
+    await AsyncStorage.setItem(
+      "@mall_e_user_data",
+      JSON.stringify({ subscribedStores: [], favorites: [], lists: [], favoritesNewestFirst: true })
+    );
+    await render(<HomeScreen />, { wrapper: Providers });
+    expect(await screen.findByText("Item 1")).toBeTruthy();
+    expect(screen.queryByText("Discover stores")).toBeNull();
+    await openShops();
+    expect(await screen.findByText("Discover stores")).toBeTruthy();
+    const before = productCalls().length;
+    await fireEvent.press(screen.getByText("Discover stores"));
+    expect(mockNavigate).toHaveBeenCalledWith("Stores");
+    expect(productCalls()).toHaveLength(before);
+    await fireEvent.press(tab("On sale"));
+    expect(await screen.findByText("Item 1")).toBeTruthy();
+    expect(screen.queryByText("Discover stores")).toBeNull();
+  });
+});
+
+describe("HomeScreen filters", () => {
+  const changePrice = async () => {
+    await fireEvent.press(screen.getByLabelText("Filters"));
+    await fireEvent.press(screen.getByLabelText("Price filter"));
+    await fireEvent.press(screen.getByLabelText("Under $25"));
+  };
+
+  it("loads products with the gender from the profile and shows no filter row", async () => {
+    mockProfile = mensProfile;
+    await render(<HomeScreen />, { wrapper: Providers });
+    await screen.findByText("Item 1");
+    expect(lastArgs().gender).toBe("mens");
+    expect(screen.queryByTestId("home-filter-chips")).toBeNull();
+  });
+
+  it("sends no gender for a user without one", async () => {
     mockProfile = { ...mensProfile, gender_preference: null };
     await render(<HomeScreen />, { wrapper: Providers });
     await screen.findByText("Item 1");
     expect(lastArgs().gender).toBeNull();
-    expect(screen.queryByLabelText(/Men's|Women's/)).toBeNull();
   });
 
-  it("removing a chip searches again, offers a reset, and the reset restores the defaults", async () => {
-    mockProfile = mensProfile;
-    await render(<HomeScreen />, { wrapper: Providers });
-    await screen.findByText("Item 1");
-    await fireEvent.press(screen.getByLabelText("Men's, tap to remove"));
-    await waitFor(() => expect(lastArgs().gender).toBeNull());
-    expect(screen.queryByLabelText("Men's, tap to remove")).toBeNull();
-    await fireEvent.press(screen.getByLabelText("Reset to my profile"));
-    await waitFor(() => expect(lastArgs().gender).toBe("mens"));
-    expect(screen.getByLabelText("Men's, tap to remove")).toBeTruthy();
-    expect(screen.queryByLabelText("Reset to my profile")).toBeNull();
-  });
-
-  it("shows each active filter as one chip while the filter panel is open", async () => {
-    mockProfile = mensProfile;
-    await render(<HomeScreen />, { wrapper: Providers });
-    await screen.findByText("Item 1");
-    expect(screen.getAllByLabelText("Men's, tap to remove")).toHaveLength(1);
-    await fireEvent.press(screen.getByLabelText("Filters"));
-    expect(screen.getByTestId("search-filter-bar")).toBeTruthy();
-    expect(screen.getAllByLabelText("Men's, tap to remove")).toHaveLength(1);
-    expect(screen.getAllByLabelText("American Eagle, tap to remove")).toHaveLength(1);
-    await fireEvent.press(screen.getByLabelText("Men's, tap to remove"));
-    expect(screen.queryByLabelText("Men's, tap to remove")).toBeNull();
-    expect(screen.getByTestId("search-filter-bar")).toBeTruthy();
-  });
-
-  it("does not write a changed filter to the profile", async () => {
-    mockProfile = mensProfile;
-    await render(<HomeScreen />, { wrapper: Providers });
-    await screen.findByText("Item 1");
-    await fireEvent.press(screen.getByLabelText("Men's, tap to remove"));
-    await waitFor(() => expect(lastArgs().gender).toBeNull());
-    expect(supabase.from).not.toHaveBeenCalled();
-  });
-
-  it("opens the filter panel from the Filters button", async () => {
-    mockProfile = mensProfile;
+  it("opens the panel from the filter icon", async () => {
     await render(<HomeScreen />, { wrapper: Providers });
     await screen.findByText("Item 1");
     await fireEvent.press(screen.getByLabelText("Filters"));
     expect(screen.getByTestId("home-filter-panel")).toBeTruthy();
-    expect(screen.getByLabelText("Gender filter")).toBeTruthy();
+    expect(screen.queryByTestId("home-filter-dot")).toBeNull();
+    await fireEvent.press(screen.getByLabelText("Filters"));
+    expect(screen.queryByTestId("home-filter-panel")).toBeNull();
+  });
+
+  it("shows the dot and the row after a change, and Reset takes both away", async () => {
+    mockProfile = mensProfile;
+    await render(<HomeScreen />, { wrapper: Providers });
+    await screen.findByText("Item 1");
+    await changePrice();
+    await waitFor(() => expect(lastArgs().price_max).toBe(25));
+    expect(screen.getByTestId("home-filter-dot")).toBeTruthy();
+    expect(screen.getAllByLabelText("Men's, tap to remove")).toHaveLength(1);
+    expect(screen.getAllByLabelText("Under $25, tap to remove")).toHaveLength(1);
+    await fireEvent.press(screen.getByLabelText("Reset to my profile"));
+    await waitFor(() => expect(lastArgs().price_max).toBeNull());
+    expect(screen.queryByTestId("home-filter-dot")).toBeNull();
+    expect(screen.queryByTestId("home-filter-chips")).toBeNull();
+    expect(lastArgs().gender).toBe("mens");
+  });
+
+  it("removes a filter from its chip without writing to the profile", async () => {
+    mockProfile = mensProfile;
+    await render(<HomeScreen />, { wrapper: Providers });
+    await screen.findByText("Item 1");
+    await changePrice();
+    await fireEvent.press(screen.getByLabelText("Men's, tap to remove"));
+    await waitFor(() => expect(lastArgs().gender).toBeNull());
+    expect(supabase.from).not.toHaveBeenCalled();
   });
 });
 
@@ -164,12 +251,32 @@ describe("HomeScreen empty and error states", () => {
     mockProfile = mensProfile;
     mode = { products: [] };
     await render(<HomeScreen />, { wrapper: Providers });
+    expect(await screen.findByText("No products match Men's")).toBeTruthy();
+    mode = { products: [row(7)] };
+    await fireEvent.press(screen.getByText("Clear filters"));
+    expect(await screen.findByText("Item 7")).toBeTruthy();
+    expect(lastArgs().gender).toBeNull();
+  });
+
+  it("keeps the followed stores when it clears filters on Your shops", async () => {
+    mockProfile = mensProfile;
+    mode = { products: [] };
+    await render(<HomeScreen />, { wrapper: Providers });
+    await openShops();
     expect(await screen.findByText("No products match Men's, American Eagle")).toBeTruthy();
     mode = { products: [row(7)] };
     await fireEvent.press(screen.getByText("Clear filters"));
     expect(await screen.findByText("Item 7")).toBeTruthy();
     expect(lastArgs().gender).toBeNull();
-    expect(lastArgs().stores).toBeNull();
+    expect(lastArgs().stores).toEqual(["AmericanEagle"]);
+  });
+
+  it("offers no clear button when only the tab's own filter is active", async () => {
+    mode = { products: [] };
+    await render(<HomeScreen />, { wrapper: Providers });
+    await fireEvent.press(tab("On sale"));
+    expect(await screen.findByText("No products match On sale")).toBeTruthy();
+    expect(screen.queryByText("Clear filters")).toBeNull();
   });
 
   it("shows an error with Retry, and Retry loads again", async () => {
@@ -180,16 +287,5 @@ describe("HomeScreen empty and error states", () => {
     mode = { products: [row(3)] };
     await fireEvent.press(screen.getByText("Retry"));
     expect(await screen.findByText("Item 3")).toBeTruthy();
-  });
-
-  it("sends Discover stores to the Stores screen and makes no product request", async () => {
-    await AsyncStorage.setItem(
-      "@mall_e_user_data",
-      JSON.stringify({ subscribedStores: [], favorites: [], lists: [], favoritesNewestFirst: true })
-    );
-    await render(<HomeScreen />, { wrapper: Providers });
-    await fireEvent.press(await screen.findByText("Discover stores"));
-    expect(mockNavigate).toHaveBeenCalledWith("Stores");
-    expect(productCalls()).toHaveLength(0);
   });
 });

@@ -10,10 +10,12 @@ type SearchBarProps = {
   value: string;
   onChangeText: (text: string) => void;
   placeholder: string;
+  /** Opens the keyboard as soon as the field shows. */
+  autoFocus?: boolean;
 };
 
 /** The one search input used on Home and Search, so both look and behave the same. */
-export default function SearchBar({ value, onChangeText, placeholder }: SearchBarProps) {
+export default function SearchBar({ value, onChangeText, placeholder, autoFocus }: SearchBarProps) {
   const { colors, dark } = useTheme();
   const background = dark ? colors.surfaceRaised : colors.inputBg;
 
@@ -24,6 +26,7 @@ export default function SearchBar({ value, onChangeText, placeholder }: SearchBa
         style={[styles.input, { color: colors.inputText }]}
         placeholder={placeholder}
         value={value}
+        autoFocus={autoFocus}
         onChangeText={onChangeText}
         placeholderTextColor={colors.textSecondary}
         returnKeyType="search"
