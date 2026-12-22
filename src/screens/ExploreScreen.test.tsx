@@ -1,18 +1,32 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react-native';
+import { act, render, screen, fireEvent } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import ExploreScreen from './ExploreScreen';
 import { Providers, makeProduct } from '../testUtils';
 
 let mockFocused = true;
 let mockProducts: unknown[] = [];
+let mockLoading = false;
+const mockUseExplore = jest.fn();
+const mockRefresh = jest.fn();
+const mockLoadMore = jest.fn();
 
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn() }),
   useIsFocused: () => mockFocused,
 }));
-jest.mock('../hooks/useProducts', () => ({ useProducts: () => ({ products: mockProducts }) }));
-jest.mock('../components/FilterModal', () => () => null);
+jest.mock('../hooks/useExploreProducts', () => ({
+  useExploreProducts: (stores: string[]) => {
+    mockUseExplore(stores);
+    return { products: mockProducts, loading: mockLoading, refreshing: false, loadMore: mockLoadMore, refresh: mockRefresh };
+  },
+}));
+jest.mock('../components/FilterModal', () => {
+  const { Text } = jest.requireActual('react-native');
+  return function MockFilterModal({ onStoresChange }: { onStoresChange: (s: string[]) => void }) {
+    return <Text onPress={() => onStoresChange(['AmericanEagle'])}>pick-store</Text>;
+  };
+});
 jest.mock('expo-status-bar', () => {
   const { Text } = jest.requireActual('react-native');
   return { StatusBar: ({ style }: { style: string }) => <Text>status-bar-{style}</Text> };
@@ -56,5 +70,39 @@ describe('ExploreScreen status bar', () => {
     mockProducts = [];
     await renderExplore();
     expect(screen.queryByText('status-bar-light')).toBeNull();
+  });
+});
+
+describe('ExploreScreen feed', () => {
+  beforeEach(() => {
+    mockFocused = true;
+    mockLoading = false;
+    mockProducts = [makeProduct(1), makeProduct(2)];
+    jest.clearAllMocks();
+  });
+
+  it('gives the selected stores to the feed, which loads them from the database', async () => {
+    await renderExplore();
+    expect(mockUseExplore).toHaveBeenLastCalledWith([]);
+    await fireEvent.press(screen.getByText('pick-store'));
+    expect(mockUseExplore).toHaveBeenLastCalledWith(['AmericanEagle']);
+  });
+
+  it('loads more at the end of the list and clears the filter on refresh', async () => {
+    await renderExplore();
+    await fireEvent.press(screen.getByText('pick-store'));
+    const list = screen.getByTestId('explore-feed');
+    await fireEvent(list, 'endReached');
+    expect(mockLoadMore).toHaveBeenCalled();
+    await act(async () => list.props.refreshControl.props.onRefresh());
+    expect(mockRefresh).toHaveBeenCalled();
+    expect(mockUseExplore).toHaveBeenLastCalledWith([]);
+  });
+
+  it('shows the loader, not a blank screen, while the first products load', async () => {
+    mockProducts = [];
+    mockLoading = true;
+    await renderExplore();
+    expect(screen.getByLabelText('Loading Mall-E')).toBeTruthy();
   });
 });

@@ -42,6 +42,8 @@ interface ProductFeedProps {
   onTagPress: (tag: string) => void;
   onRefresh?: () => void;
   refreshing?: boolean;
+  /** Called a few pages before the last product. */
+  onEndReached?: () => void;
 }
 
 const ProductTagPill = memo(function ProductTagPill({
@@ -181,6 +183,7 @@ const ProductFeed: React.FC<ProductFeedProps> = ({
   onTagPress,
   onRefresh,
   refreshing,
+  onEndReached,
 }) => {
   const { dark, colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -252,6 +255,7 @@ const ProductFeed: React.FC<ProductFeedProps> = ({
     <View style={[styles.container, { backgroundColor: colors.background }]} onLayout={onLayoutContainer}>
       <FlatList
         ref={flatListRef}
+        testID="explore-feed"
         data={products}
         renderItem={renderProduct}
         keyExtractor={keyExtractor}
@@ -271,6 +275,8 @@ const ProductFeed: React.FC<ProductFeedProps> = ({
           index,
         })}
         refreshControl={refreshControl}
+        onEndReached={onEndReached}
+        onEndReachedThreshold={3}
         onScrollBeginDrag={dismissHint}
       />
       {/* Keeps the light status bar icons readable on a light photo. It sits over the

@@ -1,5 +1,5 @@
 // src/screens/ExploreScreen.tsx
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, StyleSheet, Pressable } from 'react-native';
 import { Text } from '../components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,8 +9,8 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import ProductFeed from '../components/ProductFeed';
 import FilterModal from '../components/FilterModal';
-import { useProducts } from '../hooks/useProducts';
-import { spreadByStore } from '../utils/discoveryFeed';
+import LogoLoader from '../components/LogoLoader';
+import { useExploreProducts } from '../hooks/useExploreProducts';
 import { useTheme } from '../context/ThemeContext';
 import { RootStackParamList, Product } from '../types';
 
@@ -23,22 +23,18 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
  */
 const ExploreScreen = () => {
   const { navigate } = useNavigation<NavigationProp>();
-  const { products } = useProducts();
   const { colors, dark } = useTheme();
   const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
 
   const [showFilter, setShowFilter] = useState(false);
   const [selectedStores, setSelectedStores] = useState<string[]>([]);
-  const [refreshing, setRefreshing] = useState(false);
-  const [shuffleKey, setShuffleKey] = useState(0);
+  const { products, loading, refreshing, loadMore, refresh } = useExploreProducts(selectedStores);
 
   const handleRefresh = useCallback(() => {
-    setRefreshing(true);
-    setShuffleKey(k => k + 1);
     setSelectedStores([]);
-    setTimeout(() => setRefreshing(false), 500);
-  }, []);
+    refresh();
+  }, [refresh]);
 
   const handleTagPress = useCallback((_tag: string) => {
     navigate('MainTabs', { screen: 'Search' });
@@ -48,14 +44,6 @@ const ExploreScreen = () => {
     navigate('ProductDetail', { product });
   }, [navigate]);
 
-  // Spread after the store filter so a filtered list still obeys the run limit.
-  // shuffleKey only forces a new order on refresh; the order itself is random.
-  const displayProducts = useMemo(() => {
-    const pool = selectedStores.length === 0 ? products : products.filter(p => selectedStores.includes(p.store));
-    return spreadByStore(pool);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [products, selectedStores, shuffleKey]);
-
   const filterIconColor =
     selectedStores.length > 0 ? colors.primaryText : dark ? colors.inverseText : colors.text;
 
@@ -63,7 +51,7 @@ const ExploreScreen = () => {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* The photos are shaded at the top, so the icons must be light in both themes.
           The tab stays mounted, so only ask for that while Explore is the screen on show. */}
-      {isFocused && displayProducts.length > 0 ? <StatusBar style="light" /> : null}
+      {isFocused && products.length > 0 ? <StatusBar style="light" /> : null}
       <View style={[styles.filterWrap, { top: insets.top + 12 }]} pointerEvents="box-none">
         <Pressable
           style={[
@@ -89,13 +77,20 @@ const ExploreScreen = () => {
       </View>
 
       <View style={[styles.feedContainer, { backgroundColor: colors.background }]}>
-        <ProductFeed
-          products={displayProducts}
-          onProductPress={handleProductPress}
-          onTagPress={handleTagPress}
-          onRefresh={handleRefresh}
-          refreshing={refreshing}
-        />
+        {loading && products.length === 0 ? (
+          <View style={styles.loader}>
+            <LogoLoader />
+          </View>
+        ) : (
+          <ProductFeed
+            products={products}
+            onProductPress={handleProductPress}
+            onTagPress={handleTagPress}
+            onRefresh={handleRefresh}
+            refreshing={refreshing}
+            onEndReached={loadMore}
+          />
+        )}
       </View>
 
       <FilterModal
@@ -113,6 +108,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   filterWrap: { position: 'absolute', right: 16, zIndex: 10 },
   feedContainer: { flex: 1 },
+  loader: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   filterButton: {
     width: 48,
     height: 48,
