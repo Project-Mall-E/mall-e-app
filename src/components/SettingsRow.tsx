@@ -30,12 +30,10 @@ export default function SettingsRow({
   const tint = destructive ? colors.error : colors.text;
   const content = (
     <>
-      <Ionicons name={icon} size={22} color={destructive ? colors.error : colors.tabActive} />
-      <Text style={[styles.label, { color: tint }]} numberOfLines={1}>
-        {label}
-      </Text>
+      <Ionicons name={icon} size={22} color={tint} />
+      <Text style={[styles.label, !value && styles.fill, { color: tint }]}>{label}</Text>
       {value ? (
-        <Text style={[styles.value, { color: colors.textSecondary }]} numberOfLines={1}>
+        <Text style={[styles.value, { color: colors.textSecondary }]} numberOfLines={3}>
           {value}
         </Text>
       ) : null}
@@ -63,7 +61,7 @@ export default function SettingsRow({
       style={({ pressed }) => [
         styles.row,
         { borderBottomColor: colors.border },
-        pressed && { backgroundColor: colors.surfaceRaised },
+        pressed && { backgroundColor: colors.surface },
         disabled && styles.disabled,
       ]}
       accessibilityRole="button"
@@ -81,11 +79,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    minHeight: 48,
-    paddingHorizontal: 16,
+    minHeight: 56,
+    paddingVertical: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  label: { flex: 1, fontSize: 16 },
-  value: { fontSize: 15, flexShrink: 1, maxWidth: '55%' },
+  label: { flexShrink: 1, fontSize: 16 },
+  fill: { flex: 1 },
+  // Takes what the label leaves, so a long value wraps and is not cut.
+  value: { flex: 1, fontSize: 15, textAlign: 'right' },
   disabled: { opacity: 0.5 },
 });

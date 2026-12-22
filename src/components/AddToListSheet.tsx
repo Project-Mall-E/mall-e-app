@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, Pressable, ScrollView, Modal } from 'react-native';
+import { View, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { Text } from './AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
 import CreateListModal from './CreateListModal';
+import { Sheet } from './Dialog';
 import EmptyState from './EmptyState';
 import { useUser } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
@@ -20,8 +21,8 @@ type Props = {
 export default function AddToListSheet({ product, visible, onClose }: Props) {
   const { lists, createList, addToList } = useUser();
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const [showCreate, setShowCreate] = useState(false);
+  const insets = useSafeAreaInsets();
 
   const addAndConfirm = (listId: string, listName: string) => {
     addToList(listId, product);
@@ -30,20 +31,9 @@ export default function AddToListSheet({ product, visible, onClose }: Props) {
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View
-          style={[styles.sheet, { backgroundColor: colors.surfaceRaised, paddingBottom: insets.bottom }]}
-        >
-          <View style={[styles.header, { borderBottomColor: colors.border }]}>
-            <Text style={[styles.title, { color: colors.text }]}>Add to List</Text>
-            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close">
-              <Ionicons name="close" size={28} color={colors.text} />
-            </Pressable>
-          </View>
-
+    <Sheet visible={visible} title="Add to List" onClose={onClose}>
           {lists.length === 0 ? (
-            <ScrollView>
+            <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom }}>
               <EmptyState
                 icon="list-outline"
                 title="No lists yet"
@@ -53,7 +43,7 @@ export default function AddToListSheet({ product, visible, onClose }: Props) {
               />
             </ScrollView>
           ) : (
-            <ScrollView style={styles.lists}>
+            <ScrollView style={styles.lists} contentContainerStyle={{ paddingBottom: insets.bottom + 12 }}>
               {lists.map(list => {
                 const added = list.products.some(p => p.item_link === product.item_link);
                 return (
@@ -67,7 +57,7 @@ export default function AddToListSheet({ product, visible, onClose }: Props) {
                     accessibilityState={{ disabled: added, selected: added }}
                   >
                     <View style={styles.rowContent}>
-                      <Ionicons name="list" size={24} color={colors.tabActive} />
+                      <Ionicons name="list" size={22} color={colors.text} />
                       <Text style={[styles.rowName, { color: colors.text }]} numberOfLines={2}>
                         {list.name}
                       </Text>
@@ -87,48 +77,26 @@ export default function AddToListSheet({ product, visible, onClose }: Props) {
               })}
             </ScrollView>
           )}
-        </View>
-      </View>
 
       <CreateListModal
         visible={showCreate}
         onClose={() => setShowCreate(false)}
         onCreate={name => addAndConfirm(createList(name), name)}
       />
-    </Modal>
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    borderCurve: 'continuous',
-    paddingTop: 20,
-    maxHeight: '70%',
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-  },
-  title: { fontSize: 20, fontWeight: '700' },
-  lists: { padding: 20 },
+  lists: { flexGrow: 0, paddingHorizontal: 20 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
+    minHeight: 56,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   rowContent: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   rowName: { flexShrink: 1, fontSize: 16, fontWeight: '600' },

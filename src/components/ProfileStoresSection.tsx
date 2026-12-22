@@ -6,6 +6,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import EmptyState from "./EmptyState";
+import StoreRow from "./StoreRow";
+import { FEED } from "./feedLayout";
 import { useUser } from "../context/UserContext";
 import { useTheme } from "../context/ThemeContext";
 import { RootStackParamList } from "../types";
@@ -48,42 +50,27 @@ export default function ProfileStoresSection() {
 
   return (
     <ScrollView contentContainerStyle={s.list}>
-      <Pressable
-        style={s.browseRow}
-        onPress={() => navigation.navigate("Stores")}
-        accessibilityRole="button"
-        accessibilityLabel="Browse all stores"
-      >
-        <Ionicons name="storefront-outline" size={20} color={colors.text} />
-        <Text style={s.browseText}>Browse all stores</Text>
-        <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
-      </Pressable>
+      <View style={s.browseWrap}>
+        <Pressable
+          style={({ pressed }) => [s.browseRow, pressed && s.pressed]}
+          onPress={() => navigation.navigate("Stores")}
+          accessibilityRole="button"
+          accessibilityLabel="Browse all stores"
+        >
+          <Ionicons name="storefront-outline" size={22} color={colors.text} />
+          <Text style={s.browseText}>Browse all stores</Text>
+          <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
+        </Pressable>
+      </View>
       {shown.map((store) => {
         const following = subscribedStores.includes(store);
         return (
-          <View key={store} style={s.row}>
-            <View style={s.avatar}>
-              <Text style={s.avatarText}>{formatStoreName(store).charAt(0)}</Text>
-            </View>
-            <Text style={s.name} numberOfLines={1}>
-              {formatStoreName(store)}
-            </Text>
-            <Pressable
-              style={[s.followingButton, !following && s.followButton]}
-              onPress={() => handlePress(store, following)}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              accessibilityRole="button"
-              accessibilityLabel={
-                following
-                  ? `Following ${formatStoreName(store)}. Tap to unfollow.`
-                  : `Follow ${formatStoreName(store)}`
-              }
-            >
-              <Text style={[s.followingText, !following && s.followText]}>
-                {following ? "Following" : "Follow"}
-              </Text>
-            </Pressable>
-          </View>
+          <StoreRow
+            key={store}
+            name={formatStoreName(store)}
+            following={following}
+            onToggle={() => handlePress(store, following)}
+          />
         );
       })}
     </ScrollView>
@@ -92,48 +79,17 @@ export default function ProfileStoresSection() {
 
 function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   return StyleSheet.create({
-    list: { padding: 16, gap: 12 },
+    list: { paddingBottom: 16 },
+    browseWrap: { paddingHorizontal: FEED.sidePad },
     browseRow: {
       flexDirection: "row",
       alignItems: "center",
       gap: 12,
-      minHeight: 48,
-      paddingHorizontal: 12,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: colors.border,
+      minHeight: 56,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
     },
     browseText: { flex: 1, color: colors.text, fontSize: 16, fontWeight: "600" },
-    row: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-      padding: 12,
-      borderRadius: 12,
-      backgroundColor: colors.surface,
-    },
-    avatar: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: colors.tabActive,
-    },
-    avatarText: { color: colors.primaryText, fontSize: 18, fontWeight: "700" },
-    name: { flex: 1, color: colors.text, fontSize: 16, fontWeight: "600" },
-    followingButton: {
-      paddingVertical: 8,
-      paddingHorizontal: 14,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    followingText: { color: colors.text, fontSize: 14, fontWeight: "600" },
-    followButton: {
-      backgroundColor: colors.tabActive,
-      borderColor: colors.tabActive,
-    },
-    followText: { color: colors.primaryText },
+    pressed: { opacity: 0.7 },
   });
 }

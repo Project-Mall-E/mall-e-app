@@ -5,12 +5,13 @@ import {
   StyleSheet,
   Pressable,
   ScrollView,
-  Modal,
   Switch,
 } from 'react-native';
 import { Text } from './AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Sheet } from './Dialog';
+import { PrimaryButton } from './Form';
 import { useUser } from '../context/UserContext';
 import { useStores } from '../hooks/useStores';
 import { useTheme } from '../context/ThemeContext';
@@ -71,21 +72,7 @@ const FilterModal: React.FC<FilterModalProps> = ({
     : `${matchCount} of ${displayStores.length} stores selected`;
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <View style={s.overlay}>
-        <View style={s.container}>
-          <View style={s.header}>
-            <Text style={s.title}>Filter Stores</Text>
-            <Pressable onPress={onClose} style={s.closeButton}>
-              <Ionicons name="close" size={28} color={colors.text} />
-            </Pressable>
-          </View>
-
+    <Sheet visible={visible} title="Filter Stores" onClose={onClose}>
           {!showSubscribedOnly && (
             <View style={s.filterSection}>
               <View style={s.filterRow}>
@@ -148,52 +135,18 @@ const FilterModal: React.FC<FilterModalProps> = ({
             })}
           </ScrollView>
 
-          <Pressable
-            style={[s.applyButton, { marginBottom: 16 + insets.bottom }]}
-            onPress={onClose}
-          >
-            <Text style={s.applyButtonText}>
-              Apply {selectedStores.length > 0 ? `(${selectedStores.length})` : ''}
-            </Text>
-          </Pressable>
-        </View>
-      </View>
-    </Modal>
+          <View style={[s.apply, { marginBottom: 16 + insets.bottom }]}>
+            <PrimaryButton
+              label={selectedStores.length > 0 ? `Apply (${selectedStores.length})` : 'Apply'}
+              onPress={onClose}
+            />
+          </View>
+    </Sheet>
   );
 };
 
 const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').useTheme>['colors']) =>
   StyleSheet.create({
-    overlay: {
-      flex: 1,
-      backgroundColor: 'rgba(0, 0, 0, 0.5)',
-      justifyContent: 'flex-end',
-    },
-    container: {
-      backgroundColor: colors.surfaceRaised,
-      borderTopLeftRadius: 16,
-      borderTopRightRadius: 16,
-      borderCurve: 'continuous',
-      maxHeight: '80%',
-    },
-    header: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      paddingHorizontal: 16,
-      paddingTop: 16,
-      paddingBottom: 12,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.border,
-    },
-    title: {
-      fontSize: 20,
-      fontWeight: '600',
-      color: colors.text,
-    },
-    closeButton: {
-      padding: 4,
-    },
     filterSection: {
       paddingHorizontal: 16,
       paddingVertical: 16,
@@ -230,7 +183,8 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
     actionButton: {
       paddingHorizontal: 16,
       paddingVertical: 10,
-      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
       borderRadius: 18,
       borderCurve: 'continuous',
       alignItems: 'center',
@@ -241,7 +195,8 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
       color: colors.primary,
     },
     storesList: {
-      maxHeight: 400,
+      flexGrow: 0,
+      flexShrink: 1,
     },
     storeItem: {
       flexDirection: 'row',
@@ -284,19 +239,9 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
       backgroundColor: colors.primary,
       borderColor: colors.primary,
     },
-    applyButton: {
-      backgroundColor: colors.primary,
-      marginHorizontal: 16,
-      marginVertical: 16,
-      paddingVertical: 14,
-      borderRadius: 24,
-      borderCurve: 'continuous',
-      alignItems: 'center',
-    },
-    applyButtonText: {
-      fontSize: 16,
-      fontWeight: '600',
-      color: colors.primaryText,
+    apply: {
+      paddingHorizontal: 16,
+      paddingTop: 16,
     },
   });
 

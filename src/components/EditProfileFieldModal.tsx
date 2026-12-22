@@ -1,17 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  View,
-  StyleSheet,
-  Pressable,
-  ActivityIndicator,
-  Modal,
-  KeyboardAvoidingView,
-  ScrollView,
-  Platform,
-} from 'react-native';
-import { Text, TextInput } from './AppText';
+import { Dialog } from './Dialog';
+import { ErrorBox, PrimaryButton, SecondaryButton, TextField } from './Form';
 import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
 
 export const MAX_USERNAME_LENGTH = 50;
@@ -28,7 +18,6 @@ interface Props {
 /** A small dialog that edits one part of the profile: the name, or the username. */
 export default function EditProfileFieldModal({ visible, field, onClose }: Props) {
   const { user, profile, refreshProfile } = useAuth();
-  const { colors } = useTheme();
   const [username, setUsername] = useState(profile?.username ?? '');
   const [firstName, setFirstName] = useState(profile?.first_name ?? '');
   const [lastName, setLastName] = useState(profile?.last_name ?? '');
@@ -114,134 +103,50 @@ export default function EditProfileFieldModal({ visible, field, onClose }: Props
     }
   };
 
-  const s = styles(colors);
-  const inputStyle = [s.input, { backgroundColor: colors.inputBg, color: colors.inputText }];
   const saveOff = saving || !profile || !changed;
   const title = field === 'username' ? 'Edit username' : 'Edit name';
+  const close = () => {
+    if (!saving) onClose();
+  };
   return (
-    <Modal
+    <Dialog
       visible={visible}
-      animationType="fade"
-      transparent
-      onRequestClose={() => !saving && onClose()}
+      title={title}
+      onRequestClose={close}
+      buttons={[
+        <SecondaryButton key="cancel" label="Cancel" onPress={close} disabled={saving} />,
+        <PrimaryButton key="save" label="Save" onPress={handleSave} disabled={saveOff} loading={saving} />,
+      ]}
     >
-      <KeyboardAvoidingView
-        style={s.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView
-          style={[s.dialog, { backgroundColor: colors.background }]}
-          contentContainerStyle={s.dialogContent}
-          keyboardShouldPersistTaps="handled"
-          bounces={false}
-        >
-          <Text style={[s.title, { color: colors.text }]} accessibilityRole="header">
-            {title}
-          </Text>
-          {error ? (
-            <View style={s.errorBox} accessibilityRole="alert">
-              <Text style={s.errorText}>{error}</Text>
-            </View>
-          ) : null}
-          {field === 'username' ? (
-            <TextInput
-              style={inputStyle}
-              placeholder="Username"
-              placeholderTextColor={colors.textTertiary}
-              value={username}
-              onChangeText={edit('username', setUsername)}
-              autoCapitalize="none"
-              autoCorrect={false}
-              editable={!saving}
-              accessibilityLabel="Username"
-            />
-          ) : (
-            <>
-              <TextInput
-                style={inputStyle}
-                placeholder="First name"
-                placeholderTextColor={colors.textTertiary}
-                value={firstName}
-                onChangeText={edit('firstName', setFirstName)}
-                editable={!saving}
-                accessibilityLabel="First name"
-              />
-              <TextInput
-                style={inputStyle}
-                placeholder="Last name"
-                placeholderTextColor={colors.textTertiary}
-                value={lastName}
-                onChangeText={edit('lastName', setLastName)}
-                editable={!saving}
-                accessibilityLabel="Last name"
-              />
-            </>
-          )}
-          <View style={s.actions}>
-            <Pressable
-              style={s.cancelButton}
-              onPress={() => !saving && onClose()}
-              disabled={saving}
-              accessibilityRole="button"
-              accessibilityLabel="Cancel"
-            >
-              <Text style={[s.cancelText, { color: colors.text }]}>Cancel</Text>
-            </Pressable>
-            <Pressable
-              style={[s.saveButton, saveOff && s.buttonDisabled]}
-              onPress={handleSave}
-              disabled={saveOff}
-              accessibilityRole="button"
-              accessibilityLabel="Save"
-              accessibilityState={{ disabled: saveOff }}
-            >
-              {saving ? (
-                <ActivityIndicator color={colors.primaryText} />
-              ) : (
-                <Text style={s.saveButtonText}>Save</Text>
-              )}
-            </Pressable>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </Modal>
+      {error ? <ErrorBox message={error} /> : null}
+      {field === 'username' ? (
+        <TextField
+          placeholder="Username"
+          value={username}
+          onChangeText={edit('username', setUsername)}
+          autoCapitalize="none"
+          autoCorrect={false}
+          editable={!saving}
+          accessibilityLabel="Username"
+        />
+      ) : (
+        <>
+          <TextField
+            placeholder="First name"
+            value={firstName}
+            onChangeText={edit('firstName', setFirstName)}
+            editable={!saving}
+            accessibilityLabel="First name"
+          />
+          <TextField
+            placeholder="Last name"
+            value={lastName}
+            onChangeText={edit('lastName', setLastName)}
+            editable={!saving}
+            accessibilityLabel="Last name"
+          />
+        </>
+      )}
+    </Dialog>
   );
 }
-
-const styles = (colors: ReturnType<typeof useTheme>['colors']) =>
-  StyleSheet.create({
-    backdrop: {
-      flex: 1,
-      justifyContent: 'center',
-      padding: 24,
-      backgroundColor: 'rgba(0,0,0,0.5)',
-    },
-    dialog: { borderRadius: 16, flexGrow: 0 },
-    dialogContent: { padding: 20, gap: 14 },
-    title: { fontSize: 20, fontWeight: '700' },
-    errorBox: { backgroundColor: colors.errorBg, padding: 12, borderRadius: 12 },
-    errorText: { color: colors.error, fontSize: 14 },
-    input: { padding: 14, borderRadius: 12, fontSize: 16 },
-    actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12, marginTop: 4 },
-    cancelButton: {
-      minHeight: 48,
-      paddingHorizontal: 20,
-      borderRadius: 12,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    cancelText: { fontSize: 16, fontWeight: '600' },
-    saveButton: {
-      minHeight: 48,
-      minWidth: 96,
-      paddingHorizontal: 20,
-      backgroundColor: colors.tabActive,
-      borderRadius: 12,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    saveButtonText: { color: colors.primaryText, fontSize: 16, fontWeight: '600' },
-    buttonDisabled: { opacity: 0.5 },
-  });

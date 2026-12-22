@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Modal, View, Pressable, ScrollView, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { Text } from './AppText';
-import { Ionicons } from '@expo/vector-icons';
+import { Dialog, DialogOption } from './Dialog';
+import { ErrorBox, PrimaryButton, SecondaryButton } from './Form';
 import { useTheme } from '../context/ThemeContext';
 import { useShoppingProfile } from '../hooks/useShoppingProfile';
 import { useProfileFacets } from '../hooks/useProfileFacets';
@@ -79,19 +80,6 @@ export default function ShoppingProfileModal({ visible, field, onClose }: Props)
     if (!saving) onClose();
   };
 
-  const Option = ({ label, selected, multi, onPress }: { label: string; selected: boolean; multi?: boolean; onPress: () => void }) => (
-    <Pressable
-      style={styles.option}
-      onPress={onPress}
-      accessibilityRole={multi ? 'checkbox' : 'radio'}
-      accessibilityLabel={label}
-      accessibilityState={multi ? { checked: selected } : { selected }}
-    >
-      <Text style={[styles.optionText, { color: colors.text }]}>{label}</Text>
-      {selected ? <Ionicons name="checkmark" size={22} color={colors.tabActive} /> : null}
-    </Pressable>
-  );
-
   // Saved picks stay listed even when the facets no longer return them, so they can be cleared.
   const categoryOptions = [
     ...categories,
@@ -103,26 +91,21 @@ export default function ShoppingProfileModal({ visible, field, onClose }: Props)
     body = (
       <>
         {genders.map((g) => (
-          <Option key={g.value} label={genderLabel(g.value)} selected={gender === g.value} onPress={() => setGender(g.value)} />
+          <DialogOption key={g.value} label={genderLabel(g.value)} selected={gender === g.value} onPress={() => setGender(g.value)} />
         ))}
-        <Option label="Show me everything" selected={gender === null} onPress={() => setGender(null)} />
+        <DialogOption label="Show me everything" selected={gender === null} onPress={() => setGender(null)} />
       </>
     );
   } else if (field === 'categories') {
     body = loading ? (
       <ActivityIndicator style={styles.loading} color={colors.tabActive} accessibilityLabel="Loading categories" />
     ) : facetError ? (
-      <View style={styles.loading}>
-        <Text style={{ color: colors.textSecondary, fontSize: 15 }}>Could not load categories.</Text>
-        <Pressable onPress={retry} style={styles.action} accessibilityRole="button" accessibilityLabel="Retry">
-          <Text style={{ color: colors.tabActive, fontSize: 16, fontWeight: '700' }}>Retry</Text>
-        </Pressable>
-      </View>
+      <ErrorBox message="Could not load categories." onRetry={retry} />
     ) : categoryOptions.length === 0 ? (
-      <Text style={[styles.loading, { color: colors.textSecondary, fontSize: 15 }]}>No categories are available yet.</Text>
+      <Text style={{ color: colors.textSecondary, fontSize: 16 }}>No categories are available yet.</Text>
     ) : (
         categoryOptions.map((c) => (
-          <Option
+          <DialogOption
             key={c.value}
             multi
             label={formatFacetValue(c.value)}
@@ -134,67 +117,33 @@ export default function ShoppingProfileModal({ visible, field, onClose }: Props)
   } else {
     body = (
       <>
-        {unmatched ? <Option label={priceLabel(priceMin, priceMax)} selected={band === -2} onPress={() => setBand(-2)} /> : null}
-        <Option label="Any price" selected={band === -1} onPress={() => setBand(-1)} />
+        {unmatched ? <DialogOption label={priceLabel(priceMin, priceMax)} selected={band === -2} onPress={() => setBand(-2)} /> : null}
+        <DialogOption label="Any price" selected={band === -1} onPress={() => setBand(-1)} />
         {PRICE_BANDS.map((b, i) => (
-          <Option key={b.label} label={b.label} selected={band === i} onPress={() => setBand(i)} />
+          <DialogOption key={b.label} label={b.label} selected={band === i} onPress={() => setBand(i)} />
         ))}
       </>
     );
   }
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
-      <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityRole="button" accessibilityLabel="Close editor" />
-        <View style={[styles.card, { backgroundColor: colors.surfaceRaised }]}>
-          <Text style={[styles.title, { color: colors.text }]}>{TITLES[field]}</Text>
-          <ScrollView style={styles.list}>{body}</ScrollView>
-          {error ? (
-            <Text style={[styles.error, { color: colors.error }]} accessibilityRole="alert">
-              {error}
-            </Text>
-          ) : null}
-          <View style={styles.actions}>
-            <Pressable onPress={close} disabled={saving} style={styles.action} accessibilityRole="button" accessibilityLabel="Cancel">
-              <Text style={{ color: colors.textSecondary, fontSize: 16 }}>Cancel</Text>
-            </Pressable>
-            <Pressable
-              onPress={save}
-              disabled={saving}
-              style={styles.action}
-              accessibilityRole="button"
-              accessibilityLabel="Save"
-              accessibilityState={{ disabled: saving }}
-            >
-              {saving ? (
-                <ActivityIndicator color={colors.tabActive} />
-              ) : (
-                <Text style={{ color: colors.tabActive, fontSize: 16, fontWeight: '700' }}>Save</Text>
-              )}
-            </Pressable>
-          </View>
-        </View>
-      </View>
-    </Modal>
+    <Dialog
+      visible={visible}
+      title={TITLES[field]}
+      onRequestClose={close}
+      backdropLabel="Close editor"
+      buttons={[
+        <SecondaryButton key="cancel" label="Cancel" onPress={close} disabled={saving} />,
+        <PrimaryButton key="save" label="Save" onPress={save} loading={saving} />,
+      ]}
+    >
+      {/* The rows sit flush; the dialog's own spacing goes between the list and the error. */}
+      <View>{body}</View>
+      {error ? <ErrorBox message={error} /> : null}
+    </Dialog>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 32 },
-  card: { borderRadius: 16, paddingVertical: 8, maxHeight: '80%' },
-  title: { fontSize: 17, fontWeight: '700', paddingHorizontal: 20, paddingVertical: 12 },
-  list: { flexGrow: 0 },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 48,
-    paddingHorizontal: 20,
-  },
-  optionText: { fontSize: 16 },
   loading: { padding: 20 },
-  error: { paddingHorizontal: 20, paddingVertical: 8, fontSize: 14 },
-  actions: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 12 },
-  action: { minHeight: 44, minWidth: 72, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
 });

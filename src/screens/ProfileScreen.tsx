@@ -30,21 +30,15 @@ import {
 import { withTimeout } from '../lib/withTimeout';
 import ProfileSavedSection, { ProfileSavedContentTab } from '../components/ProfileSavedSection';
 import ProfileStoresSection from '../components/ProfileStoresSection';
+import UnderlineTabs from '../components/UnderlineTabs';
 
 type ProfileTab = ProfileSavedContentTab | 'stores';
-const TAB_ORDER: ProfileTab[] = ['lists', 'favorites', 'stores'];
-const TAB_META: Record<
-  ProfileTab,
-  {
-    label: string;
-    icon: React.ComponentProps<typeof Ionicons>['name'];
-    iconOutline: React.ComponentProps<typeof Ionicons>['name'];
-  }
-> = {
-  lists: { label: 'Lists', icon: 'bookmark', iconOutline: 'bookmark-outline' },
-  favorites: { label: 'Favorites', icon: 'heart', iconOutline: 'heart-outline' },
-  stores: { label: 'Stores', icon: 'storefront', iconOutline: 'storefront-outline' },
-};
+const TABS = [
+  { key: 'lists', label: 'Lists' },
+  { key: 'favorites', label: 'Favorites' },
+  { key: 'stores', label: 'Stores' },
+] as const satisfies readonly { key: ProfileTab; label: string }[];
+const TAB_ORDER: ProfileTab[] = TABS.map(t => t.key);
 
 const PLACEHOLDER_AVATAR = require('../../assets/profile-placeholder.png');
 
@@ -265,28 +259,8 @@ export default function ProfileScreen() {
         )}
       </View>
 
-      <View style={s.subTabRow} accessibilityRole="tablist">
-        {TAB_ORDER.map(tab => {
-          const selected = savedTab === tab;
-          const { label, icon, iconOutline } = TAB_META[tab];
-          return (
-            <Pressable
-              key={tab}
-              onPress={() => goToTab(tab)}
-              style={[s.subTab, selected && s.subTabActive]}
-              accessibilityRole="tab"
-              accessibilityLabel={label}
-              accessibilityState={{ selected }}
-            >
-              <Ionicons
-                name={selected ? icon : iconOutline}
-                size={22}
-                color={selected ? colors.tabActive : colors.textSecondary}
-              />
-              <Text style={[s.subTabLabel, selected && s.subTabLabelActive]}>{label}</Text>
-            </Pressable>
-          );
-        })}
+      <View style={s.tabRow}>
+        <UnderlineTabs tabs={TABS} selected={savedTab} onSelect={goToTab} testIDPrefix="profile-tab" />
       </View>
 
       <View
@@ -326,13 +300,14 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
       flex: 1,
       backgroundColor: colors.background,
     },
-    iconButton: { padding: 12, minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+    // Pulled out so the icon, not its touch area, sits on the side margin.
+    iconButton: { width: 48, height: 48, marginRight: -11, alignItems: 'center', justifyContent: 'center' },
     identityBlock: {
       alignItems: 'center',
       paddingTop: 8,
-      paddingBottom: 20,
-      paddingHorizontal: 24,
-      gap: 8,
+      paddingBottom: 12,
+      paddingHorizontal: 16,
+      gap: 4,
     },
     avatarPressable: {
       position: 'relative',
@@ -370,41 +345,20 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
       justifyContent: 'center',
     },
     displayName: {
-      fontSize: 18,
-      fontWeight: '700',
+      marginTop: 8,
+      textAlign: 'center',
+      fontSize: 22,
+      fontWeight: '600',
       color: colors.text,
     },
     username: {
+      textAlign: 'center',
       fontSize: 15,
       color: colors.textSecondary,
     },
-    subTabRow: {
-      flexDirection: 'row',
+    tabRow: {
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border,
-    },
-    subTab: {
-      flex: 1,
-      minHeight: 56,
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 2,
-      paddingVertical: 6,
-      borderBottomWidth: 3,
-      borderBottomColor: 'transparent',
-    },
-    subTabActive: {
-      borderBottomColor: colors.tabActive,
-      backgroundColor: colors.surface,
-    },
-    subTabLabel: {
-      fontSize: 13,
-      fontWeight: '500',
-      color: colors.textSecondary,
-    },
-    subTabLabelActive: {
-      fontWeight: '700',
-      color: colors.tabActive,
     },
     contentArea: {
       flex: 1,

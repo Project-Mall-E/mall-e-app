@@ -5,15 +5,20 @@ import {
   StyleSheet,
   Pressable,
   ScrollView,
-  Alert,
   BackHandler,
+  useWindowDimensions,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { Text } from './AppText';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import CreateListModal from './CreateListModal';
+import { useConfirm } from './ConfirmDialog';
+import { SecondaryButton } from './Form';
+import { FEED } from './feedLayout';
+import { getProductCardWidth } from './productCardLayout';
 import EmptyState from './EmptyState';
 import ProductGrid from './ProductGrid';
 import { useUser } from '../context/UserContext';
@@ -38,7 +43,9 @@ export default function ProfileSavedSection({ contentTab, paneVisible = true }: 
   const { favorites, lists, createList, deleteList, toggleFavorite, removeFromList } = useUser();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const s = makeStyles(colors);
+  const { width: windowWidth } = useWindowDimensions();
+  const cardWidth = getProductCardWidth(2, windowWidth);
+  const { confirm, dialog } = useConfirm();
   const [selectedList, setSelectedList] = useState<string | null>(null);
   const [showNewListModal, setShowNewListModal] = useState(false);
   const [removeEditMode, setRemoveEditMode] = useState(false);
@@ -89,17 +96,15 @@ export default function ProfileSavedSection({ contentTab, paneVisible = true }: 
   }, [navigation]);
 
   const handleDeleteList = (listId: string, listName: string) => {
-    Alert.alert('Delete List', `Are you sure you want to delete "${listName}"?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => {
-          deleteList(listId);
-          if (selectedList === listId) closeList();
-        },
+    confirm({
+      title: 'Delete List',
+      message: `Are you sure you want to delete "${listName}"?`,
+      confirmText: 'Delete',
+      onConfirm: () => {
+        deleteList(listId);
+        if (selectedList === listId) closeList();
       },
-    ]);
+    });
   };
 
   const donePill = (label: string) => (
@@ -112,7 +117,7 @@ export default function ProfileSavedSection({ contentTab, paneVisible = true }: 
         style={({ pressed }) => [
           s.doneFab,
           {
-            backgroundColor: colors.tabActive,
+            backgroundColor: colors.primary,
             opacity: pressed ? 0.88 : 1,
           },
         ]}
@@ -166,15 +171,22 @@ export default function ProfileSavedSection({ contentTab, paneVisible = true }: 
             accessibilityRole="button"
             accessibilityLabel="Back to lists"
           >
-            <Ionicons name="arrow-back" size={24} color={colors.tabActive} />
+            <Ionicons name="arrow-back" size={24} color={colors.text} />
           </Pressable>
           <View style={s.listHeaderText}>
-            <Text style={[s.listTitle, { color: colors.text }]}>{list.name}</Text>
+            <Text style={[s.listTitle, { color: colors.text }]} numberOfLines={2}>
+              {list.name}
+            </Text>
             <Text style={[s.listCount, { color: colors.textSecondary }]}>
               {list.products.length} item{list.products.length !== 1 ? 's' : ''}
             </Text>
           </View>
-          <Pressable onPress={() => handleDeleteList(list.id, list.name)} style={s.deleteButton}>
+          <Pressable
+            onPress={() => handleDeleteList(list.id, list.name)}
+            style={s.deleteButton}
+            accessibilityRole="button"
+            accessibilityLabel="Delete list"
+          >
             <Ionicons name="trash-outline" size={24} color={colors.error} />
           </Pressable>
         </View>
@@ -197,6 +209,7 @@ export default function ProfileSavedSection({ contentTab, paneVisible = true }: 
           }
         />
         {removeEditMode ? donePill('Done editing list') : null}
+        {dialog}
       </View>
     );
   }
@@ -208,13 +221,7 @@ export default function ProfileSavedSection({ contentTab, paneVisible = true }: 
         contentContainerStyle={s.listsContent}
         contentInsetAdjustmentBehavior="automatic"
       >
-        <Pressable
-          style={[s.createListButton, { borderColor: colors.tabActive }]}
-          onPress={() => setShowNewListModal(true)}
-        >
-          <Ionicons name="add-circle-outline" size={32} color={colors.tabActive} />
-          <Text style={s.createListText}>Create New List</Text>
-        </Pressable>
+        <SecondaryButton icon="add" label="Create New List" onPress={() => setShowNewListModal(true)} />
 
         {lists.length === 0 ? (
           <EmptyState
@@ -224,24 +231,37 @@ export default function ProfileSavedSection({ contentTab, paneVisible = true }: 
           />
         ) : (
           <View style={s.listsGrid}>
-            {lists.map(list => (
-              <Pressable
-                key={list.id}
-                style={[s.listCard, { backgroundColor: colors.surface }]}
-                onPress={() => setSelectedList(list.id)}
-              >
-                <View style={s.listCardHeader}>
-                  <Ionicons name="list" size={24} color={colors.tabActive} />
-                  <Text style={[s.listCardCount, { color: colors.text }]}>{list.products.length}</Text>
-                </View>
-                <Text style={[s.listCardName, { color: colors.text }]} numberOfLines={2}>
-                  {list.name}
-                </Text>
-                <Text style={[s.listCardDate, { color: colors.textSecondary }]}>
-                  {new Date(list.createdAt).toLocaleDateString()}
-                </Text>
-              </Pressable>
-            ))}
+            {lists.map(list => {
+              const cover = list.products[0]?.item_image_link;
+              return (
+                <Pressable
+                  key={list.id}
+                  style={({ pressed }) => [{ width: cardWidth }, pressed && s.pressed]}
+                  onPress={() => setSelectedList(list.id)}
+                  accessibilityRole="button"
+                >
+                  <View style={[s.cover, { backgroundColor: colors.border }]}>
+                    {cover ? (
+                      <Image
+                        source={{ uri: cover }}
+                        style={StyleSheet.absoluteFill}
+                        contentFit="cover"
+                        contentPosition="top"
+                        cachePolicy="memory-disk"
+                      />
+                    ) : (
+                      <Ionicons name="list" size={24} color={colors.textTertiary} />
+                    )}
+                  </View>
+                  <Text style={[s.listCardName, { color: colors.text }]} numberOfLines={1}>
+                    {list.name}
+                  </Text>
+                  <Text style={[s.listCardDetail, { color: colors.textSecondary }]}>
+                    {`${list.products.length} item${list.products.length !== 1 ? 's' : ''} · ${new Date(list.createdAt).toLocaleDateString()}`}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
         )}
       </ScrollView>
@@ -255,69 +275,49 @@ export default function ProfileSavedSection({ contentTab, paneVisible = true }: 
   );
 }
 
-const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').useTheme>['colors']) =>
-  StyleSheet.create({
-    screen: { flex: 1 },
-    doneFabWrap: {
-      position: 'absolute',
-      left: 0,
-      right: 0,
-      alignItems: 'center',
-      pointerEvents: 'box-none',
-    },
-    doneFab: {
-      paddingVertical: 14,
-      paddingHorizontal: 32,
-      borderRadius: 24,
-      borderCurve: 'continuous',
-      alignItems: 'center',
-      justifyContent: 'center',
-      minWidth: 120,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.18,
-      shadowRadius: 8,
-      elevation: 6,
-    },
-    doneFabLabel: { fontSize: 17, fontWeight: '600' },
-    listView: { flex: 1 },
-    listHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 12 },
-    backButton: { padding: 4, marginRight: 12 },
-    listHeaderText: { flex: 1 },
-    listTitle: { fontSize: 20, fontWeight: '700' },
-    listCount: { fontSize: 14, marginTop: 2 },
-    deleteButton: { padding: 4 },
-    listsContainer: { flex: 1, paddingHorizontal: 16 },
-    listsContent: { flexGrow: 1, paddingTop: 16 },
-    createListButton: {
-      padding: 20,
-      borderRadius: 12,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginBottom: 16,
-      borderWidth: 2,
-      borderStyle: 'dashed',
-    },
-    createListText: { fontSize: 16, fontWeight: '600', color: colors.tabActive, marginLeft: 12 },
-    listsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
-    listCard: {
-      width: '47%',
-      padding: 16,
-      borderRadius: 12,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.1,
-      shadowRadius: 4,
-      elevation: 2,
-    },
-    listCardHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      marginBottom: 12,
-    },
-    listCardCount: { fontSize: 18, fontWeight: '700' },
-    listCardName: { fontSize: 16, fontWeight: '600', marginBottom: 8 },
-    listCardDate: { fontSize: 12 },
-  });
+const s = StyleSheet.create({
+  screen: { flex: 1 },
+  doneFabWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    pointerEvents: 'box-none',
+  },
+  doneFab: {
+    paddingVertical: 14,
+    paddingHorizontal: 32,
+    borderRadius: 24,
+    borderCurve: 'continuous',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 120,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  doneFabLabel: { fontSize: 17, fontWeight: '600' },
+  listView: { flex: 1 },
+  listHeader: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 16, paddingVertical: 8 },
+  // The touch areas are pulled out so the icons sit on the side margins.
+  backButton: { width: 44, height: 44, marginLeft: -10, alignItems: 'center', justifyContent: 'center' },
+  listHeaderText: { flex: 1 },
+  listTitle: { fontSize: 20, fontWeight: '600' },
+  listCount: { fontSize: 13 },
+  deleteButton: { width: 44, height: 44, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
+  listsContainer: { flex: 1 },
+  listsContent: { flexGrow: 1, padding: FEED.sidePad },
+  listsGrid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: FEED.columnGap, rowGap: FEED.groupGap, marginTop: 16 },
+  cover: {
+    aspectRatio: 4 / 5,
+    borderRadius: FEED.radius,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pressed: { opacity: 0.7 },
+  listCardName: { fontSize: 15, fontWeight: '600', marginTop: FEED.textTopGap },
+  listCardDetail: { fontSize: 13 },
+});

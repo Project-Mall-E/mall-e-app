@@ -81,7 +81,7 @@ const ProductCard = memo(function ProductCard({
       >
         <Image
           source={{ uri: product.item_image_link }}
-          style={[styles.photo, imageOnly ? styles.square : styles.portrait, { backgroundColor: colors.border }]}
+          style={[styles.photo, { backgroundColor: colors.border }]}
           contentFit="cover"
           contentPosition="top"
           cachePolicy="memory-disk"
@@ -108,9 +108,7 @@ const ProductCard = memo(function ProductCard({
 const styles = StyleSheet.create({
   card: { width: '100%', marginBottom: FEED.groupGap },
   imageOnlyCard: { width: '100%', marginBottom: FEED.columnGap },
-  photo: { width: '100%', borderRadius: FEED.radius },
-  portrait: { aspectRatio: 4 / 5 },
-  square: { aspectRatio: 1 },
+  photo: { width: '100%', aspectRatio: 4 / 5, borderRadius: FEED.radius },
 });
 
 export default ProductCard;

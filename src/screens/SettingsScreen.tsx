@@ -9,7 +9,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../types";
 import { useTheme } from "../context/ThemeContext";
 import { useUser } from "../context/UserContext";
-import { confirmAction } from "../lib/confirm";
+import { useConfirm } from "../components/ConfirmDialog";
 import SettingsSection from "../components/SettingsSection";
 import SettingsRow from "../components/SettingsRow";
 import EditProfileFieldModal, {
@@ -66,6 +66,7 @@ export default function SettingsScreen() {
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const { confirm, dialog } = useConfirm();
 
   const logOut = async () => {
     setBusy(true);
@@ -82,12 +83,12 @@ export default function SettingsScreen() {
   };
 
   const confirmLogOut = () =>
-    confirmAction(
-      "Log out",
-      "Are you sure you want to log out?",
-      "Log out",
-      logOut,
-    );
+    confirm({
+      title: "Log out",
+      message: "Are you sure you want to log out?",
+      confirmText: "Log out",
+      onConfirm: logOut,
+    });
 
   const deleteAccount = async () => {
     setBusy(true);
@@ -113,18 +114,18 @@ export default function SettingsScreen() {
   };
 
   const confirmDelete = () =>
-    confirmAction(
-      "Delete account",
-      "This permanently deletes your account and all of your data.",
-      "Continue",
-      () =>
-        confirmAction(
-          "Are you absolutely sure?",
-          "This cannot be undone.",
-          "Delete my account",
-          deleteAccount,
-        ),
-    );
+    confirm({
+      title: "Delete account",
+      message: "This permanently deletes your account and all of your data.",
+      confirmText: "Continue",
+      onConfirm: () =>
+        confirm({
+          title: "Are you absolutely sure?",
+          message: "This cannot be undone.",
+          confirmText: "Delete my account",
+          onConfirm: deleteAccount,
+        }),
+    });
 
   const fullName = [profile?.first_name, profile?.last_name]
     .map((n) => n?.trim())
@@ -276,6 +277,7 @@ export default function SettingsScreen() {
         visible={themeOpen}
         onClose={() => setThemeOpen(false)}
       />
+      {dialog}
     </ScrollView>
   );
 }

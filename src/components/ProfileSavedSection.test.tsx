@@ -125,6 +125,30 @@ describe('ProfileSavedSection list view', () => {
   });
 });
 
+describe('ProfileSavedSection delete list', () => {
+  const askToDelete = () => fireEvent.press(screen.getByRole('button', { name: 'Delete list' }));
+
+  it('keeps the list when the dialog is cancelled', async () => {
+    await openList();
+    await askToDelete();
+    expect(screen.getByText('Are you sure you want to delete "Summer"?')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByText('2 items')).toBeTruthy();
+    expect((await saved()).lists).toHaveLength(2);
+  });
+
+  it('deletes that list only and returns to the overview', async () => {
+    await openList();
+    await askToDelete();
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
+    });
+    expect(screen.queryByText('Summer')).toBeNull();
+    expect(screen.getByText('Winter')).toBeTruthy();
+    expect((await saved()).lists.map((l: { id: string }) => l.id)).toEqual(['b']);
+  });
+});
+
 describe('ProfileSavedSection Android Back', () => {
   it('returns to the lists overview from an open list, once', async () => {
     await openList();

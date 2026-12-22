@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Linking } from 'react-native';
+import { Linking } from 'react-native';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react-native';
 import SettingsScreen from './SettingsScreen';
 import { ThemeProvider } from '../context/ThemeContext';
@@ -67,10 +67,13 @@ const renderScreen = () =>
     </ThemeProvider>,
   );
 
-const pressAlertButton = (title: string) => {
-  const call = (Alert.alert as jest.Mock).mock.calls.at(-1);
-  const btn = call[2].find((b: { text: string }) => b.text === title);
-  return btn.onPress();
+// The confirmation dialog is drawn after the rows, so its button is the last with that name.
+const dialogButton = (name: string) => screen.getAllByRole('button', { name }).at(-1)!;
+const answer = async (name: string) => {
+  await waitFor(() => expect(dialogButton(name)).toBeEnabled(), { timeout: 2000 });
+  await act(async () => {
+    fireEvent.press(dialogButton(name));
+  });
 };
 
 describe('SettingsScreen', () => {
@@ -378,53 +381,55 @@ describe('SettingsScreen', () => {
   });
 
   it('logs out only after confirmation', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     await renderScreen();
     await fireEvent.press(screen.getByLabelText('Log out'));
+    expect(screen.getByText('Are you sure you want to log out?')).toBeTruthy();
     expect(mockSignOut).not.toHaveBeenCalled();
-    await act(async () => {
-      await pressAlertButton('Log out');
-    });
+    await answer('Log out');
     expect(mockSignOut).toHaveBeenCalledTimes(1);
-    alert.mockRestore();
+  });
+
+  it('does nothing when the confirmation is cancelled', async () => {
+    await renderScreen();
+    await fireEvent.press(screen.getByLabelText('Delete account'));
+    await answer('Cancel');
+    expect(screen.queryByText('This permanently deletes your account and all of your data.')).toBeNull();
+    expect(fns().invoke).not.toHaveBeenCalled();
   });
 
   it('deletes the account after two confirmations, then signs out', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     await renderScreen();
     await fireEvent.press(screen.getByLabelText('Delete account'));
-    await act(async () => {
-      await pressAlertButton('Continue');
-    });
+    await answer('Continue');
     expect(fns().invoke).not.toHaveBeenCalled();
-    await act(async () => {
-      await pressAlertButton('Delete my account');
-    });
+    await answer('Delete my account');
     expect(fns().invoke).toHaveBeenCalledWith(
       'delete-account',
       { method: 'POST' },
     );
     expect(mockSignOut).toHaveBeenCalledTimes(1);
     expect(mockReset).toHaveBeenCalledTimes(1);
-    alert.mockRestore();
+  });
+
+  it('ignores a double tap that lands on the second delete confirmation', async () => {
+    await renderScreen();
+    await fireEvent.press(screen.getByLabelText('Delete account'));
+    await answer('Continue');
+    expect(dialogButton('Delete my account')).toBeDisabled();
+    await fireEvent.press(dialogButton('Delete my account'));
+    expect(fns().invoke).not.toHaveBeenCalled();
+    expect(screen.getByText('This cannot be undone.')).toBeTruthy();
   });
 
   it('does not sign out when deletion fails', async () => {
     (supabase as unknown as { functions: unknown }).functions = {
       invoke: jest.fn().mockResolvedValue({ error: { message: 'boom' } }),
     };
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     await renderScreen();
     await fireEvent.press(screen.getByLabelText('Delete account'));
-    await act(async () => {
-      await pressAlertButton('Continue');
-    });
-    await act(async () => {
-      await pressAlertButton('Delete my account');
-    });
+    await answer('Continue');
+    await answer('Delete my account');
     expect(mockSignOut).not.toHaveBeenCalled();
     expect(mockReset).not.toHaveBeenCalled();
-    alert.mockRestore();
   });
 });
-

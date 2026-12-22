@@ -1,8 +1,8 @@
-// The text field, main button and error box of the app's forms.
+// The text field, buttons and error box of the app's forms and dialogs.
 import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, type TextInputProps } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Text, TextInput } from './AppText';
+import { Text, TextInput, type TextInputRef } from './AppText';
 import { useTheme } from '../context/ThemeContext';
 
 export const CONTROL_HEIGHT = 52;
@@ -10,6 +10,7 @@ export const CONTROL_HEIGHT = 52;
 type TextFieldProps = Omit<TextInputProps, 'style' | 'placeholderTextColor'> & {
   /** Hides the text and adds a button that shows it. */
   password?: boolean;
+  ref?: React.Ref<TextInputRef>;
 };
 
 export function TextField({ password, onFocus, onBlur, ...props }: TextFieldProps) {
@@ -59,9 +60,13 @@ type PrimaryButtonProps = {
   /** Shows a spinner in place of the label and blocks presses. */
   loading?: boolean;
   loadingLabel?: string;
+  /** Deletes data: the button takes the error color. */
+  destructive?: boolean;
+  /** Takes the height of a taller neighbor. Dialog button rows set it. */
+  fill?: boolean;
 };
 
-export function PrimaryButton({ label, onPress, disabled, loading, loadingLabel }: PrimaryButtonProps) {
+export function PrimaryButton({ label, onPress, disabled, loading, loadingLabel, destructive, fill }: PrimaryButtonProps) {
   const { colors } = useTheme();
   const off = disabled || loading;
   return (
@@ -70,7 +75,8 @@ export function PrimaryButton({ label, onPress, disabled, loading, loadingLabel 
       disabled={off}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: colors.primary },
+        fill && styles.fill,
+        { backgroundColor: destructive ? colors.error : colors.primary },
         off && styles.buttonOff,
         pressed && styles.pressed,
       ]}
@@ -83,6 +89,43 @@ export function PrimaryButton({ label, onPress, disabled, loading, loadingLabel 
       ) : (
         <Text style={[styles.buttonText, { color: colors.primaryText }]}>{label}</Text>
       )}
+    </Pressable>
+  );
+}
+
+/** The quieter button beside or above the main one: Cancel, or an extra action. */
+export function SecondaryButton({
+  label,
+  onPress,
+  disabled,
+  icon,
+  fill,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  icon?: React.ComponentProps<typeof Ionicons>['name'];
+  fill?: boolean;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      style={({ pressed }) => [
+        styles.button,
+        styles.secondary,
+        fill && styles.fill,
+        { borderColor: colors.border },
+        disabled && styles.buttonOff,
+        pressed && styles.pressed,
+      ]}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
+    >
+      {icon ? <Ionicons name={icon} size={20} color={colors.text} /> : null}
+      <Text style={[styles.buttonText, { color: colors.text }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -125,13 +168,16 @@ const styles = StyleSheet.create({
   button: {
     minHeight: CONTROL_HEIGHT,
     paddingHorizontal: 18,
+    paddingVertical: 8,
     borderRadius: CONTROL_HEIGHT / 2,
     borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
   },
   buttonOff: { opacity: 0.4 },
-  buttonText: { fontSize: 17, fontWeight: '600' },
+  fill: { flexGrow: 1 },
+  secondary: { flexDirection: 'row', gap: 8, borderWidth: 1 },
+  buttonText: { flexShrink: 1, fontSize: 17, fontWeight: '600', textAlign: 'center' },
   pressed: { opacity: 0.7 },
   errorBox: {
     flexDirection: 'row',
