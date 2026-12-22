@@ -67,7 +67,7 @@ const HomeScreen = () => {
     hasMore,
     error,
     facets,
-  } = useSupabaseProductSearch(searchQuery, filters, { browseAll: true, spread: true, enabled: !showFollowPrompt });
+  } = useSupabaseProductSearch(searchQuery, filters, { browseAll: true, mixStores: true, enabled: !showFollowPrompt });
 
   const { full: fullHeight, collapsed: collapsedHeight } = headerHeights(isModified);
   const headerMotion = useMemo(

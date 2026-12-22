@@ -52,6 +52,16 @@ afterEach(() => jest.restoreAllMocks());
 
 const count = (list: { store: string }[], store: string) => list.filter(p => p.store === store).length;
 
+const longestRun = (list: { store: string }[]) => {
+  let run = 0;
+  let longest = 0;
+  list.forEach((p, i) => {
+    run = i > 0 && list[i - 1].store === p.store ? run + 1 : 1;
+    longest = Math.max(longest, run);
+  });
+  return longest;
+};
+
 const load = async (selected: string[] = []) => {
   const view = await renderHook((stores: string[]) => useExploreProducts(stores), { initialProps: selected });
   await waitFor(() => expect(view.result.current.loading).toBe(false));
@@ -90,6 +100,23 @@ describe('useExploreProducts', () => {
     expect(count(result.current.products, 'big')).toBe(2 * EXPLORE_STORE_PAGE_SIZE);
     expect(count(result.current.products, 'old')).toBe(EXPLORE_STORE_PAGE_SIZE + 5);
     expect(new Set(result.current.products.map(p => p.item_link)).size).toBe(result.current.products.length);
+  });
+
+  it('mixes several selected stores and never shows more than two in a row while others are left', async () => {
+    const { result } = await load(['big', 'old']);
+    expect(count(result.current.products, 'big')).toBe(EXPLORE_STORE_PAGE_SIZE);
+    expect(count(result.current.products, 'old')).toBe(EXPLORE_STORE_PAGE_SIZE);
+    expect(longestRun(result.current.products)).toBeLessThanOrEqual(2);
+  });
+
+  it('gives a different order after a refresh', async () => {
+    const { result } = await load(['big', 'old']);
+    const before = result.current.products.map(p => p.item_link);
+    await act(async () => result.current.refresh());
+    await waitFor(() => expect(result.current.refreshing).toBe(false));
+    const after = result.current.products.map(p => p.item_link);
+    expect([...after].sort()).toEqual([...before].sort());
+    expect(after).not.toEqual(before);
   });
 
   it('has no next page when every store is finished', async () => {

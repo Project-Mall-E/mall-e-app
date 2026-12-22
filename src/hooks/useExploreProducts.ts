@@ -1,68 +1,15 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Product } from '../types';
-import { supabase } from '../lib/supabase';
+import { appendSpread, fetchStoreBatch, startStores, StoreState } from '../lib/storeFeed';
 import { useStores } from './useStores';
-import { spreadByStore } from '../utils/discoveryFeed';
-import { normalizeProduct, ProductRow } from '../utils/normalizeProduct';
 import { buildFilterArgs, EMPTY_FILTERS } from '../utils/searchFilters';
 
 /** Rows asked from each store per request. */
 export const EXPLORE_STORE_PAGE_SIZE = 20;
 
-/** Where one store is in its list. `null` as a store means all stores together. */
-type StoreState = { store: string | null; cursor: { rank: number; id: number } | null; done: boolean };
+const BROWSE_ARGS = buildFilterArgs('', EMPTY_FILTERS);
 
-async function fetchStorePage({ store, cursor }: StoreState) {
-  const { data, error } = await supabase.rpc('search_catalog', {
-    ...buildFilterArgs('', { ...EMPTY_FILTERS, stores: store === null ? [] : [store] }),
-    page_size: EXPLORE_STORE_PAGE_SIZE,
-    ...(cursor ? { cursor_rank: cursor.rank, cursor_id: cursor.id } : {}),
-  });
-  if (error) throw error;
-  const rows = (data as ProductRow[] | null) ?? [];
-  const last = rows[rows.length - 1];
-  const next: StoreState = {
-    store,
-    cursor: last && last.rank != null && last.id != null ? { rank: Number(last.rank), id: Number(last.id) } : null,
-    done: false,
-  };
-  next.done = rows.length < EXPLORE_STORE_PAGE_SIZE || next.cursor === null;
-  return { next, products: rows.map(normalizeProduct).filter((p): p is Product => p !== null) };
-}
-
-/** One request per store. A store whose request fails keeps its place and is asked again next time. */
-async function fetchBatch(states: StoreState[]) {
-  const results = await Promise.allSettled(states.map(state => (state.done ? Promise.resolve(null) : fetchStorePage(state))));
-  const products: Product[] = [];
-  let failed = 0;
-  let answered = 0;
-  const next = results.map((result, i) => {
-    if (result.status === 'rejected') {
-      failed++;
-      console.error('Error loading products for a store:', result.reason);
-      return states[i];
-    }
-    if (!result.value) return states[i];
-    answered++;
-    products.push(...result.value.products);
-    return result.value.next;
-  });
-  const noAnswer = failed > 0 && answered === 0;
-  // With no answer at all, stop asking; a refresh starts again.
-  const hasMore = !noAnswer && next.some(state => !state.done);
-  return { next, products, hasMore, noAnswer, failed: failed > 0 };
-}
-
-/** Appends `batch`, mixed by store, without moving the rows already on screen. */
-function appendSpread(list: Product[], batch: Product[]): Product[] {
-  const seen = new Set(list.map(p => p.item_link));
-  // The link is the list key, so it must be unique within the batch too.
-  const fresh = batch.filter(p => !seen.has(p.item_link) && !!seen.add(p.item_link));
-  const lastStore = list.length ? list[list.length - 1].store : null;
-  let lastStoreRun = 0;
-  for (let i = list.length - 1; i >= 0 && list[i].store === lastStore; i--) lastStoreRun++;
-  return [...list, ...spreadByStore(fresh, { lastStore, lastStoreRun })];
-}
+const fetchBatch = (states: StoreState[]) => fetchStoreBatch(states, BROWSE_ARGS, EXPLORE_STORE_PAGE_SIZE);
 
 /**
  * The Explore feed: the newest products of each selected store (every store when none is selected).
@@ -117,11 +64,8 @@ export const useExploreProducts = (selectedStores: string[]) => {
 
     if (targetsKey === null) return;
     const wanted = JSON.parse(targetsKey) as string[];
-    // With no store list, ask for everything rather than show nothing.
-    const targets: (string | null)[] = wanted.length > 0 ? wanted : [null];
-
     void (async () => {
-      const batch = await fetchBatch(targets.map(store => ({ store, cursor: null, done: false })));
+      const batch = await fetchBatch(startStores(wanted));
       if (generation !== generationRef.current) return;
       busyRef.current = false;
       // A refresh that gets no answer leaves the list and its paging as they were,

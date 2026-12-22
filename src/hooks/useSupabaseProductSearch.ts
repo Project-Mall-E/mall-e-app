@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Product } from '../types';
 import { supabase } from '../lib/supabase';
-import { spreadByStore } from '../utils/discoveryFeed';
+import { appendSpread, cursorAfter, Cursor, fetchStoreBatch, startStores, StoreState } from '../lib/storeFeed';
+import { useStores } from './useStores';
 import { normalizeProduct, ProductRow } from '../utils/normalizeProduct';
 import {
   SearchFilters,
@@ -16,25 +17,27 @@ import {
 
 const DEBOUNCE_MS = 300;
 
-type Cursor = { rank: number; id: number };
+/** Fewest rows asked from one store when several are mixed. */
+const MIN_STORE_PAGE_SIZE = 20;
+
+/** Where the list is: in one ranked result, or in each store's own list. */
+type Paging = { cursor: Cursor } | { stores: StoreState[] };
+
+/** A single store gets a full page; several share one, but none drops below the minimum. */
+const storePageSize = (states: StoreState[]) =>
+  Math.max(MIN_STORE_PAGE_SIZE, Math.ceil(SEARCH_PAGE_SIZE / states.length));
 
 export type SearchOptions = {
   /** Browse even with no query and no filters (Home shows the whole catalogue, not nothing). */
   browseAll?: boolean;
-  /** Mix stores within each page so one store does not fill a block (the RPC orders by id). */
-  spread?: boolean;
+  /**
+   * With no search text, ask each store (every store when none is filtered) for its own newest
+   * products and mix them. A search with text stays one request, best matches first.
+   */
+  mixStores?: boolean;
   /** False turns the search off: no product request, no results. Default true. */
   enabled?: boolean;
 };
-
-/** How many products at the end of the list are from the same store as the last one. */
-function endRun(list: Product[]): { lastStore: string | null; lastStoreRun: number } {
-  const last = list[list.length - 1];
-  if (!last) return { lastStore: null, lastStoreRun: 1 };
-  let run = 0;
-  for (let i = list.length - 1; i >= 0 && list[i].store === last.store; i--) run++;
-  return { lastStore: last.store, lastStoreRun: run };
-}
 
 /**
  * Ranked, filtered, paged product search (`search_catalog`) plus the counts for the filter chips
@@ -45,18 +48,19 @@ export function useSupabaseProductSearch(
   filters: SearchFilters = EMPTY_FILTERS,
   options: SearchOptions = {}
 ) {
-  const { browseAll = false, spread = false, enabled = true } = options;
+  const { browseAll = false, mixStores = false, enabled = true } = options;
   const [data, setData] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-  const refreshRef = useRef(false);
+  /** The search a pull to refresh (or retry) started on, until its request goes out. */
+  const refreshRef = useRef<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [facets, setFacets] = useState<SearchFacets>(EMPTY_FACETS);
   const requestIdRef = useRef(0);
-  const cursorRef = useRef<Cursor | null>(null);
+  const pagingRef = useRef<Paging | null>(null);
   const argsRef = useRef<ReturnType<typeof buildFilterArgs> | null>(null);
   const moreBusyRef = useRef(false);
 
@@ -64,14 +68,29 @@ export function useSupabaseProductSearch(
   const active = enabled && (browseAll || trimmed !== '' || hasActiveFilters(filters));
   // A stable key, so a new but equal filters object does not start a new search.
   const filterKey = JSON.stringify(filters);
+  const searchKey = JSON.stringify([trimmed, filterKey]);
+
+  const mixing = mixStores && trimmed === '';
+  const { stores: allStores, loading: storesLoading, refetch: refetchStores } = useStores(mixStores);
+  // The stores to ask one by one, as a string so an equal list does not start a new search.
+  // `null` while the store list is still needed, '' when this is not a mixed feed.
+  const targetsKey = !mixing
+    ? ''
+    : filters.stores.length > 0
+      ? JSON.stringify([...filters.stores].sort())
+      : storesLoading
+        ? null
+        : JSON.stringify([...allStores].sort());
 
   useEffect(() => {
     // Any change to the query or filters invalidates what is in flight, before the debounce starts.
     const myId = ++requestIdRef.current;
-    const isRefresh = refreshRef.current;
-    refreshRef.current = false;
+    const isRefresh = refreshRef.current === searchKey;
+    const waiting = targetsKey === null;
+    // While the store list reloads, the refresh is still to be done.
+    if (!waiting) refreshRef.current = null;
     moreBusyRef.current = false;
-    cursorRef.current = null;
+    pagingRef.current = null;
     setLoadingMore(false);
     setError(null);
 
@@ -106,10 +125,23 @@ export function useSupabaseProductSearch(
         }
       })();
 
-      if (!active) return;
+      if (!active || targetsKey === null) return;
 
       void (async () => {
         try {
+          if (targetsKey) {
+            const targets = startStores(JSON.parse(targetsKey) as string[]);
+            const batch = await fetchStoreBatch(targets, args, storePageSize(targets));
+            if (myId !== requestIdRef.current) return;
+            const products = appendSpread([], batch.products);
+            // With nothing to show, a failed store is why: offer a retry, not "no products".
+            if (batch.failed && products.length === 0) throw batch.error;
+            pagingRef.current = { stores: batch.next };
+            setData(products);
+            setHasMore(batch.hasMore);
+            return;
+          }
+
           const { data: rows, error: rpcError } = await supabase.rpc('search_catalog', {
             ...args,
             page_size: SEARCH_PAGE_SIZE,
@@ -118,13 +150,10 @@ export function useSupabaseProductSearch(
           if (rpcError) throw rpcError;
 
           const list = (rows as ProductRow[] | null) ?? [];
-          const last = list[list.length - 1];
-          cursorRef.current =
-            last && last.rank != null && last.id != null ? { rank: Number(last.rank), id: Number(last.id) } : null;
-
-          const products = list.map(normalizeProduct).filter((p): p is Product => p !== null);
-          setData(spread ? spreadByStore(products) : products);
-          setHasMore(list.length === SEARCH_PAGE_SIZE && cursorRef.current !== null);
+          const cursor = cursorAfter(list);
+          pagingRef.current = cursor ? { cursor } : null;
+          setData(list.map(normalizeProduct).filter((p): p is Product => p !== null));
+          setHasMore(list.length === SEARCH_PAGE_SIZE && cursor !== null);
         } catch (e) {
           if (myId !== requestIdRef.current) return;
           setData([]);
@@ -141,42 +170,56 @@ export function useSupabaseProductSearch(
     }, DEBOUNCE_MS);
 
     return () => clearTimeout(handle);
-  }, [trimmed, filterKey, active, spread, reloadKey]);
+  }, [trimmed, filterKey, active, targetsKey, reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps -- searchKey is trimmed and filterKey
+
+  /** Runs the search again, also the store list if that is what failed to load. */
+  const reload = useCallback(() => {
+    setReloadKey(k => k + 1);
+    if (mixStores && allStores.length === 0) void refetchStores();
+  }, [mixStores, allStores.length, refetchStores]);
 
   /** Pull to refresh: runs the search again and keeps the list on screen meanwhile. */
   const refresh = useCallback(() => {
-    refreshRef.current = true;
-    setReloadKey(k => k + 1);
-  }, []);
+    refreshRef.current = searchKey;
+    reload();
+  }, [searchKey, reload]);
 
   /** Retry after an error: runs the search again with the loading skeleton. */
-  const retry = useCallback(() => setReloadKey(k => k + 1), []);
+  const retry = reload;
 
   /** Appends the next page of the current search. Ignored while a page loads or when there is none. */
   const loadMore = useCallback(async () => {
-    const cursor = cursorRef.current;
+    const paging = pagingRef.current;
     const args = argsRef.current;
-    if (!hasMore || loading || moreBusyRef.current || !cursor || !args) return;
+    if (!hasMore || loading || moreBusyRef.current || !paging || !args) return;
     const myId = requestIdRef.current;
     moreBusyRef.current = true;
     setLoadingMore(true);
     try {
+      if ('stores' in paging) {
+        const batch = await fetchStoreBatch(paging.stores, args, storePageSize(paging.stores));
+        if (myId !== requestIdRef.current) return;
+        pagingRef.current = { stores: batch.next };
+        setData(prev => appendSpread(prev, batch.products));
+        setHasMore(batch.hasMore);
+        return;
+      }
+
       const { data: rows, error: rpcError } = await supabase.rpc('search_catalog', {
         ...args,
         page_size: SEARCH_PAGE_SIZE,
-        cursor_rank: cursor.rank,
-        cursor_id: cursor.id,
+        cursor_rank: paging.cursor.rank,
+        cursor_id: paging.cursor.id,
       });
       if (myId !== requestIdRef.current) return;
       if (rpcError) throw rpcError;
 
       const list = (rows as ProductRow[] | null) ?? [];
-      const last = list[list.length - 1];
-      cursorRef.current =
-        last && last.rank != null && last.id != null ? { rank: Number(last.rank), id: Number(last.id) } : null;
+      const cursor = cursorAfter(list);
+      pagingRef.current = cursor ? { cursor } : null;
       const products = list.map(normalizeProduct).filter((p): p is Product => p !== null);
-      setData(prev => [...prev, ...(spread ? spreadByStore(products, endRun(prev)) : products)]);
-      setHasMore(list.length === SEARCH_PAGE_SIZE && cursorRef.current !== null);
+      setData(prev => [...prev, ...products]);
+      setHasMore(list.length === SEARCH_PAGE_SIZE && cursor !== null);
     } catch (e) {
       if (myId !== requestIdRef.current) return;
       // Keep what is on screen; stop asking for more until the search changes.
@@ -188,7 +231,7 @@ export function useSupabaseProductSearch(
         setLoadingMore(false);
       }
     }
-  }, [hasMore, loading, spread]);
+  }, [hasMore, loading]);
 
   return { data, loading, refreshing, refresh, retry, loadingMore, hasMore, loadMore, error, facets, active };
 }

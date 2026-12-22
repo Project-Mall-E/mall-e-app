@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 
-/** Loads the raw names of every supported store from the stores table. */
-export const useStores = () => {
+/** Loads the raw names of every supported store from the stores table. `enabled: false` loads nothing. */
+export const useStores = (enabled = true) => {
   const [stores, setStores] = useState<string[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
 
   const refetch = useCallback(async () => {
@@ -27,8 +27,8 @@ export const useStores = () => {
   }, []);
 
   useEffect(() => {
-    refetch();
-  }, [refetch]);
+    if (enabled) refetch();
+  }, [enabled, refetch]);
 
   return { stores, loading, error, refetch };
 };

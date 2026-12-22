@@ -205,11 +205,11 @@ describe('useSupabaseProductSearch options', () => {
     expect(rpc.mock.calls.filter(c => c[0] === 'search_catalog')).toHaveLength(0);
   });
 
-  it('spread keeps every product but breaks long runs from one store', async () => {
+  it('mixStores keeps every product but breaks long runs from one store', async () => {
     const rows = [1, 2, 3, 4, 5, 6].map(n => store(n, 'a')).concat([7, 8, 9].map(n => store(n, 'b')));
     mockRpc([rows]);
     const { result } = await renderHook(() =>
-      useSupabaseProductSearch('', EMPTY_FILTERS, { browseAll: true, spread: true })
+      useSupabaseProductSearch('', EMPTY_FILTERS, { browseAll: true, mixStores: true })
     );
     await waitFor(() => expect(result.current.data).toHaveLength(9));
     let run = 1;

@@ -269,7 +269,8 @@ describe("HomeScreen filters", () => {
     await changePrice();
     await fireEvent.press(screen.getByLabelText("Men's, tap to remove"));
     await waitFor(() => expect(lastArgs().gender).toBeNull());
-    expect(supabase.from).not.toHaveBeenCalled();
+    // Only the store list is read; no table is written.
+    expect((supabase.from as jest.Mock).mock.calls.filter(c => c[0] !== "stores")).toEqual([]);
   });
 });
 
