@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor, act } from "@testing-library/react-
 import { BackHandler, StyleSheet } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import HomeScreen from "./HomeScreen";
+import { headerHeights } from "./homeHeaderMotion";
 import { Providers } from "../testUtils";
 import { lightColors } from "../context/ThemeContext";
 import { supabase } from "../lib/supabase";
@@ -225,6 +226,24 @@ describe("HomeScreen filters", () => {
     expect(screen.queryByTestId("home-filter-dot")).toBeNull();
     await fireEvent.press(screen.getByLabelText("Filters"));
     expect(screen.queryByTestId("home-filter-panel")).toBeNull();
+  });
+
+  it("starts the list below the filter panel while it is open, at each height of the panel", async () => {
+    await render(<HomeScreen />, { wrapper: Providers });
+    await screen.findByText("Item 1");
+    const spacer = () => StyleSheet.flatten(screen.getByTestId("home-list-spacer").props.style).height;
+    const layout = (height: number) =>
+      fireEvent(screen.getByTestId("home-filter-panel"), "layout", { nativeEvent: { layout: { height } } });
+    const closed = headerHeights(false).full;
+    expect(spacer()).toBe(closed);
+    await fireEvent.press(screen.getByLabelText("Filters"));
+    await layout(61);
+    expect(spacer()).toBe(closed + 61);
+    await fireEvent.press(screen.getByLabelText("Price filter"));
+    await layout(105);
+    expect(spacer()).toBe(closed + 105);
+    await fireEvent.press(screen.getByLabelText("Filters"));
+    expect(spacer()).toBe(closed);
   });
 
   it("shows the dot and the row after a change, and Reset takes both away", async () => {

@@ -47,6 +47,7 @@ const HomeScreen = () => {
   const { filters, defaults, isModified, setFilters, reset } = useProfileFilters(toBase);
   const [panelOpen, setPanelOpen] = useState(false);
   const [openGroup, setOpenGroup] = useState<FilterGroup | null>(null);
+  const [panelHeight, setPanelHeight] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [collapsed, setCollapsed] = useState(false);
@@ -190,8 +191,11 @@ const HomeScreen = () => {
     navigation.navigate('ProductDetail', { product });
   }, [navigation]);
 
-  // Takes the header's place at the top of the list so the first rows start below it.
-  const listHeaderSpacer = <View style={{ height: fullHeight }} />;
+  // Takes the place of the header, and of the filter panel while it is open, at the top of the
+  // list so the first rows start below them. The panel's height is measured because it grows with
+  // an option row and with the font size.
+  const topCover = fullHeight + (panelOpen ? panelHeight : 0);
+  const listHeaderSpacer = <View testID="home-list-spacer" style={{ height: topCover }} />;
 
   const filtersIcon = (
     <Pressable
@@ -282,7 +286,7 @@ const HomeScreen = () => {
         emptyComponent={emptyComponent}
         listHeaderComponent={listHeaderSpacer}
         onScroll={onScroll}
-        refreshOffset={fullHeight}
+        refreshOffset={topCover}
         onEndReached={loadMore}
         listFooterComponent={
           loadingMore ? <ActivityIndicator style={styles.pageSpinner} color={colors.tabActive} accessibilityLabel="Loading more" /> : null
@@ -294,6 +298,7 @@ const HomeScreen = () => {
       {panelOpen ? (
         <Animated.View
           testID="home-filter-panel"
+          onLayout={e => setPanelHeight(e.nativeEvent.layout.height)}
           style={[styles.panel, { top: headerMotion.height, backgroundColor: colors.background }]}
         >
           <SearchFilterBar
