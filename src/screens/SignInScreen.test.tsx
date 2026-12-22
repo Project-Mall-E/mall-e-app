@@ -74,6 +74,21 @@ describe('SignInScreen', () => {
     expect(screen.getByLabelText('Hide password')).toBeTruthy();
   });
 
+  it.each(['Email', 'Password'])('clears the error when the user types in %s', async (field) => {
+    await fireEvent.press(screen.getByText('Sign in'));
+    expect(screen.getByText('Please enter your email.')).toBeTruthy();
+    await fireEvent.changeText(screen.getByPlaceholderText(field), 'typed');
+    expect(screen.queryByText('Please enter your email.')).toBeNull();
+    expect(screen.getByPlaceholderText(field).props.value).toBe('typed');
+  });
+
+  it('clears the error when the user leaves for sign up', async () => {
+    await fireEvent.press(screen.getByText('Sign in'));
+    expect(screen.getByText('Please enter your email.')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Sign up'));
+    expect(screen.queryByText('Please enter your email.')).toBeNull();
+  });
+
   it('goes to sign up', async () => {
     await fireEvent.press(screen.getByText('Sign up'));
     expect(mockNavigate).toHaveBeenCalledWith('SignUp');

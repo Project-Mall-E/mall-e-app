@@ -20,6 +20,12 @@ export default function SignInScreen() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  // An error describes the last try, so it goes once the user changes a field or leaves.
+  const clearingError = (setValue: (value: string) => void) => (value: string) => {
+    setValue(value);
+    setError(null);
+  };
+
   const handleSignIn = async () => {
     setError(null);
     const trimmedEmail = email.trim();
@@ -44,6 +50,11 @@ export default function SignInScreen() {
     }
   };
 
+  const goToSignUp = () => {
+    setError(null);
+    navigation.navigate('SignUp');
+  };
+
   return (
     <AuthLayout
       title="Welcome back"
@@ -51,12 +62,12 @@ export default function SignInScreen() {
       buttonLabel="Sign in"
       onSubmit={handleSignIn}
       loading={loading}
-      link={{ question: "Don't have an account?", action: 'Sign up', onPress: () => navigation.navigate('SignUp') }}
+      link={{ question: "Don't have an account?", action: 'Sign up', onPress: goToSignUp }}
     >
       <TextField
         placeholder="Email"
         value={email}
-        onChangeText={setEmail}
+        onChangeText={clearingError(setEmail)}
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="email-address"
@@ -66,7 +77,7 @@ export default function SignInScreen() {
         password
         placeholder="Password"
         value={password}
-        onChangeText={setPassword}
+        onChangeText={clearingError(setPassword)}
         autoCapitalize="none"
         autoCorrect={false}
         editable={!loading}

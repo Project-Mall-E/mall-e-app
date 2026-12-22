@@ -25,6 +25,12 @@ export default function SignUpScreen() {
   const [loading, setLoading] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
 
+  // An error describes the last try, so it goes once the user changes a field or leaves.
+  const clearingError = (setValue: (value: string) => void) => (value: string) => {
+    setValue(value);
+    setError(null);
+  };
+
   const handleSignUp = async () => {
     setError(null);
     const trimmedEmail = email.trim();
@@ -65,7 +71,10 @@ export default function SignUpScreen() {
     setEmailSent(true);
   };
 
-  const goToSignIn = () => navigation.navigate('SignIn');
+  const goToSignIn = () => {
+    setError(null);
+    navigation.navigate('SignIn');
+  };
 
   if (emailSent) {
     return (
@@ -91,7 +100,7 @@ export default function SignUpScreen() {
       <TextField
         placeholder="Email"
         value={email}
-        onChangeText={setEmail}
+        onChangeText={clearingError(setEmail)}
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="email-address"
@@ -101,7 +110,7 @@ export default function SignUpScreen() {
         password
         placeholder={`Password (min ${MIN_PASSWORD_LENGTH} characters)`}
         value={password}
-        onChangeText={setPassword}
+        onChangeText={clearingError(setPassword)}
         autoCapitalize="none"
         autoCorrect={false}
         editable={!loading}
@@ -109,12 +118,12 @@ export default function SignUpScreen() {
       <TextField
         placeholder="Username"
         value={username}
-        onChangeText={setUsername}
+        onChangeText={clearingError(setUsername)}
         autoCapitalize="none"
         editable={!loading}
       />
-      <TextField placeholder="First name" value={firstName} onChangeText={setFirstName} editable={!loading} />
-      <TextField placeholder="Last name" value={lastName} onChangeText={setLastName} editable={!loading} />
+      <TextField placeholder="First name" value={firstName} onChangeText={clearingError(setFirstName)} editable={!loading} />
+      <TextField placeholder="Last name" value={lastName} onChangeText={clearingError(setLastName)} editable={!loading} />
     </AuthLayout>
   );
 }

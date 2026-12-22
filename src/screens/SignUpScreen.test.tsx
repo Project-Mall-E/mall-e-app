@@ -62,3 +62,25 @@ describe('SignUpScreen password length', () => {
     );
   });
 });
+
+describe('SignUpScreen old errors', () => {
+  const message = 'Please enter a valid email address.';
+
+  it.each(['Email', 'Password (min 8 characters)', 'Username', 'First name', 'Last name'])(
+    'clears the error when the user types in %s',
+    async (field) => {
+      await fill('not-an-email');
+      expect(screen.getByText(message)).toBeTruthy();
+      await fireEvent.changeText(screen.getByPlaceholderText(field), 'typed');
+      expect(screen.queryByText(message)).toBeNull();
+      expect(screen.getByPlaceholderText(field).props.value).toBe('typed');
+    },
+  );
+
+  it('clears the error when the user leaves for sign in', async () => {
+    await fill('not-an-email');
+    expect(screen.getByText(message)).toBeTruthy();
+    await fireEvent.press(screen.getByText('Sign in'));
+    expect(screen.queryByText(message)).toBeNull();
+  });
+});
