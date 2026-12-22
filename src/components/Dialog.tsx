@@ -22,7 +22,11 @@ type DialogProps = {
   buttons?: ReactElement<{ fill?: boolean }>[];
 };
 
-/** A centered card over the screen. */
+/**
+ * A centered card over the screen. A scroll view that renders a dialog with a text field, however far
+ * up, needs keyboardShouldPersistTaps="handled". Without it, the first press on a dialog button only
+ * closes the keyboard.
+ */
 export function Dialog({ visible, title, onRequestClose, onShow, backdropLabel, children, buttons }: DialogProps) {
   const { colors } = useTheme();
   return (

@@ -5,6 +5,7 @@ import SettingsScreen from './SettingsScreen';
 import { ThemeProvider } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
 import { SUPPORT_EMAIL } from '../config/appLinks';
+import { scrollViewsAbove } from '../testUtils';
 
 const mockSignOut = jest.fn();
 type MockProfile = {
@@ -85,6 +86,21 @@ describe('SettingsScreen', () => {
     expect(screen.getByLabelText('Email, shopper@example.test')).toBeTruthy();
     expect(screen.getByLabelText('Log out')).toBeTruthy();
     expect(screen.getByLabelText('Delete account')).toBeTruthy();
+  });
+
+  it.each([
+    ['Name, Sam Lee', 'First name'],
+    ['Change password', 'New password'],
+  ])('lets the %s dialog buttons take the first press with the keyboard open', async (row, field) => {
+    await renderScreen();
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(row));
+    });
+
+    const scrollViews = scrollViewsAbove(screen.getByLabelText(field));
+    // The dialog body and the settings page.
+    expect(scrollViews.length).toBeGreaterThanOrEqual(2);
+    for (const view of scrollViews) expect(view.props.keyboardShouldPersistTaps).toBe('handled');
   });
 
   describe('shopping profile', () => {

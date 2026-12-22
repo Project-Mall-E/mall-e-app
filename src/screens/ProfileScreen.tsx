@@ -273,6 +273,7 @@ export default function ProfileScreen() {
             horizontal
             pagingEnabled
             keyboardDismissMode="on-drag"
+            keyboardShouldPersistTaps="handled"
             showsHorizontalScrollIndicator={false}
             nestedScrollEnabled
             onMomentumScrollEnd={onPagerScrollEnd}

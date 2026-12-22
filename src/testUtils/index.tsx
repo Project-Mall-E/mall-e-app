@@ -19,3 +19,14 @@ export const makeProduct = (n: number): Product => ({
   price: `$${n}.00`,
   tags: [],
 });
+
+type TreeNode = { type: unknown; props: Record<string, unknown>; parent: TreeNode | null };
+
+/** The scroll views that an element is rendered inside, a dialog's own and those outside it. */
+export function scrollViewsAbove(element: unknown) {
+  const found: TreeNode[] = [];
+  for (let node = (element as TreeNode).parent; node; node = node.parent) {
+    if (node.type === 'RCTScrollView') found.push(node);
+  }
+  return found;
+}
