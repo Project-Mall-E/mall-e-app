@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useUser } from '../context/UserContext';
@@ -7,6 +7,7 @@ import AuthNavigator from './AuthNavigator';
 import AppNavigator from './AppNavigator';
 import OnboardingNavigator from './OnboardingNavigator';
 import EmptyState from '../components/EmptyState';
+import LogoLoader from '../components/LogoLoader';
 
 export default function RootNavigator() {
   const { session, loading, profile, profileStatus, retryProfile } = useAuth();
@@ -18,7 +19,7 @@ export default function RootNavigator() {
   if (loading || (session != null && (profileStatus === 'loading' || accountDataStatus === 'loading'))) {
     return (
       <View style={[styles.loading, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color={colors.tabActive} />
+        <LogoLoader />
         <Text style={[styles.loadingText, { color: colors.textSecondary }]}>Loading…</Text>
       </View>
     );

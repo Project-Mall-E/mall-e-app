@@ -16,12 +16,17 @@ type LogoProps = {
 
 const BETA_ORANGE = '#FF9500';
 
-const LogoMark = ({ size, color }: { size: number; color: string }) => (
+/** The bag alone, with no label. `winking` closes one eye. */
+export const LogoMark = ({ size, color, winking = false }: { size: number; color: string; winking?: boolean }) => (
   <Svg width={size} height={size} viewBox="0 0 64 64">
     <Path d="M21 26 V20 a11 11 0 0 1 22 0 V26" fill="none" stroke={color} strokeWidth={5} strokeLinecap="round" />
     <Rect x={8} y={24} width={48} height={36} rx={12} fill={color} />
     <Circle cx={24} cy={39} r={3.6} fill="#FFFFFF" />
-    <Circle cx={40} cy={39} r={3.6} fill="#FFFFFF" />
+    {winking ? (
+      <Path testID="logo-eye-wink" d="M36 40 Q40 36 44 40" fill="none" stroke="#FFFFFF" strokeWidth={3} strokeLinecap="round" />
+    ) : (
+      <Circle testID="logo-eye-open" cx={40} cy={39} r={3.6} fill="#FFFFFF" />
+    )}
     <Path d="M23 47 Q32 55 41 47" fill="none" stroke="#FFFFFF" strokeWidth={3.4} strokeLinecap="round" />
   </Svg>
 );

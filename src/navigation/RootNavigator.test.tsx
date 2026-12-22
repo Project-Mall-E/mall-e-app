@@ -55,6 +55,13 @@ describe('RootNavigator gate', () => {
     expect(screen.getByText('Loading…')).toBeTruthy();
     expect(screen.queryByText('ONBOARDING_NAV')).toBeNull();
   });
+  it('shows the Mall-E bag, not a spinner, while loading', async () => {
+    mockAuth.mockReturnValue(auth({ session: null, loading: true }));
+    await renderRoot();
+    expect(screen.getByLabelText('Loading Mall-E')).toBeTruthy();
+    expect(screen.getByText('Loading…')).toBeTruthy();
+    expect(screen.container.queryAll((node) => node.type === 'ActivityIndicator')).toHaveLength(0);
+  });
   it('shows onboarding when onboarded_at is null', async () => {
     mockAuth.mockReturnValue(auth({}));
     await renderRoot();
