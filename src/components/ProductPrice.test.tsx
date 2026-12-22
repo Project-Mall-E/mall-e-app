@@ -1,16 +1,12 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react-native';
-import HomeProductCard from './HomeProductCard';
 import ProductCard from './ProductCard';
 import { Providers, makeProduct } from '../testUtils';
 
 const sale = { ...makeProduct(1), price: '$70', original_price: '$100', on_sale: true };
 const plain = makeProduct(2);
 
-describe.each([
-  ['HomeProductCard', HomeProductCard],
-  ['ProductCard', ProductCard],
-])('%s sale price', (_name, Card) => {
+describe.each([['ProductCard', ProductCard]])('%s sale price', (_name, Card) => {
   it('shows the icon, both prices and no Was or Now', async () => {
     await render(<Card product={sale} onPress={jest.fn()} />, { wrapper: Providers });
     expect(screen.getByLabelText('On sale')).toBeTruthy();

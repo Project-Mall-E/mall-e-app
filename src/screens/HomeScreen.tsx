@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
-import ProductGrid from '../components/ProductGrid';
+import HomeFeed from '../components/HomeFeed';
 import Logo, { logoWidth } from '../components/Logo';
 import EmptyState from '../components/EmptyState';
 import HomeFilterChips from '../components/HomeFilterChips';
@@ -47,7 +47,6 @@ const HomeScreen = () => {
   const { filters, defaults, isModified, setFilters, reset } = useProfileFilters(toBase);
   const [panelOpen, setPanelOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [searchFocus, setSearchFocus] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [collapsed, setCollapsed] = useState(false);
   const scrollY = useRef(new Animated.Value(0)).current;
@@ -63,6 +62,7 @@ const HomeScreen = () => {
     retry,
     loadMore,
     loadingMore,
+    hasMore,
     error,
     facets,
   } = useSupabaseProductSearch(searchQuery, filters, { browseAll: true, spread: true, enabled: !showFollowPrompt });
@@ -150,17 +150,7 @@ const HomeScreen = () => {
     />
   ) : undefined;
 
-  const handleTagPress = useCallback((tag: string) => {
-    setSearchFocus(false);
-    setSearchOpen(true);
-    setSearchQuery(tag);
-    // The same tag again starts no new search, so bring the search field into view here.
-    scrollY.setValue(0);
-  }, [scrollY]);
-  const openSearch = useCallback(() => {
-    setSearchFocus(true);
-    setSearchOpen(true);
-  }, []);
+  const openSearch = useCallback(() => setSearchOpen(true), []);
   const closeSearch = useCallback(() => {
     setSearchQuery('');
     setSearchOpen(false);
@@ -222,7 +212,7 @@ const HomeScreen = () => {
                   value={searchQuery}
                   onChangeText={setSearchQuery}
                   placeholder={searchPlaceholder(tab)}
-                  autoFocus={searchFocus}
+                  autoFocus
                 />
               </View>
               <Pressable
@@ -261,15 +251,14 @@ const HomeScreen = () => {
     // The safe area takes the header color, so the status bar strip and the header look as one.
     <SafeAreaView testID="home-safe-area" style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <View testID="home-content" style={[styles.content, { backgroundColor: colors.surface }]}>
-      <ProductGrid
+      <HomeFeed
         key={tab}
-        layout="feed"
         loading={loading}
+        hasMore={hasMore}
         refreshing={refreshing}
         onRefresh={refresh}
         products={products}
         onProductPress={handleProductPress}
-        onTagPress={handleTagPress}
         emptyComponent={emptyComponent}
         listHeaderComponent={listHeaderSpacer}
         onScroll={onScroll}

@@ -30,16 +30,3 @@ export function getProductCardWidth(
 ): number {
   return (screenWidth - GRID_HORIZONTAL_INSET) / numColumns;
 }
-
-/** Large single-column card used on Home. Photo is 4:5 and the text sits outside it. */
-export const FEED_CARD = {
-  imageAspectRatio: 4 / 5,
-  headerHeight: 48,
-  headerPaddingHorizontal: 12,
-  actionRowHeight: 44,
-  textPaddingHorizontal: 12,
-  nameLineHeight: 20,
-  nameMaxLines: 2,
-  tagsRowHeight: 28,
-  cardMarginBottom: 20,
-} as const;
