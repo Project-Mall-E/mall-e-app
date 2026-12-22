@@ -8,15 +8,15 @@ import {
 } from 'react-native';
 import { Text } from './AppText';
 import { Image } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
 import { Product } from '../types';
-import { useTheme, darkColors } from '../context/ThemeContext';
+import { useTheme } from '../context/ThemeContext';
 import { useUser } from '../context/UserContext';
-import ProductPrice from './ProductPrice';
-import { formatStoreName } from '../utils/storeName';
+import HeartButton from './HeartButton';
+import ProductTileText, { ProductTileTextSkeleton } from './ProductTileText';
+import { FEED } from './feedLayout';
 
-const THUMB_HEIGHT = 200;
-const THUMB_WIDTH = Math.round(THUMB_HEIGHT * 0.65);
+const THUMB_WIDTH = 148;
+const THUMB_HEIGHT = Math.round(THUMB_WIDTH * 1.25);
 const SKELETON_COUNT = 4;
 
 type DiscoverySectionProps = {
@@ -52,41 +52,16 @@ const ThumbItem = memo(function ThumbItem({
         accessibilityRole="button"
         accessibilityLabel={product.item_name}
       >
-        <View style={[styles.thumbWrap, { backgroundColor: colors.surface }]}>
-          <Image
-            source={{ uri: product.item_image_link }}
-            style={styles.thumbImage}
-            contentFit="cover"
-            transition={120}
-          />
-        </View>
-        <Text style={[styles.store, { color: colors.textTertiary }]} numberOfLines={1}>
-          {formatStoreName(product.store)}
-        </Text>
-        <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
-          {product.item_name}
-        </Text>
-        <ProductPrice
-          product={product}
-          textStyle={[styles.price, { color: colors.text }]}
-          style={styles.priceLine}
-          iconColor={colors.tabActive}
-          originalColor={colors.textSecondary}
+        <Image
+          source={{ uri: product.item_image_link }}
+          style={[styles.thumb, { backgroundColor: colors.border }]}
+          contentFit="cover"
+          contentPosition="top"
+          transition={120}
         />
+        <ProductTileText product={product} size="small" showStore />
       </Pressable>
-      <Pressable
-        onPress={handleFavorite}
-        style={styles.heart}
-        hitSlop={8}
-        accessibilityRole="button"
-        accessibilityLabel={favorite ? 'Remove from favorites' : 'Add to favorites'}
-      >
-        <Ionicons
-          name={favorite ? 'heart' : 'heart-outline'}
-          size={18}
-          color={favorite ? darkColors.primary : colors.inverseText}
-        />
-      </Pressable>
+      <HeartButton favorite={favorite} onPress={handleFavorite} saveLabel="Add to favorites" />
     </View>
   );
 });
@@ -95,10 +70,8 @@ const SkeletonItem = memo(function SkeletonItem() {
   const { colors } = useTheme();
   return (
     <View style={styles.card} testID="discovery-skeleton">
-      <View style={[styles.thumbWrap, { backgroundColor: colors.border }]} />
-      <View style={[styles.skeletonLine, { backgroundColor: colors.border, width: '60%' }]} />
-      <View style={[styles.skeletonLine, { backgroundColor: colors.border, width: '90%' }]} />
-      <View style={[styles.skeletonLine, { backgroundColor: colors.border, width: '40%' }]} />
+      <View style={[styles.thumb, { backgroundColor: colors.border }]} />
+      <ProductTileTextSkeleton size="small" showStore />
     </View>
   );
 });
@@ -131,11 +104,11 @@ const DiscoverySection = memo(function DiscoverySection({
 
   return (
     <View style={styles.section}>
-      {eyebrow ? (
-        <Text style={[styles.eyebrow, { color: colors.textTertiary }]}>{eyebrow}</Text>
-      ) : null}
-      <View style={styles.headerRow}>
-        <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+      <View style={styles.header}>
+        {eyebrow ? (
+          <Text style={[styles.eyebrow, { color: colors.textSecondary }]}>{eyebrow}</Text>
+        ) : null}
+        <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
           {title}
         </Text>
       </View>
@@ -147,7 +120,7 @@ const DiscoverySection = memo(function DiscoverySection({
         </View>
       ) : products.length === 0 ? (
         emptyMessage ? (
-          <Text style={[styles.emptyMessage, { color: colors.textTertiary }]}>{emptyMessage}</Text>
+          <Text style={[styles.emptyMessage, { color: colors.textSecondary }]}>{emptyMessage}</Text>
         ) : null
       ) : (
         <FlatList
@@ -165,61 +138,17 @@ const DiscoverySection = memo(function DiscoverySection({
 });
 
 const styles = StyleSheet.create({
-  section: {
-    marginBottom: 28,
-  },
-  eyebrow: {
-    fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: 0.3,
-    marginBottom: 6,
-    textTransform: 'uppercase',
-  },
-  headerRow: {
-    marginBottom: 12,
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: '700',
-  },
-  rowContent: {
-    paddingVertical: 2,
-  },
-  separator: { width: 12 },
+  section: { marginBottom: 32 },
+  header: { paddingHorizontal: FEED.sidePad, marginBottom: 12 },
+  eyebrow: { fontSize: 13, lineHeight: 18 },
+  title: { fontSize: 20, fontWeight: '600' },
+  // The row runs to the screen edges; its first card lines up with the title.
+  rowContent: { paddingHorizontal: FEED.sidePad },
+  separator: { width: FEED.columnGap },
   card: { width: THUMB_WIDTH },
-  thumbWrap: {
-    width: THUMB_WIDTH,
-    height: THUMB_HEIGHT,
-    borderRadius: 12,
-    overflow: 'hidden',
-    marginBottom: 8,
-  },
-  heart: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(80, 80, 80, 0.55)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  store: { fontSize: 11, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.3 },
-  name: { fontSize: 14, fontWeight: '600', lineHeight: 18, marginTop: 2 },
-  price: { fontSize: 14, fontWeight: '700' },
-  priceLine: { marginTop: 2 },
-  skeletonRow: { flexDirection: 'row', gap: 12, paddingVertical: 2 },
-  skeletonLine: { height: 10, borderRadius: 5, marginTop: 8 },
-  thumbImage: {
-    width: '100%',
-    height: '100%',
-  },
-  emptyMessage: {
-    fontSize: 14,
-    lineHeight: 20,
-    paddingVertical: 4,
-  },
+  thumb: { width: THUMB_WIDTH, height: THUMB_HEIGHT, borderRadius: FEED.radius },
+  skeletonRow: { flexDirection: 'row', gap: FEED.columnGap, paddingHorizontal: FEED.sidePad, overflow: 'hidden' },
+  emptyMessage: { fontSize: 14, lineHeight: 20, paddingHorizontal: FEED.sidePad },
 });
 
 export default DiscoverySection;

@@ -21,13 +21,13 @@ export default function EmptyState({ icon, title, hint, actionLabel, onAction }:
   const { colors } = useTheme();
   return (
     <View style={styles.wrap}>
-      <Ionicons name={icon} size={64} color={colors.textTertiary} />
+      <Ionicons name={icon} size={40} color={colors.textTertiary} />
       <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
       {hint ? <Text style={[styles.hint, { color: colors.textSecondary }]}>{hint}</Text> : null}
       {actionLabel && onAction ? (
         <Pressable
           onPress={onAction}
-          style={[styles.button, { backgroundColor: colors.tabActive }]}
+          style={[styles.button, { backgroundColor: colors.primary }]}
           accessibilityRole="button"
           accessibilityLabel={actionLabel}
         >
@@ -46,7 +46,7 @@ const styles = StyleSheet.create({
     paddingVertical: 32,
     paddingHorizontal: 32,
   },
-  title: { fontSize: 20, fontWeight: '600', marginTop: 16, marginBottom: 8, textAlign: 'center' },
+  title: { fontSize: 17, fontWeight: '600', marginTop: 16, marginBottom: 8, textAlign: 'center' },
   hint: { fontSize: 14, lineHeight: 20, textAlign: 'center' },
   button: {
     minHeight: 48,

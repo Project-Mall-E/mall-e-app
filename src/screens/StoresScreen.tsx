@@ -1,9 +1,7 @@
 // A to Z list of every supported store, with search, a Following filter and a follow button.
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   GestureResponderEvent,
-  Pressable,
   SectionList,
   StyleSheet,
   View,
@@ -12,16 +10,25 @@ import { Text } from '../components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import EmptyState from '../components/EmptyState';
 import SearchBar from '../components/SearchBar';
+import StoreRow, { STORE_ROW_HEIGHT } from '../components/StoreRow';
+import UnderlineTabs from '../components/UnderlineTabs';
 import { useTheme } from '../context/ThemeContext';
 import { useUser } from '../context/UserContext';
 import { useStores } from '../hooks/useStores';
 import { groupStoresByLetter, storeMatchesQuery, StoreEntry } from '../utils/groupStoresByLetter';
 
-export const ROW_HEIGHT = 64;
+export const ROW_HEIGHT = STORE_ROW_HEIGHT;
 export const HEADER_HEIGHT = 32;
 /** The index shows only for a long list. */
 export const INDEX_MIN_STORES = 20;
 const INDEX_LETTER_HEIGHT = 18;
+/** Room for the A to Z index at the right edge. */
+const INDEX_GUTTER = 32;
+const SKELETON_ROWS = 8;
+const FILTER_TABS = [
+  { key: 'all', label: 'All' },
+  { key: 'following', label: 'Following' },
+] as const;
 
 type Filter = 'all' | 'following';
 
@@ -81,8 +88,14 @@ export default function StoresScreen() {
   let body: React.ReactNode;
   if (loading) {
     body = (
-      <View style={s.center} accessibilityLabel="Loading stores">
-        <ActivityIndicator size="large" color={colors.tabActive} />
+      <View style={s.listWrap} accessible accessibilityLabel="Loading stores">
+        {Array.from({ length: SKELETON_ROWS }, (_, i) => (
+          <View key={i} style={s.skeletonRow}>
+            <View style={s.skeletonAvatar} />
+            <View style={s.skeletonName} />
+            <View style={s.skeletonButton} />
+          </View>
+        ))}
       </View>
     );
   } else if (error) {
@@ -133,32 +146,14 @@ export default function StoresScreen() {
               <Text style={s.headerText}>{section.title}</Text>
             </View>
           )}
-          renderItem={({ item }) => {
-            const following = subscribedStores.includes(item.name);
-            return (
-              <View style={s.row}>
-                <View style={s.avatar}>
-                  <Text style={s.avatarText}>{item.display.charAt(0).toUpperCase()}</Text>
-                </View>
-                <Text style={s.name} numberOfLines={1}>
-                  {item.display}
-                </Text>
-                <Pressable
-                  style={[s.followingButton, !following && s.followButton]}
-                  onPress={() => toggleStoreSubscription(item.name)}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    following ? `Following ${item.display}. Tap to unfollow.` : `Follow ${item.display}`
-                  }
-                >
-                  <Text style={[s.followingText, !following && s.followText]}>
-                    {following ? 'Following' : 'Follow'}
-                  </Text>
-                </Pressable>
-              </View>
-            );
-          }}
+          renderItem={({ item }) => (
+            <StoreRow
+              name={item.display}
+              following={subscribedStores.includes(item.name)}
+              onToggle={() => toggleStoreSubscription(item.name)}
+              padRight={showIndex ? INDEX_GUTTER : undefined}
+            />
+          )}
         />
         {showIndex ? (
           <View
@@ -186,21 +181,9 @@ export default function StoresScreen() {
         <View style={s.searchRow}>
           <SearchBar value={query} onChangeText={setQuery} placeholder="Search stores" />
         </View>
-        <View style={s.toggle} accessibilityRole="tablist">
-          {(['all', 'following'] as const).map((value) => (
-            <Pressable
-              key={value}
-              style={[s.toggleItem, filter === value && s.toggleActive]}
-              onPress={() => setFilter(value)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: filter === value }}
-            >
-              <Text style={[s.toggleText, filter === value && s.toggleTextActive]}>
-                {value === 'all' ? 'All' : 'Following'}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
+      </View>
+      <View style={s.tabs}>
+        <UnderlineTabs tabs={FILTER_TABS} selected={filter} onSelect={setFilter} testIDPrefix="stores-tab" />
       </View>
       {body}
     </SafeAreaView>
@@ -210,56 +193,21 @@ export default function StoresScreen() {
 function makeStyles(colors: ReturnType<typeof useTheme>['colors']) {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background },
-    center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     searchRow: { flexDirection: 'row' },
-    controls: { paddingHorizontal: 16, paddingTop: 12, gap: 12 },
-    toggle: {
-      flexDirection: 'row',
-      borderRadius: 18,
-      borderWidth: 1,
-      borderColor: colors.border,
-      overflow: 'hidden',
-    },
-    toggleItem: { flex: 1, minHeight: 36, alignItems: 'center', justifyContent: 'center' },
-    toggleActive: { backgroundColor: colors.tabActive },
-    toggleText: { color: colors.text, fontSize: 14, fontWeight: '600' },
-    toggleTextActive: { color: colors.primaryText },
-    listWrap: { flex: 1, marginTop: 8 },
+    controls: { paddingHorizontal: 16, paddingTop: 12 },
+    tabs: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+    skeletonRow: { height: ROW_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16 },
+    skeletonAvatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.border },
+    skeletonName: { flex: 1, maxWidth: 140, height: 10, borderRadius: 4, backgroundColor: colors.border },
+    skeletonButton: { marginLeft: 'auto', width: 96, height: 32, borderRadius: 18, backgroundColor: colors.border },
+    listWrap: { flex: 1 },
     header: {
       height: HEADER_HEIGHT,
       justifyContent: 'center',
       paddingHorizontal: 16,
       backgroundColor: colors.background,
     },
-    headerText: { color: colors.textSecondary, fontSize: 14, fontWeight: '700' },
-    row: {
-      height: ROW_HEIGHT,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      paddingLeft: 16,
-      paddingRight: 32,
-    },
-    avatar: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: colors.tabActive,
-    },
-    avatarText: { color: colors.primaryText, fontSize: 18, fontWeight: '700' },
-    name: { flex: 1, color: colors.text, fontSize: 16, fontWeight: '600' },
-    followingButton: {
-      paddingVertical: 8,
-      paddingHorizontal: 14,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    followingText: { color: colors.text, fontSize: 14, fontWeight: '600' },
-    followButton: { backgroundColor: colors.tabActive, borderColor: colors.tabActive },
-    followText: { color: colors.primaryText },
+    headerText: { color: colors.textSecondary, fontSize: 13, fontWeight: '600' },
     index: {
       position: 'absolute',
       right: 0,

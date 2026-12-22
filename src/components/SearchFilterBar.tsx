@@ -77,11 +77,11 @@ const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChang
       accessibilityLabel={opts.a11yLabel ?? label}
       style={[
         styles.pill,
-        { backgroundColor: selected ? colors.tabActive : colors.surface },
+        { backgroundColor: selected ? colors.primary : colors.surface },
         opts.disabled && styles.pillDisabled,
       ]}
     >
-      <Text style={[styles.pillText, { color: selected ? colors.primaryText : colors.textTertiary }]}>{label}</Text>
+      <Text style={[styles.pillText, { color: selected ? colors.primaryText : colors.text }]}>{label}</Text>
     </Pressable>
   );
 
@@ -163,7 +163,7 @@ const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChang
             style={styles.clear}
             hitSlop={8}
           >
-            <Text style={[styles.clearText, { color: colors.tabActive }]}>Clear all</Text>
+            <Text style={[styles.clearText, { color: colors.primary }]}>Clear all</Text>
           </Pressable>
         ) : null}
       </ScrollView>
@@ -179,9 +179,9 @@ const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChang
               onPress={onReset}
               accessibilityRole="button"
               accessibilityLabel="Reset to my profile"
-              style={[styles.reset, { borderColor: colors.tabActive }]}
+              style={[styles.reset, { borderColor: colors.primary }]}
             >
-              <Text style={[styles.pillText, { color: colors.tabActive }]}>Reset to my profile</Text>
+              <Text style={[styles.pillText, { color: colors.primary }]}>Reset to my profile</Text>
             </Pressable>
           ) : null}
           {chips.map(c => (
@@ -190,7 +190,7 @@ const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChang
               onPress={() => onChange(c.without(filters))}
               accessibilityRole="button"
               accessibilityLabel={`${c.label}, tap to remove`}
-              style={[styles.pill, styles.chip, { backgroundColor: colors.tabActive }]}
+              style={[styles.pill, styles.chip, { backgroundColor: colors.primary }]}
             >
               <Text style={[styles.pillText, { color: colors.primaryText }]}>{c.label}</Text>
               <Ionicons name="close" size={16} color={colors.primaryText} />
@@ -200,7 +200,7 @@ const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChang
       ) : null}
       {open !== null ? (
         noOptions ? (
-          <Text style={[styles.none, { color: colors.textTertiary }]}>No options for this search.</Text>
+          <Text style={[styles.none, { color: colors.textSecondary }]}>No options for this search.</Text>
         ) : (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
             {options}
@@ -220,7 +220,7 @@ const styles = StyleSheet.create({
   pillDisabled: { opacity: 0.4 },
   pillText: { fontSize: 14, fontWeight: '600' },
   clear: { paddingHorizontal: 8, paddingVertical: 8 },
-  clearText: { fontSize: 14, fontWeight: '700' },
+  clearText: { fontSize: 14, fontWeight: '600' },
   none: { paddingHorizontal: 16, fontSize: 14 },
 });
 

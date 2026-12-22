@@ -93,7 +93,7 @@ const FilterModal: React.FC<FilterModalProps> = ({
                 <Switch
                   value={filterSubscribedOnly}
                   onValueChange={setFilterSubscribedOnly}
-                  trackColor={{ false: colors.border, true: colors.tabActive }}
+                  trackColor={{ false: colors.border, true: colors.primary }}
                   thumbColor={filterSubscribedOnly ? colors.primaryText : colors.inverseText}
                 />
               </View>
@@ -171,8 +171,8 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
     },
     container: {
       backgroundColor: colors.surfaceRaised,
-      borderTopLeftRadius: 24,
-      borderTopRightRadius: 24,
+      borderTopLeftRadius: 16,
+      borderTopRightRadius: 16,
       borderCurve: 'continuous',
       maxHeight: '80%',
     },
@@ -180,24 +180,24 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      paddingHorizontal: 20,
-      paddingTop: 20,
-      paddingBottom: 16,
-      borderBottomWidth: 1,
+      paddingHorizontal: 16,
+      paddingTop: 16,
+      paddingBottom: 12,
+      borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border,
     },
     title: {
-      fontSize: 24,
-      fontWeight: '700',
+      fontSize: 20,
+      fontWeight: '600',
       color: colors.text,
     },
     closeButton: {
       padding: 4,
     },
     filterSection: {
-      paddingHorizontal: 20,
+      paddingHorizontal: 16,
       paddingVertical: 16,
-      borderBottomWidth: 1,
+      borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border,
     },
     filterRow: {
@@ -214,10 +214,10 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingHorizontal: 20,
+      paddingHorizontal: 16,
       paddingVertical: 12,
       gap: 12,
-      borderBottomWidth: 1,
+      borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border,
     },
     matchText: {
@@ -231,14 +231,14 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
       paddingHorizontal: 16,
       paddingVertical: 10,
       backgroundColor: colors.surface,
-      borderRadius: 12,
+      borderRadius: 18,
       borderCurve: 'continuous',
       alignItems: 'center',
     },
     actionButtonText: {
       fontSize: 14,
       fontWeight: '600',
-      color: colors.tabActive,
+      color: colors.primary,
     },
     storesList: {
       maxHeight: 400,
@@ -247,9 +247,9 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingHorizontal: 20,
+      paddingHorizontal: 16,
       paddingVertical: 16,
-      borderBottomWidth: 1,
+      borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border,
     },
     storeInfo: {
@@ -266,7 +266,7 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
       color: colors.text,
     },
     followingLabel: {
-      color: colors.tabActive,
+      color: colors.primary,
       fontSize: 12,
       fontWeight: '600',
     },
@@ -281,21 +281,21 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
       alignItems: 'center',
     },
     checkboxSelected: {
-      backgroundColor: colors.tabActive,
-      borderColor: colors.tabActive,
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
     },
     applyButton: {
-      backgroundColor: colors.tabActive,
-      marginHorizontal: 20,
+      backgroundColor: colors.primary,
+      marginHorizontal: 16,
       marginVertical: 16,
-      paddingVertical: 16,
-      borderRadius: 12,
+      paddingVertical: 14,
+      borderRadius: 24,
       borderCurve: 'continuous',
       alignItems: 'center',
     },
     applyButtonText: {
-      fontSize: 18,
-      fontWeight: '700',
+      fontSize: 16,
+      fontWeight: '600',
       color: colors.primaryText,
     },
   });

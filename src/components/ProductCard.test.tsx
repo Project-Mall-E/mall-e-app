@@ -3,32 +3,40 @@ import { render, screen, fireEvent } from '@testing-library/react-native';
 import ProductCard from './ProductCard';
 import { Providers, makeProduct } from '../testUtils';
 
-describe('ProductCard tags', () => {
-  // The test environment's own font scale is 2, so each test sets the one it means.
-  const atFontScale = (fontScale: number) =>
-    jest
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      .spyOn(require('react-native/Libraries/Utilities/useWindowDimensions'), 'default')
-      .mockReturnValue({ width: 412, height: 915, scale: 1, fontScale });
-  afterEach(() => jest.restoreAllMocks());
+describe('ProductCard', () => {
+  const product = { ...makeProduct(1), store: 'princess-polly', item_name: 'Linen Dress', price: '$40', tags: ['Dresses'] };
+  const label = 'Princess Polly, Linen Dress, Price $40';
 
-  it('calls onTagPress with the pressed tag', async () => {
-    atFontScale(1);
-    const onTagPress = jest.fn();
-    const product = { ...makeProduct(1), tags: ['New Arrivals', 'Dresses'] };
-    await render(<ProductCard product={product} onPress={jest.fn()} onTagPress={onTagPress} />, {
-      wrapper: Providers,
-    });
-    fireEvent.press(screen.getByLabelText('Search for Dresses'));
-    expect(onTagPress).toHaveBeenCalledWith('Dresses');
+  it('shows the store, name and price, and no tags', async () => {
+    await render(<ProductCard product={product} onPress={jest.fn()} />, { wrapper: Providers });
+    expect(screen.getByText('Princess Polly')).toBeTruthy();
+    expect(screen.getByText('Linen Dress')).toBeTruthy();
+    expect(screen.getByText('$40')).toBeTruthy();
+    expect(screen.queryByText('Dresses')).toBeNull();
   });
 
-  it('shows one tag at a large font size, so none is cut off', async () => {
-    atFontScale(1.3);
-    const product = { ...makeProduct(1), tags: ['New Arrivals', 'Dresses'] };
-    await render(<ProductCard product={product} onPress={jest.fn()} />, { wrapper: Providers });
-    expect(screen.getByLabelText('Search for New Arrivals')).toBeTruthy();
-    expect(screen.queryByLabelText('Search for Dresses')).toBeNull();
+  it('saves from the heart without opening the product', async () => {
+    const onPress = jest.fn();
+    await render(<ProductCard product={product} onPress={onPress} />, { wrapper: Providers });
+    await fireEvent.press(screen.getByRole('button', { name: 'Save to favorites' }));
+    expect(screen.getByRole('button', { name: 'Remove from favorites' })).toBeTruthy();
+    expect(onPress).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: label }));
+    expect(onPress).toHaveBeenCalledWith(product);
+  });
+
+  it('swaps the heart for the remove control in edit mode, which does not open the product', async () => {
+    const onPress = jest.fn();
+    const onRemove = jest.fn();
+    await render(
+      <ProductCard product={product} onPress={onPress} removeEditMode onRemove={onRemove} removeLabel="Remove from list" />,
+      { wrapper: Providers },
+    );
+    expect(screen.queryByLabelText('Save to favorites')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Remove from list'));
+    await fireEvent.press(screen.getByLabelText(label));
+    expect(onRemove).toHaveBeenCalledWith(product);
+    expect(onPress).not.toHaveBeenCalled();
   });
 });
 

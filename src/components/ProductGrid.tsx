@@ -8,6 +8,7 @@ import {
   NativeSyntheticEvent,
   StyleSheet,
   View,
+  useWindowDimensions,
 } from 'react-native';
 
 import EmptyState from './EmptyState';
@@ -15,7 +16,8 @@ import ProductCard from './ProductCard';
 import { ProductCardSkeleton } from './ProductCardSkeleton';
 import { Product } from '../types';
 import { useTheme } from '../context/ThemeContext';
-import { GRID_CONTENT_TOP_GAP } from './productCardLayout';
+import { GRID_CONTENT_TOP_GAP, getProductCardWidth } from './productCardLayout';
+import { FEED } from './feedLayout';
 
 const AnimatedProductFlatList = Animated.createAnimatedComponent(FlatList<Product>);
 const AnimatedFlatList = Animated.createAnimatedComponent(FlatList<number>);
@@ -32,7 +34,6 @@ const gridCellStyle = StyleSheet.create({
 type GridProductCellProps = {
   product: Product;
   onProductPress: (product: Product) => void;
-  onTagPress?: (tag: string) => void;
   numColumns: 2 | 3;
   cardVariant: 'default' | 'imageOnly';
   removeEditMode: boolean;
@@ -41,10 +42,15 @@ type GridProductCellProps = {
   removeLabel?: string;
 };
 
+/** Keeps a lone last card at column width instead of filling the row. */
+function useCellStyle(numColumns: 2 | 3) {
+  const { width } = useWindowDimensions();
+  return [gridCellStyle.cardCell, { maxWidth: getProductCardWidth(numColumns, width) }];
+}
+
 const GridProductCell = memo(function GridProductCell({
   product,
   onProductPress,
-  onTagPress,
   numColumns,
   cardVariant,
   removeEditMode,
@@ -52,13 +58,12 @@ const GridProductCell = memo(function GridProductCell({
   onRemove,
   removeLabel,
 }: GridProductCellProps) {
+  const cellStyle = useCellStyle(numColumns);
   return (
-    <View style={gridCellStyle.cardCell}>
+    <View style={cellStyle}>
       <ProductCard
         product={product}
         onPress={onProductPress}
-        onTagPress={onTagPress}
-        numColumns={numColumns}
         variant={cardVariant}
         removeEditMode={removeEditMode}
         onRemoveEditModeChange={onRemoveEditModeChange}
@@ -69,9 +74,10 @@ const GridProductCell = memo(function GridProductCell({
   );
 });
 
-const GridSkeletonCell = memo(function GridSkeletonCell() {
+const GridSkeletonCell = memo(function GridSkeletonCell({ numColumns }: { numColumns: 2 | 3 }) {
+  const cellStyle = useCellStyle(numColumns);
   return (
-    <View style={gridCellStyle.cardCell}>
+    <View style={cellStyle}>
       <ProductCardSkeleton />
     </View>
   );
@@ -80,7 +86,6 @@ const GridSkeletonCell = memo(function GridSkeletonCell() {
 interface ProductGridProps {
   products: Product[];
   onProductPress: (product: Product) => void;
-  onTagPress?: (tag: string) => void;
   loading?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
@@ -112,7 +117,6 @@ interface ProductGridProps {
 const ProductGrid: React.FC<ProductGridProps> = ({
   products,
   onProductPress,
-  onTagPress,
   loading = false,
   refreshing = false,
   onRefresh,
@@ -181,14 +185,13 @@ const ProductGrid: React.FC<ProductGridProps> = ({
     ...(refreshOffset != null ? { progressViewOffset: refreshOffset } : {}),
   };
 
-  const renderSkeletonItem = useCallback(() => <GridSkeletonCell />, []);
+  const renderSkeletonItem = useCallback(() => <GridSkeletonCell numColumns={numColumns} />, [numColumns]);
 
   const renderProductItem = useCallback(
     ({ item }: ListRenderItemInfo<Product>) => (
       <GridProductCell
         product={item}
         onProductPress={onProductPress}
-        onTagPress={onTagPress}
         numColumns={numColumns}
         cardVariant={cardVariant}
         removeEditMode={removeEditMode}
@@ -199,7 +202,6 @@ const ProductGrid: React.FC<ProductGridProps> = ({
     ),
     [
       onProductPress,
-      onTagPress,
       numColumns,
       cardVariant,
       removeEditMode,
@@ -279,12 +281,12 @@ const makeStyles = (_colors: ReturnType<typeof import('../context/ThemeContext')
     rowTwoCol: {
       flexDirection: 'row',
       alignItems: 'stretch',
-      gap: 16,
+      gap: FEED.columnGap,
     },
     rowThreeCol: {
       flexDirection: 'row',
       alignItems: 'stretch',
-      gap: 8,
+      gap: FEED.columnGap,
     },
   });
 

@@ -6,6 +6,7 @@ import { Product } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { FeedRow } from '../utils/feedRows';
 import { FEED, feedSizes } from './feedLayout';
+import { ProductTileTextSkeleton } from './ProductTileText';
 
 type RenderTile = (slot: {
   variant: FeedTileVariant;
@@ -100,7 +101,6 @@ export const HomeFeedRowSkeleton = memo(function HomeFeedRowSkeleton({
   largeSide?: 'left' | 'right';
 }) {
   const { colors } = useTheme();
-  const { fontScale } = useWindowDimensions();
   const opacity = useRef(new Animated.Value(0.35)).current;
 
   useEffect(() => {
@@ -115,13 +115,6 @@ export const HomeFeedRowSkeleton = memo(function HomeFeedRowSkeleton({
   }, [opacity]);
 
   const bg = { backgroundColor: colors.border };
-  // Each bar sits in a slot as tall as the text line it stands for.
-  const line = (lineHeight: number, width: '40%' | '60%' | '80%') => (
-    <View style={[styles.line, { height: lineHeight * fontScale }]}>
-      <View style={[styles.bar, bg, { width }]} />
-    </View>
-  );
-
   return (
     <Animated.View testID="home-row-skeleton" style={{ opacity }}>
       <RowFrame
@@ -130,11 +123,7 @@ export const HomeFeedRowSkeleton = memo(function HomeFeedRowSkeleton({
         tile={({ variant, size, stretch, index }) => (
           <View key={index} style={[{ width: size.width }, stretch && styles.grow]}>
             <View style={[styles.photo, bg, stretch ? [styles.grow, { minHeight: size.height }] : { height: size.height }]} />
-            <View style={styles.text}>
-              {variant === 'large' ? line(18, '40%') : null}
-              {line(variant === 'large' ? 20 : 18, '80%')}
-              {line(variant === 'large' ? 20 : 18, '60%')}
-            </View>
+            <ProductTileTextSkeleton size={variant} />
           </View>
         )}
       />
@@ -148,7 +137,4 @@ const styles = StyleSheet.create({
   smallColumn: { justifyContent: 'space-between', gap: FEED.smallGap },
   grow: { flexGrow: 1 },
   photo: { borderRadius: FEED.radius },
-  text: { marginTop: FEED.textTopGap },
-  line: { justifyContent: 'center' },
-  bar: { height: 10, borderRadius: 4 },
 });

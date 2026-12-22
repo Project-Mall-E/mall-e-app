@@ -3,7 +3,6 @@ import React, { useState, useCallback, useMemo, memo } from 'react';
 import {
   View,
   StyleSheet,
-  Pressable,
   ScrollView,
   RefreshControl,
   ActivityIndicator,
@@ -13,14 +12,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import ScreenHeader from '../navigation/ScreenHeader';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Ionicons } from '@expo/vector-icons';
 import { useProducts } from '../hooks/useProducts';
 import { useStores } from '../hooks/useStores';
 import { useProfileFilters } from '../hooks/useProfileFilters';
 import { useSupabaseProductSearch } from '../hooks/useSupabaseProductSearch';
 import { useUser } from '../context/UserContext';
 import SearchBar from '../components/SearchBar';
-import { useTheme, lightColors } from '../context/ThemeContext';
+import { useTheme } from '../context/ThemeContext';
+import StoreRow from '../components/StoreRow';
+import UnderlineTabs from '../components/UnderlineTabs';
+import { FEED } from '../components/feedLayout';
 import EmptyState from '../components/EmptyState';
 import DiscoverySection from '../components/DiscoverySection';
 import ProductGrid from '../components/ProductGrid';
@@ -41,98 +42,44 @@ type FilterType = 'all' | 'stores' | 'products';
 /** Future: load from UserContext / profile when default tags are supported. */
 const DISCOVERY_DEFAULT_TAGS: string[] = [];
 
-type SearchStoresHeaderProps = {
-  colors: typeof lightColors;
-  filteredStores: string[];
+const RESULT_TABS = [
+  { key: 'all', label: 'All' },
+  { key: 'stores', label: 'Stores' },
+  { key: 'products', label: 'Products' },
+] as const;
+
+type SearchStoresProps = {
+  stores: string[];
   subscribedStores: string[];
   toggleStoreSubscription: (s: string) => void;
+  /** Side margins of the rows and title; 0 inside the product grid, which has its own. */
+  sidePad: number;
 };
 
-const SearchStoresHeader = memo(function SearchStoresHeader({
-  colors,
-  filteredStores,
+const SearchStores = memo(function SearchStores({
+  stores,
   subscribedStores,
   toggleStoreSubscription,
-}: SearchStoresHeaderProps) {
+  sidePad,
+}: SearchStoresProps) {
+  const { colors } = useTheme();
   return (
-    <View style={headerStyles.headerRoot}>
-      {filteredStores.length > 0 ? (
-        <View style={headerStyles.block}>
-          <Text style={[headerStyles.sectionTitle, { color: colors.text }]}>
-            Stores ({filteredStores.length})
-          </Text>
-          <View style={[headerStyles.storesList, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>
-            {filteredStores.map((store, index) => {
-              const isSubscribed = subscribedStores.includes(store);
-              return (
-                <View
-                  key={store}
-                  style={[
-                    headerStyles.storeItem,
-                    { borderBottomColor: colors.border },
-                    index === filteredStores.length - 1 && headerStyles.storeItemLast,
-                  ]}
-                >
-                  <View style={headerStyles.storeInfo}>
-                    <View
-                      style={[
-                        headerStyles.storeIconContainer,
-                        { backgroundColor: colors.surface },
-                        isSubscribed && { backgroundColor: colors.accentMuted },
-                      ]}
-                    >
-                      <Ionicons
-                        name={isSubscribed ? 'storefront' : 'storefront-outline'}
-                        size={20}
-                        color={isSubscribed ? colors.tabActive : colors.textTertiary}
-                      />
-                    </View>
-                    <Text style={[headerStyles.storeName, { color: colors.text }]}>{formatStoreName(store)}</Text>
-                  </View>
-                  <Pressable
-                    style={headerStyles.subscribeButton}
-                    onPress={() => toggleStoreSubscription(store)}
-                    hitSlop={8}
-                  >
-                    <Ionicons
-                      name={isSubscribed ? 'checkmark-circle' : 'add-circle-outline'}
-                      size={26}
-                      color={colors.tabActive}
-                    />
-                  </Pressable>
-                </View>
-              );
-            })}
-          </View>
-        </View>
-      ) : null}
-
-      {filteredStores.length > 0 ? (
-        <Text style={[headerStyles.productsHeading, { color: colors.text }]}>Products</Text>
-      ) : null}
+    <View>
+      <Text style={[styles.sectionTitle, { color: colors.text, paddingHorizontal: sidePad }]}>
+        Stores ({stores.length})
+      </Text>
+      {stores.map(store => (
+        <StoreRow
+          key={store}
+          name={formatStoreName(store)}
+          following={subscribedStores.includes(store)}
+          onToggle={() => toggleStoreSubscription(store)}
+          padLeft={sidePad}
+          padRight={sidePad}
+        />
+      ))}
     </View>
   );
-});
-
-const headerStyles = StyleSheet.create({
-  headerRoot: { paddingBottom: 8 },
-  block: { marginBottom: 16 },
-  sectionTitle: { fontSize: 20, fontWeight: '700', paddingHorizontal: 4, marginBottom: 12 },
-  productsHeading: { fontSize: 20, fontWeight: '700', paddingHorizontal: 4, marginBottom: 4, marginTop: 8 },
-  storesList: { borderRadius: 12, overflow: 'hidden', borderWidth: 1 },
-  storeItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  storeItemLast: { borderBottomWidth: 0 },
-  storeInfo: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
-  storeIconContainer: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center' },
-  storeName: { fontSize: 17, fontWeight: '600' },
-  subscribeButton: { padding: 4 },
 });
 
 const SearchScreen = () => {
@@ -201,14 +148,6 @@ const SearchScreen = () => {
     [navigation]
   );
 
-  const handleTagPress = useCallback(
-    (tag: string) => {
-      setSearchQuery(tag);
-      setActiveFilter('products');
-    },
-    []
-  );
-
   const handleDiscoveryRefresh = useCallback(async () => {
     setDiscoveryRefreshing(true);
     try {
@@ -246,12 +185,15 @@ const SearchScreen = () => {
     if (effectiveFilter !== 'all') return null;
     if (filteredStores.length === 0) return null;
     return (
-      <SearchStoresHeader
-        colors={colors}
-        filteredStores={filteredStores}
-        subscribedStores={subscribedStores}
-        toggleStoreSubscription={toggleStoreSubscription}
-      />
+      <View>
+        <SearchStores
+          stores={filteredStores}
+          subscribedStores={subscribedStores}
+          toggleStoreSubscription={toggleStoreSubscription}
+          sidePad={0}
+        />
+        <Text style={[styles.sectionTitle, styles.productsTitle, { color: colors.text }]}>Products</Text>
+      </View>
     );
   }, [effectiveFilter, filteredStores, colors, subscribedStores, toggleStoreSubscription]);
 
@@ -303,53 +245,13 @@ const SearchScreen = () => {
 
     if (effectiveFilter === 'stores') {
       return (
-        <ScrollView style={styles.flex} showsVerticalScrollIndicator={false}>
-          <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Stores ({filteredStores.length})</Text>
-            <View style={[styles.storesList, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>
-              {filteredStores.map((store, index) => {
-                const isSubscribed = subscribedStores.includes(store);
-                return (
-                  <View
-                    key={store}
-                    style={[
-                      styles.storeItem,
-                      { borderBottomColor: colors.border },
-                      index === filteredStores.length - 1 && styles.storeItemLast,
-                    ]}
-                  >
-                    <View style={styles.storeInfo}>
-                      <View
-                        style={[
-                          styles.storeIconContainer,
-                          { backgroundColor: colors.surface },
-                          isSubscribed && { backgroundColor: colors.accentMuted },
-                        ]}
-                      >
-                        <Ionicons
-                          name={isSubscribed ? 'storefront' : 'storefront-outline'}
-                          size={20}
-                          color={isSubscribed ? colors.tabActive : colors.textTertiary}
-                        />
-                      </View>
-                      <Text style={[styles.storeName, { color: colors.text }]}>{formatStoreName(store)}</Text>
-                    </View>
-                    <Pressable
-                      style={styles.subscribeButton}
-                      onPress={() => toggleStoreSubscription(store)}
-                      hitSlop={8}
-                    >
-                      <Ionicons
-                        name={isSubscribed ? 'checkmark-circle' : 'add-circle-outline'}
-                        size={26}
-                        color={colors.tabActive}
-                      />
-                    </Pressable>
-                  </View>
-                );
-              })}
-            </View>
-          </View>
+        <ScrollView style={styles.flex} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+          <SearchStores
+            stores={filteredStores}
+            subscribedStores={subscribedStores}
+            toggleStoreSubscription={toggleStoreSubscription}
+            sidePad={FEED.sidePad}
+          />
         </ScrollView>
       );
     }
@@ -360,10 +262,14 @@ const SearchScreen = () => {
           <ProductGrid
             products={rpcProducts}
             onProductPress={handleProductPress}
-            onTagPress={handleTagPress}
             loading={searchLoading}
             listHeaderComponent={listHeader}
             emptyMessage={productEmptyMessage}
+            emptyComponent={
+              searchError ? (
+                <EmptyState icon="cloud-offline-outline" title="Search could not load" hint="Check your connection and try again." />
+              ) : null
+            }
             onEndReached={loadMoreResults}
             listFooterComponent={
               searchLoadingMore ? (
@@ -395,37 +301,8 @@ const SearchScreen = () => {
       />
 
       {hasQueryText ? (
-        <View style={[styles.filterContainer, { backgroundColor: colors.background, borderBottomColor: colors.border }]}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScrollContent}>
-            {(['all', 'stores', 'products'] as FilterType[]).map(f => (
-              <Pressable
-                key={f}
-                style={[
-                  styles.filterPill,
-                  { backgroundColor: colors.surface },
-                  activeFilter === f && { backgroundColor: colors.tabActive },
-                ]}
-                onPress={() => setActiveFilter(f)}
-              >
-                {f !== 'all' && (
-                  <Ionicons
-                    name={f === 'stores' ? 'storefront' : 'grid'}
-                    size={16}
-                    color={activeFilter === f ? colors.primaryText : colors.textTertiary}
-                    style={styles.filterPillIcon}
-                  />
-                )}
-                <Text
-                  style={[
-                    styles.filterPillText,
-                    activeFilter === f ? { color: colors.primaryText } : { color: colors.textTertiary },
-                  ]}
-                >
-                  {f.charAt(0).toUpperCase() + f.slice(1)}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
+        <View style={[styles.tabs, { borderBottomColor: colors.border }]}>
+          <UnderlineTabs tabs={RESULT_TABS} selected={activeFilter} onSelect={setActiveFilter} testIDPrefix="search-tab" />
         </View>
       ) : null}
 
@@ -442,7 +319,6 @@ const SearchScreen = () => {
             />
           }
         >
-          <View style={styles.discoverySections}>
             <DiscoverySection
               eyebrow="For you"
               title="New Items"
@@ -472,7 +348,6 @@ const SearchScreen = () => {
                 loading={discoveryLoading}
               />
             ) : null}
-          </View>
         </ScrollView>
       ) : (
         <View style={styles.content}>{renderSearchResults()}</View>
@@ -485,31 +360,12 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   flex: { flex: 1 },
   searchWrapper: { flexDirection: 'row', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 },
-  filterContainer: { paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-  filterScrollContent: { paddingHorizontal: 16, gap: 8 },
-  filterPill: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20 },
-  filterPillIcon: { marginRight: 4 },
-  filterPillText: { fontSize: 15, fontWeight: '600' },
+  tabs: { borderBottomWidth: StyleSheet.hairlineWidth },
   content: { flex: 1 },
   pageSpinner: { paddingVertical: 16 },
-  discoveryScrollContent: { paddingTop: 8, paddingBottom: 32 },
-  discoverySections: { paddingHorizontal: 16 },
-  section: { marginTop: 8, marginBottom: 8 },
-  sectionTitle: { fontSize: 20, fontWeight: '700', paddingHorizontal: 20, marginBottom: 12 },
-  storesList: { marginHorizontal: 16, borderRadius: 12, overflow: 'hidden', borderWidth: 1 },
-  storeItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  storeItemLast: { borderBottomWidth: 0 },
-  storeInfo: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
-  storeIconContainer: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center' },
-  storeName: { fontSize: 17, fontWeight: '600' },
-  subscribeButton: { padding: 4 },
+  discoveryScrollContent: { paddingTop: 16, paddingBottom: 32 },
+  sectionTitle: { fontSize: 17, fontWeight: '600', paddingTop: 16, paddingBottom: 4 },
+  productsTitle: { paddingTop: 24, paddingBottom: 0 },
 });
 
 export default SearchScreen;

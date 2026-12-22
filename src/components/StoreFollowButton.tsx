@@ -1,14 +1,14 @@
-// Store name that follows or unfollows the store when tapped.
+// Store name with a Follow button; a tap on either follows or unfollows the store.
 import React from 'react';
 import { Pressable, StyleSheet, TextStyle } from 'react-native';
 import { Text } from './AppText';
-import { Ionicons } from '@expo/vector-icons';
+import FollowPill from './FollowPill';
 import { useUser } from '../context/UserContext';
 import { formatStoreName } from '../utils/storeName';
 
 type Props = {
   store: string;
-  /** Color of the store name and the icon. */
+  /** Color of the store name and the button. */
   color: string;
   nameStyle?: TextStyle;
 };
@@ -26,12 +26,7 @@ const StoreFollowButton = ({ store, color, nameStyle }: Props) => {
       accessibilityState={{ selected: following }}
     >
       <Text style={[styles.name, { color }, nameStyle]}>{formatStoreName(store)}</Text>
-      <Ionicons
-        name={following ? 'checkmark-circle' : 'add-circle-outline'}
-        size={20}
-        color={color}
-      />
-      {following ? <Text style={[styles.status, { color }]}>Following</Text> : null}
+      <FollowPill following={following} color={color} />
     </Pressable>
   );
 };
@@ -42,16 +37,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    gap: 8,
-  },
-  status: {
-    fontSize: 12,
-    fontWeight: '600',
+    gap: 12,
   },
   name: {
+    flexShrink: 1,
     fontSize: 13,
     fontWeight: '600',
-    letterSpacing: 0.5,
   },
 });
 
