@@ -48,13 +48,14 @@ const FilterModal: React.FC<FilterModalProps> = ({
     return selectedStores.length === 0 || selectedStores.includes(store);
   };
 
+  // An empty selection means every store, so a tap starts from the full list.
   const handleStoreToggle = (store: string) => {
-    if (selectedStores.includes(store)) {
-      const newSelection = selectedStores.filter(sel => sel !== store);
-      onStoresChange(newSelection);
-    } else {
-      onStoresChange([...selectedStores, store]);
-    }
+    const current = selectedStores.length === 0 ? allStores : selectedStores;
+    const next = current.includes(store)
+      ? current.filter(sel => sel !== store)
+      : [...current, store];
+    // Every store checked is the same as no filter.
+    onStoresChange(allStores.every(name => next.includes(name)) ? [] : next);
   };
 
   const hasFilter = selectedStores.length > 0;

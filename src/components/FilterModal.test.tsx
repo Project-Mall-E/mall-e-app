@@ -134,3 +134,58 @@ describe("FilterModal", () => {
     expect(screen.getByText("1 store selected")).toBeTruthy();
   });
 });
+
+describe("FilterModal store check boxes", () => {
+  it("with no filter, a tap unchecks only that store", async () => {
+    const onChange = await renderModal([]);
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Zara, following" }));
+    expect(onChange).toHaveBeenCalledWith(["Nike", "Gap"]);
+  });
+
+  it("keeps the hidden stores selected when the switch shows followed stores only", async () => {
+    const onChange = await renderModal([], jest.fn(), ["Nike"], false);
+    await fireEvent(screen.getByRole("switch"), "valueChange", true);
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Nike, following" }));
+    expect(onChange).toHaveBeenCalledWith(["Zara", "Gap"]);
+  });
+
+  it("goes back to no filter when the last checked store is unchecked", async () => {
+    const onChange = await renderModal(["Gap"]);
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Gap, following" }));
+    expect(onChange).toHaveBeenCalledWith([]);
+  });
+
+  it("goes back to no filter when the last unchecked store is checked", async () => {
+    const onChange = await renderModal(["Nike", "Gap"]);
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Zara, following" }));
+    expect(onChange).toHaveBeenCalledWith([]);
+  });
+
+  it("shows every store checked again after Reset", async () => {
+    const Harness = () => {
+      const [selected, setSelected] = React.useState<string[]>([]);
+      return <FilterModal visible onClose={jest.fn()} selectedStores={selected} onStoresChange={setSelected} />;
+    };
+    await render(
+      <SafeAreaProvider
+        initialMetrics={{
+          frame: { x: 0, y: 0, width: 400, height: 800 },
+          insets: { top: 0, left: 0, right: 0, bottom: 0 },
+        }}
+      >
+        <Harness />
+      </SafeAreaProvider>,
+      { wrapper: Providers },
+    );
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Zara" }));
+    expect(screen.getByRole("checkbox", { name: "Zara" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Nike" })).toBeChecked();
+    expect(screen.getByText("2 of 3 stores selected")).toBeTruthy();
+    expect(screen.getByText("Apply (2)")).toBeTruthy();
+
+    await fireEvent.press(screen.getByText("Reset"));
+    expect(screen.getByRole("checkbox", { name: "Zara" })).toBeChecked();
+    expect(screen.getByText("3 of 3 stores selected")).toBeTruthy();
+    expect(screen.getByText("Apply")).toBeTruthy();
+  });
+});
