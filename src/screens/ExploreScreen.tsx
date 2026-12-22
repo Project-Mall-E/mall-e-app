@@ -37,8 +37,8 @@ const ExploreScreen = () => {
     refresh();
   }, [refresh]);
 
-  const handleTagPress = useCallback((_tag: string) => {
-    navigate('MainTabs', { screen: 'Search' });
+  const handleTagPress = useCallback((tag: string) => {
+    navigate('MainTabs', { screen: 'Search', params: { tag } });
   }, [navigate]);
 
   const handleProductPress = useCallback((product: Product) => {

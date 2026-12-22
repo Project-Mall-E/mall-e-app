@@ -69,3 +69,17 @@ describe('ProductFeed', () => {
     expect(screen.getAllByText('Sale')).toHaveLength(1);
   });
 });
+
+describe('ProductFeed tags', () => {
+  it('makes only a tag that search can show a button', async () => {
+    const onTagPress = jest.fn();
+    const product = { ...makeProduct(1), tags: ['Tops', 'New Arrivals'] };
+    await render(<ProductFeed products={[product]} onProductPress={jest.fn()} onTagPress={onTagPress} />, {
+      wrapper: Wrapper,
+    });
+    await fireEvent.press(screen.getByRole('button', { name: '#Tops' }));
+    expect(onTagPress).toHaveBeenCalledWith('Tops');
+    expect(screen.queryByRole('button', { name: '#New Arrivals' })).toBeNull();
+    expect(screen.getByText('#New Arrivals')).toBeTruthy();
+  });
+});

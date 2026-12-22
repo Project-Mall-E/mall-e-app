@@ -59,7 +59,7 @@ export interface Profile {
 }
 
 export type RootStackParamList = {
-  MainTabs: { screen?: keyof BottomTabParamList } | undefined;
+  MainTabs: { screen?: keyof BottomTabParamList; params?: BottomTabParamList['Search'] } | undefined;
   ProductDetail: { product: Product };
   UserProfile: { userId: string };
   ListDetail: { list: PublicList };
@@ -75,6 +75,7 @@ export type AuthStackParamList = {
 export type BottomTabParamList = {
   Home: undefined;
   Explore: { refresh?: number } | undefined;
-  Search: undefined;
+  /** `tag`: a product tag to search for, cleared once Search has applied it. */
+  Search: { tag?: string } | undefined;
   Profile: undefined;
 };

@@ -25,7 +25,7 @@ import StoreFollowButton from './StoreFollowButton';
 import ProductPrice from './ProductPrice';
 import HeartButton from './HeartButton';
 import { FEED } from './feedLayout';
-import { formatTagLabel } from '../utils/searchFilters';
+import { formatTagLabel, tagSearch } from '../utils/searchFilters';
 
 export const SWIPE_HINT_KEY = 'explore_swipe_hint_seen';
 
@@ -57,8 +57,13 @@ const ProductTagPill = memo(function ProductTagPill({
     onTagPress(tag);
   }, [tag, onTagPress]);
 
+  // A tag that search cannot show is only a label, so it does not look like a button.
+  if (!tagSearch(tag)) {
+    return <Text style={[styles.tagText, styles.tagLabel]}>#{formatTagLabel(tag)}</Text>;
+  }
+
   return (
-    <Pressable style={styles.tag} onPress={handlePress}>
+    <Pressable style={styles.tag} onPress={handlePress} accessibilityRole="button">
       <Text style={styles.tagText}>#{formatTagLabel(tag)}</Text>
     </Pressable>
   );
@@ -350,6 +355,7 @@ const styles = StyleSheet.create({
   tagsContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tag: { backgroundColor: 'rgba(255,255,255,0.2)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16 },
   tagText: { fontSize: 13, fontWeight: '600', color: '#FFF' },
+  tagLabel: { paddingVertical: 6, ...TEXT_SHADOW },
 });
 
 export default ProductFeed;

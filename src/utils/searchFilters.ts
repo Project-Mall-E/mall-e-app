@@ -120,6 +120,30 @@ export function formatTagLabel(tag: string): string {
   return GENDER_LABELS.get(tag.toLowerCase()) ?? tag;
 }
 
+export type TagSearch = { query: string; filters: SearchFilters };
+
+/**
+ * Store tags that are searched as words. The category filter is not used for garments: only a small
+ * part of the catalogue has a category, so it would hide most products of the tag.
+ */
+const TEXT_TAGS = [
+  'accessories', 'activewear', 'bags', 'bottoms', 'casual', 'dresses', 'formal', 'jeans', 'kids',
+  'outerwear', 'shoes', 'shorts', 'skirts', 'sleepwear', 'sweaters', 'swimwear', 't-shirts', 'tops',
+  'underwear', 'vacation', 'workwear',
+];
+
+const TAG_SEARCHES = new Map<string, TagSearch>([
+  ['womens', { query: '', filters: { ...EMPTY_FILTERS, gender: 'womens' } }],
+  ['mens', { query: '', filters: { ...EMPTY_FILTERS, gender: 'mens' } }],
+  ['sale', { query: '', filters: { ...EMPTY_FILTERS, onSale: true } }],
+  ...TEXT_TAGS.map((tag): [string, TagSearch] => [tag, { query: tag, filters: EMPTY_FILTERS }]),
+]);
+
+/** What Search shows for a product tag. Null when search has nothing that means the same. */
+export function tagSearch(tag: string): TagSearch | null {
+  return TAG_SEARCHES.get(tag.trim().toLowerCase()) ?? null;
+}
+
 /** Raw facet value such as "womens" or "t-shirts" as a label. */
 export function formatFacetValue(value: string): string {
   const gender = GENDER_LABELS.get(value.toLowerCase());

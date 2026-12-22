@@ -5,9 +5,14 @@ import SearchScreen from "./SearchScreen";
 import { Providers } from "../testUtils";
 import { supabase } from "../lib/supabase";
 
-jest.mock("@react-navigation/native", () => ({
-  useNavigation: () => ({ navigate: jest.fn() }),
-}));
+let mockParams: { tag?: string } | undefined;
+const mockSetParams = jest.fn((next: { tag?: string }) => {
+  mockParams = next;
+});
+jest.mock("@react-navigation/native", () => {
+  const navigation = { navigate: jest.fn(), setParams: (next: { tag?: string }) => mockSetParams(next) };
+  return { useNavigation: () => navigation, useRoute: () => ({ params: mockParams }) };
+});
 jest.mock("react-native-safe-area-context", () => ({
   SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
   useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 0 }),
@@ -42,6 +47,8 @@ let products: unknown[] = [];
 beforeEach(async () => {
   rpc.mockReset();
   mockProfile = null;
+  mockParams = undefined;
+  mockSetParams.mockClear();
   products = [row(1)];
   await AsyncStorage.clear();
   rpc.mockImplementation((name: string) => {
@@ -163,5 +170,36 @@ describe("SearchScreen profile defaults", () => {
     expect(screen.getByPlaceholderText("Search all stores").props.value).toBe("");
     // The filters stay; only the words are cleared.
     expect(screen.getByLabelText("Men's, tap to remove")).toBeTruthy();
+  });
+});
+
+describe("SearchScreen opened from a tag", () => {
+  it("searches for a garment tag as text and clears it with the search field", async () => {
+    mockProfile = mensProfile;
+    mockParams = { tag: "Tops" };
+    await render(<SearchScreen />, { wrapper: Providers });
+    expect(await screen.findByDisplayValue("tops")).toBeTruthy();
+    await waitFor(() => expect(lastArgs()).toMatchObject({ q: "tops", gender: null, category: null, price_max: null, stores: null }));
+    expect(mockSetParams).toHaveBeenCalledWith({ tag: undefined });
+    await fireEvent.press(screen.getByLabelText("Clear search"));
+    expect(screen.queryByDisplayValue("tops")).toBeNull();
+  });
+
+  it("applies a gender tag as a filter the user can remove", async () => {
+    mockParams = { tag: "Womens" };
+    await render(<SearchScreen />, { wrapper: Providers });
+    await waitFor(() => expect(lastArgs()).toMatchObject({ q: "", gender: "womens", stores: null }));
+    await fireEvent.press(screen.getByLabelText("Women's, tap to remove"));
+    expect(screen.queryByLabelText("Women's, tap to remove")).toBeNull();
+  });
+
+  it("applies the same tag again after the user removed it", async () => {
+    mockParams = { tag: "Dresses" };
+    const view = await render(<SearchScreen />, { wrapper: Providers });
+    await fireEvent.press(await screen.findByLabelText("Clear search"));
+    await view.rerender(<SearchScreen />);
+    mockParams = { tag: "Dresses" };
+    await view.rerender(<SearchScreen />);
+    expect(await screen.findByDisplayValue("dresses")).toBeTruthy();
   });
 });

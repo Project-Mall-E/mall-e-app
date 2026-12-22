@@ -1,5 +1,5 @@
 // src/screens/SearchScreen.tsx
-import React, { useState, useCallback, useMemo, memo } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, memo } from 'react';
 import {
   View,
   StyleSheet,
@@ -10,7 +10,8 @@ import {
 import { Text } from '../components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ScreenHeader from '../navigation/ScreenHeader';
-import { useNavigation } from '@react-navigation/native';
+import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useProducts } from '../hooks/useProducts';
 import { useStores } from '../hooks/useStores';
@@ -26,13 +27,13 @@ import EmptyState from '../components/EmptyState';
 import DiscoverySection from '../components/DiscoverySection';
 import ProductGrid from '../components/ProductGrid';
 import SearchFilterBar from '../components/SearchFilterBar';
-import { EMPTY_FILTERS, hasActiveFilters } from '../utils/searchFilters';
+import { EMPTY_FILTERS, hasActiveFilters, tagSearch } from '../utils/searchFilters';
 import {
   applyTagFilter,
   shufflePick,
   DISCOVERY_ROW_LIMIT,
 } from '../utils/discoveryFeed';
-import { RootStackParamList, Product } from '../types';
+import { RootStackParamList, BottomTabParamList, Product } from '../types';
 import { formatStoreName } from '../utils/storeName';
 import { storeMatchesQuery } from '../utils/groupStoresByLetter';
 
@@ -95,6 +96,20 @@ const SearchScreen = () => {
 
   // Search starts from the shopping profile (and followed stores). Changes stay on Search and never write to the profile.
   const { filters, isModified, setFilters, reset: resetToProfile } = useProfileFilters();
+
+  // A tag tapped on Explore replaces the query and the filters, so the profile cannot hide its results.
+  const tag = useRoute<RouteProp<BottomTabParamList, 'Search'>>().params?.tag;
+  useEffect(() => {
+    if (!tag) return;
+    const search = tagSearch(tag);
+    if (search) {
+      setSearchQuery(search.query);
+      setFilters(search.filters);
+      setActiveFilter('all');
+    }
+    // Cleared so that a second tap on the same tag applies it again.
+    (navigation as unknown as BottomTabNavigationProp<BottomTabParamList, 'Search'>).setParams({ tag: undefined });
+  }, [tag, navigation, setFilters]);
 
   const {
     data: rpcProducts,

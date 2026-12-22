@@ -6,6 +6,7 @@ import {
   formatTagLabel,
   hasActiveFilters,
   parseFacets,
+  tagSearch,
   withSelected,
 } from './searchFilters';
 
@@ -86,5 +87,21 @@ describe('searchFilters', () => {
     expect(formatTagLabel('T-Shirts')).toBe('T-Shirts');
     expect(formatTagLabel('New Arrivals')).toBe('New Arrivals');
     expect(formatTagLabel('constructor')).toBe('constructor');
+  });
+});
+
+describe('tagSearch', () => {
+  it('maps gender and sale tags to filters', () => {
+    expect(tagSearch('Womens')).toEqual({ query: '', filters: { ...EMPTY_FILTERS, gender: 'womens' } });
+    expect(tagSearch('MENS')).toEqual({ query: '', filters: { ...EMPTY_FILTERS, gender: 'mens' } });
+    expect(tagSearch('Sale')).toEqual({ query: '', filters: { ...EMPTY_FILTERS, onSale: true } });
+  });
+
+  it('searches garment tags as text', () => {
+    expect(tagSearch('T-Shirts')).toEqual({ query: 't-shirts', filters: EMPTY_FILTERS });
+  });
+
+  it('has nothing for a tag search cannot show', () => {
+    for (const tag of ['New Arrivals', 'Trending', 'constructor', '']) expect(tagSearch(tag)).toBeNull();
   });
 });
