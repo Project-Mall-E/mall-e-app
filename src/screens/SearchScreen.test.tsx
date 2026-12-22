@@ -173,6 +173,54 @@ describe("SearchScreen profile defaults", () => {
   });
 });
 
+describe("SearchScreen search error", () => {
+  it("runs the same search again on Retry, keeping the words and the filters", async () => {
+    mockProfile = mensProfile;
+    let failing = true;
+    rpc.mockImplementation((name: string) => {
+      if (name !== "search_catalog") return Promise.resolve({ data: [], error: null });
+      return Promise.resolve(failing ? { data: null, error: new Error("offline") } : { data: [row(7)], error: null });
+    });
+    await render(<SearchScreen />, { wrapper: Providers });
+    await fireEvent.changeText(screen.getByPlaceholderText("Search all stores"), "jacket");
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    const failed = lastArgs();
+    const calls = productCalls().length;
+    failing = false;
+    await fireEvent.press(retry);
+    expect(await screen.findByText("Item 7")).toBeTruthy();
+    expect(productCalls().length).toBe(calls + 1);
+    expect(lastArgs()).toEqual(failed);
+    expect(lastArgs()).toMatchObject({ q: "jacket", gender: "mens", category: "tops", price_max: 80 });
+    expect(screen.getByDisplayValue("jacket")).toBeTruthy();
+    expect(screen.getByLabelText("Men's, tap to remove")).toBeTruthy();
+    expect(screen.queryByText("Search could not load")).toBeNull();
+  });
+
+  it("loads the store names again on Retry when they failed with the search", async () => {
+    let failing = true;
+    rpc.mockImplementation((name: string) => {
+      if (name !== "search_catalog") return Promise.resolve({ data: [], error: null });
+      return Promise.resolve(failing ? { data: null, error: new Error("offline") } : { data: [row(7)], error: null });
+    });
+    const from = jest.spyOn(supabase, "from").mockImplementation(((table: string) => ({
+      select: () =>
+        Promise.resolve(
+          table === "stores" && !failing
+            ? { data: [{ name: "zara", domain: "zara.com" }], error: null }
+            : { data: null, error: new Error("offline") }
+        ),
+    })) as never);
+    await render(<SearchScreen />, { wrapper: Providers });
+    await fireEvent.changeText(screen.getByPlaceholderText("Search all stores"), "zara");
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    failing = false;
+    await fireEvent.press(retry);
+    expect(await screen.findByText("Stores (1)")).toBeTruthy();
+    from.mockRestore();
+  });
+});
+
 describe("SearchScreen opened from a tag", () => {
   it("searches for a garment tag as text and clears it with the search field", async () => {
     mockProfile = mensProfile;

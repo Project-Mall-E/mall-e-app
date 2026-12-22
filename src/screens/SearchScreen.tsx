@@ -87,7 +87,7 @@ const SearchScreen = () => {
   const navigation = useNavigation<NavigationProp>();
   const { subscribedStores, toggleStoreSubscription } = useUser();
   const { products, loading, refreshProducts } = useProducts();
-  const { stores: allStores } = useStores();
+  const { stores: allStores, error: storesError, refetch: refetchStores } = useStores();
   const { colors } = useTheme();
   const [activeFilter, setActiveFilter] = useState<FilterType>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -117,6 +117,7 @@ const SearchScreen = () => {
     loadingMore: searchLoadingMore,
     loadMore: loadMoreResults,
     error: searchError,
+    retry: retrySearch,
     facets,
   } = useSupabaseProductSearch(searchQuery, filters);
 
@@ -212,11 +213,13 @@ const SearchScreen = () => {
     );
   }, [effectiveFilter, filteredStores, colors, subscribedStores, toggleStoreSubscription]);
 
-  const productEmptyMessage = searchError
-    ? 'Search could not load results. Check your connection and try again.'
-    : filtersActive
-      ? 'No products match these filters'
-      : 'No products found';
+  const productEmptyMessage = filtersActive ? 'No products match these filters' : 'No products found';
+
+  // The store names may have failed to load for the same reason as the search, so Retry loads them too.
+  const handleRetry = () => {
+    retrySearch();
+    if (storesError) refetchStores();
+  };
 
   // A gender default can hide what the user wants, so it is the first thing the empty state offers to drop.
   const dropGender = hasQueryText && showProducts && filters.gender !== null;
@@ -231,27 +234,17 @@ const SearchScreen = () => {
 
   const renderSearchResults = () => {
     if (!hasResults) {
-      // A failed product search says nothing about a stores-only search.
-      const showProductError = searchError != null && showProducts;
       return (
         <EmptyState
           icon="search-outline"
           title={
-            showProductError
-              ? 'Search could not load'
-              : effectiveFilter === 'stores'
-                ? `No stores match "${searchQuery.trim()}"`
-                : hasQueryText
+            effectiveFilter === 'stores'
+              ? `No stores match "${searchQuery.trim()}"`
+              : hasQueryText
                 ? `No results for "${searchQuery.trim()}"`
                 : 'No products match these filters'
           }
-          hint={
-            showProductError
-              ? productEmptyMessage
-              : filtersCanHelp
-                ? 'Try removing a filter.'
-                : 'Check the spelling or try a different word.'
-          }
+          hint={filtersCanHelp ? 'Try removing a filter.' : 'Check the spelling or try a different word.'}
           actionLabel={emptyActionLabel}
           onAction={emptyAction}
         />
@@ -282,7 +275,13 @@ const SearchScreen = () => {
             emptyMessage={productEmptyMessage}
             emptyComponent={
               searchError ? (
-                <EmptyState icon="cloud-offline-outline" title="Search could not load" hint="Check your connection and try again." />
+                <EmptyState
+                  icon="cloud-offline-outline"
+                  title="Search could not load"
+                  hint="Check your connection and try again."
+                  actionLabel="Retry"
+                  onAction={handleRetry}
+                />
               ) : null
             }
             onEndReached={loadMoreResults}
