@@ -32,7 +32,7 @@ This app uses **Expo Developer Builds** (a custom dev client), not Expo Go. You 
 
 ```bash
 cd mall-e-app        # the folder name is mall-e-app if you cloned with the default name
-npm install          # Install dependencies (includes postinstall patches)
+npm ci               # Install the locked dependencies (includes postinstall patches)
 npm run web          # Run in browser (no native setup required)
 # Or for native:
 npx expo run:ios     # Build and run on iOS simulator (Mac only)
@@ -143,10 +143,10 @@ git clone https://github.com/Project-Mall-E/scripts.git
 
 ```bash
 cd mall-e-app
-npm install
+npm ci
 ```
 
-- **First run:** `npm install` also runs `patch-package` (postinstall) to apply any patches in `patches/`. Commit `package-lock.json` so everyone gets the same versions.
+- **First run:** `npm ci` also runs `patch-package` (postinstall) to apply any patches in `patches/`. Commit `package-lock.json` so everyone gets the same versions.
 - See [Dependencies](#dependencies) for full instructions on installing, upgrading, adding, and troubleshooting dependencies.
 
 ### Git hooks (Lefthook)
@@ -238,11 +238,13 @@ adb install -r android/app/build/outputs/apk/release/app-release.apk
 
 ```bash
 cd mall-e-app
-npm install
+npm ci
 ```
 
 - This runs the `postinstall` script (`patch-package`), which applies patches in the `patches/` folder. No extra step needed.
-- Commit and use `package-lock.json` so everyone gets the same dependency versions.
+- `npm ci` installs exactly what `package-lock.json` lists. It fails if the lockfile does not match `package.json`.
+- When you change a dependency, use `npm install` and commit `package.json` and `package-lock.json` together.
+- CI runs `npm run audit:check`. It fails on a new high or critical advisory in the app dependencies. If you cannot fix one, add it to `audit-exceptions.json` with the reason and a date for the next review.
 - If you see peer dependency or version errors, see [Troubleshooting dependencies](#4-troubleshooting-dependencies) below.
 
 ### 2. Upgrading dependencies
@@ -305,10 +307,12 @@ npm install --save-dev <package-name>
 
 ```bash
 cd mall-e-app
-rm -rf node_modules package-lock.json
+rm -rf node_modules
 npm cache clean --force
-npm install
+npm ci
 ```
+
+Do not delete `package-lock.json`. That replaces every tested version at once.
 
 If conflicts remain, try:
 

@@ -11,6 +11,7 @@
     "prepare": "lefthook install",
     "postinstall": "patch-package",
     "typecheck": "tsc --noEmit",
+    "audit:check": "node scripts/check-audit.js",
     "validate:hooks": "lefthook run pre-commit --all-files",
     "lint": "expo lint",
     "lint:eslint:fix": "eslint --fix",
@@ -48,8 +49,12 @@
     "react-native-web": "^0.21.2"
   },
   "overrides": {
+    "plist": "5.0.1",
     "react": "19.2.0",
-    "react-dom": "19.2.0"
+    "react-dom": "19.2.0",
+    "react-native-svg": {
+      "css-select": "7.0.0"
+    }
   },
   "devDependencies": {
     "@babel/core": "^7.25.0",
