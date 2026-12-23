@@ -92,6 +92,9 @@ describe('ExploreScreen feed', () => {
   it('loads more at the end of the list and clears the filter on refresh', async () => {
     await renderExplore();
     await fireEvent.press(screen.getByText('pick-store'));
+    await fireEvent(screen.getByTestId('explore-feed-container'), 'layout', {
+      nativeEvent: { layout: { width: 360, height: 720 } },
+    });
     const list = screen.getByTestId('explore-feed');
     await fireEvent(list, 'endReached');
     expect(mockLoadMore).toHaveBeenCalled();

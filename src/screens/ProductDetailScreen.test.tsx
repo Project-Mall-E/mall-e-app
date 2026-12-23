@@ -1,6 +1,6 @@
 import React from 'react';
 import { Alert, Linking } from 'react-native';
-import { render, screen, fireEvent } from '@testing-library/react-native';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import ProductDetailScreen from './ProductDetailScreen';
 import { Providers, makeProduct } from '../testUtils';
@@ -29,6 +29,32 @@ const renderScreen = () =>
 describe('ProductDetailScreen', () => {
   // Linking comes mocked by the preset, so its calls carry over unless cleared.
   beforeEach(() => jest.clearAllMocks());
+
+  it('loads two gallery photos at first and one more after a sideways swipe', async () => {
+    const stored = mockProduct.item_image_links;
+    mockProduct.item_image_links = Array.from({ length: 10 }, (_, i) => `https://a.test/${i}.png`);
+    await renderScreen();
+    const list = screen.getByTestId('detail-gallery');
+    await fireEvent(list, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 750, height: 938 } } });
+    await fireEvent(list, 'contentSizeChange', 7500, 938);
+    // Each page draws the photo twice: once sharp and once blurred behind it.
+    const loaded = () => [...new Set(screen.container
+      .queryAll(node => node.type === 'ViewManagerAdapter_ExpoImage')
+      .map(node => node.props.source[0].uri as string))].sort();
+    expect(loaded()).toEqual(['https://a.test/0.png', 'https://a.test/1.png']);
+
+    await fireEvent.scroll(list, {
+      nativeEvent: {
+        contentOffset: { x: 750, y: 0 },
+        contentSize: { width: 7500, height: 938 },
+        layoutMeasurement: { width: 750, height: 938 },
+      },
+    });
+    await waitFor(() => expect(loaded()).toEqual(
+      ['https://a.test/0.png', 'https://a.test/1.png', 'https://a.test/2.png'],
+    ));
+    mockProduct.item_image_links = stored;
+  });
 
   it('has one button that opens the store', async () => {
     jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true);

@@ -24,8 +24,15 @@ const renderFeed = async (onProductPress = jest.fn()) => {
     <ProductFeed products={products} onProductPress={onProductPress} onTagPress={jest.fn()} />,
     { wrapper: Wrapper },
   );
+  await measureFeed();
   return onProductPress;
 };
+
+// The cards wait for the feed's measured size.
+const measureFeed = () =>
+  fireEvent(screen.getByTestId('explore-feed-container'), 'layout', {
+    nativeEvent: { layout: { width: 360, height: 720 } },
+  });
 
 describe('ProductFeed', () => {
   beforeEach(async () => {
@@ -59,14 +66,18 @@ describe('ProductFeed', () => {
     const onSale = { ...makeProduct(3), price: '$70', original_price: '$100', on_sale: true };
     const noOriginal = { ...makeProduct(4), price: '$30', on_sale: true };
     const plain = makeProduct(5);
-    await render(
-      <ProductFeed products={[onSale, noOriginal, plain]} onProductPress={jest.fn()} onTagPress={jest.fn()} />,
-      { wrapper: Wrapper },
+    // Before it scrolls, the list draws two cards, so the third comes in a second pass.
+    const feed = (list: ReturnType<typeof makeProduct>[]) => (
+      <ProductFeed products={list} onProductPress={jest.fn()} onTagPress={jest.fn()} />
     );
+    const view = await render(feed([onSale, noOriginal]), { wrapper: Wrapper });
+    await measureFeed();
     expect(screen.getByLabelText('Price $70, original price $100')).toBeTruthy();
     expect(screen.getByLabelText('Price $30, on sale')).toBeTruthy();
-    expect(screen.getByLabelText('Price $5.00')).toBeTruthy();
+    // Only the product on sale that has an original price shows the badge.
     expect(screen.getAllByText('Sale')).toHaveLength(1);
+    await view.rerender(feed([plain]));
+    expect(screen.getByLabelText('Price $5.00')).toBeTruthy();
   });
 });
 
@@ -77,9 +88,53 @@ describe('ProductFeed tags', () => {
     await render(<ProductFeed products={[product]} onProductPress={jest.fn()} onTagPress={onTagPress} />, {
       wrapper: Wrapper,
     });
+    await measureFeed();
     await fireEvent.press(screen.getByRole('button', { name: '#Tops' }));
     expect(onTagPress).toHaveBeenCalledWith('Tops');
     expect(screen.queryByRole('button', { name: '#New Arrivals' })).toBeNull();
     expect(screen.getByText('#New Arrivals')).toBeTruthy();
+  });
+});
+
+describe('ProductFeed gallery photos', () => {
+  const gallery = (n: number) => ({
+    ...makeProduct(n),
+    item_image_links: Array.from({ length: 10 }, (_, i) => `https://a.test/${n}-${i}.png`),
+  });
+  const loaded = () =>
+    screen.container
+      .queryAll(node => node.type === 'ViewManagerAdapter_ExpoImage' || node.props.source?.[0]?.uri)
+      .map(node => node.props.source[0].uri as string)
+      .sort();
+  // The list draws pages past its first two only once it knows its size.
+  const sizeGallery = async () => {
+    const list = screen.getAllByTestId('explore-gallery')[0];
+    await fireEvent(list, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 720 } } });
+    await fireEvent(list, 'contentSizeChange', 3600, 720);
+  };
+  const swipe = (offsetX: number) =>
+    fireEvent.scroll(screen.getAllByTestId('explore-gallery')[0], {
+      nativeEvent: {
+        contentOffset: { x: offsetX, y: 0 },
+        contentSize: { width: 3600, height: 720 },
+        layoutMeasurement: { width: 360, height: 720 },
+      },
+    });
+
+  it('loads two photos of the product on screen, one of its neighbor, and more on a swipe', async () => {
+    await render(
+      <ProductFeed products={[gallery(1), gallery(2)]} onProductPress={jest.fn()} onTagPress={jest.fn()} />,
+      { wrapper: Wrapper },
+    );
+    expect(loaded()).toEqual([]);
+    await measureFeed();
+    await sizeGallery();
+    expect(loaded()).toEqual(['https://a.test/1-0.png', 'https://a.test/1-1.png', 'https://a.test/2-0.png']);
+
+    await swipe(360);
+    await waitFor(() => expect(loaded()).toEqual([
+      'https://a.test/1-0.png', 'https://a.test/1-1.png', 'https://a.test/1-2.png', 'https://a.test/2-0.png',
+    ]));
+    expect(screen.getAllByText('1 / 10 photos')).toHaveLength(2);
   });
 });

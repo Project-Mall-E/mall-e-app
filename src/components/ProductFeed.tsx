@@ -1,5 +1,5 @@
 // src/components/ProductFeed.tsx - TikTok-style snap scrolling
-import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   View,
   StyleSheet,
@@ -8,7 +8,6 @@ import {
   NativeScrollEvent,
   NativeSyntheticEvent,
   ViewToken,
-  useWindowDimensions,
   RefreshControl,
   ListRenderItemInfo,
 } from 'react-native';
@@ -27,6 +26,7 @@ import ProductPhoto from './ProductPhoto';
 import { FEED } from './feedLayout';
 import { formatTagLabel, tagSearch } from '../utils/searchFilters';
 import { productPhotos } from '../utils/productImage';
+import { pageReached } from '../utils/galleryReach';
 
 export const SWIPE_HINT_KEY = 'explore_swipe_hint_seen';
 
@@ -63,15 +63,48 @@ const ProductTagPill = memo(function ProductTagPill({
   );
 });
 
-const ProductCard: React.FC<{
+/**
+ * Which product is on the screen. It is kept outside React state so that a swipe
+ * redraws only the card that leaves and the card that arrives, not the whole feed.
+ */
+function createOnScreenStore() {
+  let link: string | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+    set: (next: string) => {
+      if (next === link) return;
+      link = next;
+      listeners.forEach(listener => listener());
+    },
+    // Before the list reports what it shows, the first product is on the screen.
+    isOnScreen: (itemLink: string, index: number) => (link === null ? index === 0 : link === itemLink),
+  };
+}
+
+const ProductCard = memo(function ProductCard({
+  item, index, onScreenStore, slideWidth, slideHeight, bottomInset, onProductPress, onTagPress,
+}: {
   item: Product;
+  index: number;
+  onScreenStore: ReturnType<typeof createOnScreenStore>;
   slideWidth: number;
   slideHeight: number;
   bottomInset: number;
   onProductPress: (product: Product) => void;
   onTagPress: (tag: string) => void;
-}> = ({ item, slideWidth, slideHeight, bottomInset, onProductPress, onTagPress }) => {
+}) {
   const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [reached, setReached] = useState(0);
+  const onScreen = useSyncExternalStore(
+    onScreenStore.subscribe,
+    () => onScreenStore.isOnScreen(item.item_link, index),
+  );
+  // The product on the screen also loads the photo after the one the user is at.
+  const lastToLoad = onScreen ? reached + 1 : reached;
   const images = productPhotos(item);
   const { isFavorite, toggleFavorite } = useUser();
   const favorite = isFavorite(item);
@@ -83,6 +116,11 @@ const ProductCard: React.FC<{
     const nextIndex = Math.max(0, Math.min(Math.round(offsetX / slideWidth), maxIndex));
     setActiveImageIndex(prev => (prev === nextIndex ? prev : nextIndex));
   }, [images.length, slideWidth]);
+
+  const handleImageReach = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const page = pageReached(event.nativeEvent.contentOffset.x, slideWidth);
+    setReached(prev => Math.max(prev, page));
+  }, [slideWidth]);
 
   const pageStyle = useMemo(
     () => ({ width: slideWidth, height: slideHeight }),
@@ -108,23 +146,26 @@ const ProductCard: React.FC<{
   const photoWidth = Math.max(slideWidth, (slideHeight * 2) / 3);
 
   const renderImagePage = useCallback(
-    ({ item: imageUrl }: ListRenderItemInfo<string>) => (
+    ({ item: imageUrl, index: page }: ListRenderItemInfo<string>) => (
       <Pressable style={pageStyle} onPress={onImagePress}>
-        <ProductPhoto
-          link={imageUrl}
-          width={photoWidth}
-          style={styles.productImage}
-          contentFit="cover"
-        />
+        {page <= lastToLoad ? (
+          <ProductPhoto
+            link={imageUrl}
+            width={photoWidth}
+            style={styles.productImage}
+            contentFit="cover"
+          />
+        ) : null}
       </Pressable>
     ),
-    [pageStyle, photoWidth, onImagePress],
+    [pageStyle, photoWidth, onImagePress, lastToLoad],
   );
 
   return (
     <View style={[styles.slide, slideDimsStyle]}>
       <View style={styles.imageContainer}>
         <FlatList
+          testID="explore-gallery"
           data={images}
           horizontal
           nestedScrollEnabled
@@ -132,6 +173,11 @@ const ProductCard: React.FC<{
           showsHorizontalScrollIndicator={false}
           keyExtractor={(imageUrl, index) => `${imageUrl}-${index}`}
           onMomentumScrollEnd={handleImageScroll}
+          onScroll={handleImageReach}
+          scrollEventThrottle={16}
+          initialNumToRender={2}
+          maxToRenderPerBatch={1}
+          windowSize={3}
           getItemLayout={(_, index) => ({
             length: slideWidth,
             offset: slideWidth * index,
@@ -179,7 +225,7 @@ const ProductCard: React.FC<{
       </View>
     </View>
   );
-};
+});
 
 const ProductFeed: React.FC<ProductFeedProps> = ({
   products,
@@ -191,16 +237,15 @@ const ProductFeed: React.FC<ProductFeedProps> = ({
 }) => {
   const { dark, colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { width: winW, height: winH } = useWindowDimensions();
   const [viewport, setViewport] = useState<{ width: number; height: number } | null>(null);
 
-  const slideW = viewport?.width ?? winW;
-  const slideH = viewport?.height ?? winH;
+  const slideW = viewport?.width ?? 0;
+  const slideH = viewport?.height ?? 0;
   /** Keep tags above home indicator / gesture area without a layout-level safe-area strip (avoids black gap above tab bar). */
   const bottomInset = 20 + insets.bottom;
 
   const flatListRef = useRef<FlatList>(null);
-  const [_currentIndex, setCurrentIndex] = useState(0);
+  const [onScreenStore] = useState(createOnScreenStore);
   const [showHint, setShowHint] = useState(false);
   const hintDismissed = useRef(false);
 
@@ -219,7 +264,7 @@ const ProductFeed: React.FC<ProductFeedProps> = ({
   }, []);
 
   const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
-    if (viewableItems.length > 0) setCurrentIndex(viewableItems[0].index || 0);
+    if (viewableItems.length > 0) onScreenStore.set((viewableItems[0].item as Product).item_link);
   }).current;
 
   const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 50 }).current;
@@ -232,9 +277,11 @@ const ProductFeed: React.FC<ProductFeedProps> = ({
   }, []);
 
   const renderProduct = useCallback(
-    ({ item }: ListRenderItemInfo<Product>) => (
+    ({ item, index }: ListRenderItemInfo<Product>) => (
       <ProductCard
         item={item}
+        index={index}
+        onScreenStore={onScreenStore}
         slideWidth={slideW}
         slideHeight={slideH}
         bottomInset={bottomInset}
@@ -242,7 +289,7 @@ const ProductFeed: React.FC<ProductFeedProps> = ({
         onTagPress={onTagPress}
       />
     ),
-    [slideW, slideH, bottomInset, onProductPress, onTagPress],
+    [onScreenStore, slideW, slideH, bottomInset, onProductPress, onTagPress],
   );
 
   const keyExtractor = useCallback((item: Product) => item.item_link, []);
@@ -256,33 +303,42 @@ const ProductFeed: React.FC<ProductFeedProps> = ({
   }, [onRefresh, refreshing, refreshTint]);
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]} onLayout={onLayoutContainer}>
-      <FlatList
-        ref={flatListRef}
-        testID="explore-feed"
-        data={products}
-        renderItem={renderProduct}
-        keyExtractor={keyExtractor}
-        pagingEnabled
-        showsVerticalScrollIndicator={false}
-        snapToInterval={slideH}
-        snapToAlignment="start"
-        decelerationRate="fast"
-        onViewableItemsChanged={onViewableItemsChanged}
-        viewabilityConfig={viewabilityConfig}
-        removeClippedSubviews={true}
-        maxToRenderPerBatch={3}
-        windowSize={3}
-        getItemLayout={(_, index) => ({
-          length: slideH,
-          offset: slideH * index,
-          index,
-        })}
-        refreshControl={refreshControl}
-        onEndReached={onEndReached}
-        onEndReachedThreshold={3}
-        onScrollBeginDrag={dismissHint}
-      />
+    <View
+      testID="explore-feed-container"
+      style={[styles.container, { backgroundColor: colors.background }]}
+      onLayout={onLayoutContainer}
+    >
+      {/* A card asks for a photo as wide as its page, so wait for the measured page
+          size. A guess from the window size would load each first photo twice. */}
+      {viewport ? (
+        <FlatList
+          ref={flatListRef}
+          testID="explore-feed"
+          data={products}
+          renderItem={renderProduct}
+          keyExtractor={keyExtractor}
+          pagingEnabled
+          showsVerticalScrollIndicator={false}
+          snapToInterval={slideH}
+          snapToAlignment="start"
+          decelerationRate="fast"
+          onViewableItemsChanged={onViewableItemsChanged}
+          viewabilityConfig={viewabilityConfig}
+          removeClippedSubviews={true}
+          initialNumToRender={2}
+          maxToRenderPerBatch={3}
+          windowSize={3}
+          getItemLayout={(_, index) => ({
+            length: slideH,
+            offset: slideH * index,
+            index,
+          })}
+          refreshControl={refreshControl}
+          onEndReached={onEndReached}
+          onEndReachedThreshold={3}
+          onScrollBeginDrag={dismissHint}
+        />
+      ) : null}
       {/* Keeps the light status bar icons readable on a light photo. It sits over the
           list, not in each card, so it stays put while the cards scroll. */}
       {products.length > 0 ? (

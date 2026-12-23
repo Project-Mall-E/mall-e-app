@@ -29,6 +29,10 @@ import { RootStackParamList } from '../types';
 import { formatTagLabel } from '../utils/searchFilters';
 import { productPhotos } from '../utils/productImage';
 import { storeLink } from '../utils/storeLink';
+import { pageReached } from '../utils/galleryReach';
+
+/** The blurred backdrop shows no detail, so it asks for the smallest copy. */
+const BACKDROP_WIDTH = 100;
 
 type ProductDetailRouteProp = RouteProp<RootStackParamList, 'ProductDetail'>;
 
@@ -45,7 +49,15 @@ const ProductDetailScreen = () => {
   const [showListModal, setShowListModal] = useState(false);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
 
+  const [reached, setReached] = useState(0);
+
   const images = productPhotos(product);
+
+  const handleImageReach = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, layoutMeasurement } = event.nativeEvent;
+    const page = pageReached(contentOffset.x, layoutMeasurement.width);
+    setReached(prev => Math.max(prev, page));
+  }, []);
 
   const handleImageScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const width = event.nativeEvent.layoutMeasurement.width;
@@ -91,6 +103,7 @@ const ProductDetailScreen = () => {
         <View style={[s.imageContainer, { height: slideSize.height }]}>
           <FlatList
             ref={listRef}
+            testID="detail-gallery"
             onContentSizeChange={realignPhotos}
             data={images}
             horizontal
@@ -98,23 +111,33 @@ const ProductDetailScreen = () => {
             showsHorizontalScrollIndicator={false}
             keyExtractor={(imageUrl, index) => `${imageUrl}-${index}`}
             onMomentumScrollEnd={handleImageScroll}
-            renderItem={({ item: imageUrl }) => (
+            onScroll={handleImageReach}
+            scrollEventThrottle={16}
+            initialNumToRender={2}
+            maxToRenderPerBatch={1}
+            windowSize={3}
+            getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
+            renderItem={({ item: imageUrl, index }) => (
               <View style={[s.imageSlide, slideSize]}>
-                <View style={s.imageBackdropWrap} pointerEvents="none">
-                  <ProductPhoto
-                    link={imageUrl}
-                    width={width}
-                    style={s.imageBackdrop}
-                    contentFit="cover"
-                    blurRadius={56}
-                  />
-                </View>
-                <ProductPhoto
-                  link={imageUrl}
-                  width={width}
-                  style={s.image}
-                  contentFit="contain"
-                />
+                {index <= reached + 1 ? (
+                  <>
+                    <View style={s.imageBackdropWrap} pointerEvents="none">
+                      <ProductPhoto
+                        link={imageUrl}
+                        width={BACKDROP_WIDTH}
+                        style={s.imageBackdrop}
+                        contentFit="cover"
+                        blurRadius={56}
+                      />
+                    </View>
+                    <ProductPhoto
+                      link={imageUrl}
+                      width={width}
+                      style={s.image}
+                      contentFit="contain"
+                    />
+                  </>
+                ) : null}
               </View>
             )}
           />
