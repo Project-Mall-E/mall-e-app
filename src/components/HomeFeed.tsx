@@ -14,7 +14,7 @@ import EmptyState from './EmptyState';
 import { Product } from '../types';
 import { buildFeedRows, FeedRow } from '../utils/feedRows';
 import { FEED } from './feedLayout';
-import { LIST_WINDOW } from './listWindow';
+import { HOME_LIST_WINDOW } from './listWindow';
 import { GRID_CONTENT_TOP_GAP } from './productCardLayout';
 
 const AnimatedRowList = Animated.createAnimatedComponent(FlatList<FeedRow>);
@@ -101,7 +101,7 @@ const HomeFeed: React.FC<HomeFeedProps> = ({
   return (
     <AnimatedRowList
       {...shared}
-      {...LIST_WINDOW}
+      {...HOME_LIST_WINDOW}
       data={rows}
       renderItem={renderRow}
       keyExtractor={row => row.key}
