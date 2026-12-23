@@ -81,6 +81,18 @@ def enableMinifyInReleaseBuilds = (findProperty('android.enableMinifyInReleaseBu
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+/**
+ * The release key lives outside the repo. Each value comes from a Gradle property
+ * (for example in ~/.gradle/gradle.properties) or an environment variable.
+ */
+def releaseSigning = [
+    'MALLE_RELEASE_STORE_FILE',
+    'MALLE_RELEASE_STORE_PASSWORD',
+    'MALLE_RELEASE_KEY_ALIAS',
+    'MALLE_RELEASE_KEY_PASSWORD',
+].collectEntries { name -> [name, findProperty(name) ?: System.getenv(name)] }
+def missingReleaseSigning = releaseSigning.findAll { !it.value }.keySet()
+
 android {
     ndkVersion rootProject.ext.ndkVersion
 
@@ -104,15 +116,21 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        release {
+            if (missingReleaseSigning.isEmpty()) {
+                storeFile file(releaseSigning.MALLE_RELEASE_STORE_FILE)
+                storePassword releaseSigning.MALLE_RELEASE_STORE_PASSWORD
+                keyAlias releaseSigning.MALLE_RELEASE_KEY_ALIAS
+                keyPassword releaseSigning.MALLE_RELEASE_KEY_PASSWORD
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.release
             def enableShrinkResources = findProperty('android.enableShrinkResourcesInReleaseBuilds') ?: 'false'
             shrinkResources enableShrinkResources.toBoolean()
             minifyEnabled enableMinifyInReleaseBuilds
@@ -129,6 +147,19 @@ android {
     }
     androidResources {
         ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~'
+    }
+}
+
+// Stop a release build before its first task, so it never falls back to another key.
+gradle.taskGraph.whenReady { graph ->
+    if (!graph.hasTask("${project.path}:preReleaseBuild")) return
+    if (!missingReleaseSigning.isEmpty()) {
+        throw new GradleException("Release signing is not set up. Missing: ${missingReleaseSigning.join(', ')}. " +
+            "Set them in ~/.gradle/gradle.properties or as environment variables. See the README.")
+    }
+    def store = file(releaseSigning.MALLE_RELEASE_STORE_FILE)
+    if (!store.isFile()) {
+        throw new GradleException("Release signing is not set up. MALLE_RELEASE_STORE_FILE is not a file: ${store}")
     }
 }
 

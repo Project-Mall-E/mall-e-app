@@ -1,5 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
+import { Platform } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import ProfileScreen from './ProfileScreen';
 import { Providers, scrollViewsAbove } from '../testUtils';
 
@@ -22,7 +24,10 @@ jest.mock('../context/AuthContext', () => ({
 jest.mock('../navigation/ScreenHeader', () => () => null);
 jest.mock('../components/ProfileStoresSection', () => () => null);
 jest.mock('react-native-toast-message', () => ({ __esModule: true, default: { show: jest.fn() } }));
-jest.mock('expo-image-picker', () => ({}));
+jest.mock('expo-image-picker', () => ({
+  requestMediaLibraryPermissionsAsync: jest.fn(async () => ({ granted: true })),
+  launchImageLibraryAsync: jest.fn(async () => ({ canceled: true })),
+}));
 
 describe('ProfileScreen', () => {
   it('lets the buttons of the new list dialog take the first press with the keyboard open', async () => {
@@ -34,5 +39,22 @@ describe('ProfileScreen', () => {
     // The dialog body and the tab pager.
     expect(scrollViews.length).toBeGreaterThanOrEqual(2);
     for (const view of scrollViews) expect(view.props.keyboardShouldPersistTaps).toBe('handled');
+  });
+
+  // Android's system picker needs no permission, and the app declares no storage one,
+  // so asking there would be denied on Android 12 and earlier.
+  it.each([
+    ['android', 0],
+    ['ios', 1],
+  ] as const)('opens the photo picker on %s after %i permission requests', async (os, requests) => {
+    jest.clearAllMocks();
+    jest.replaceProperty(Platform, 'OS', os);
+    await render(<ProfileScreen />, { wrapper: Providers });
+    await act(async () => {});
+    await fireEvent.press(screen.getByLabelText('Change profile photo'));
+
+    expect(ImagePicker.requestMediaLibraryPermissionsAsync).toHaveBeenCalledTimes(requests);
+    expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalledTimes(1);
+    jest.restoreAllMocks();
   });
 });

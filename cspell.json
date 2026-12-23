@@ -35,6 +35,10 @@
     "activewear",
     "workwear",
     "imageset",
-    "appiconset"
+    "appiconset",
+    "xcodeproj",
+    "pbxproj",
+    "plists",
+    "INFOPLIST"
   ]
 }

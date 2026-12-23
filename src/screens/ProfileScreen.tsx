@@ -5,6 +5,7 @@ import {
   StyleSheet,
   Pressable,
   ActivityIndicator,
+  Platform,
   ScrollView,
   useWindowDimensions,
   NativeSyntheticEvent,
@@ -132,20 +133,23 @@ export default function ProfileScreen() {
     if (!user?.id || avatarUploading) return;
 
     try {
-      let permission: ImagePicker.MediaLibraryPermissionResponse;
-      try {
-        permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      } catch (e) {
-        showProfilePhotoErrorToast('Photo access', formatProfileAvatarFailureMessage(e));
-        return;
-      }
+      // Android's system photo picker needs no permission, and the app declares no storage one.
+      if (Platform.OS !== 'android') {
+        let permission: ImagePicker.MediaLibraryPermissionResponse;
+        try {
+          permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        } catch (e) {
+          showProfilePhotoErrorToast('Photo access', formatProfileAvatarFailureMessage(e));
+          return;
+        }
 
-      if (!permission.granted) {
-        showProfilePhotoErrorToast(
-          'Photo access needed',
-          'Allow photo library access in Settings to set your profile picture.',
-        );
-        return;
+        if (!permission.granted) {
+          showProfilePhotoErrorToast(
+            'Photo access needed',
+            'Allow photo library access in Settings to set your profile picture.',
+          );
+          return;
+        }
       }
 
       let result: ImagePicker.ImagePickerResult;

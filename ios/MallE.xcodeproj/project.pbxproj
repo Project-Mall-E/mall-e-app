@@ -296,7 +296,7 @@ fi
 					"$(inherited)",
 					"FB_SONARKIT_ENABLED=1",
 				);
-				INFOPLIST_FILE = MallE/Info.plist;
+				INFOPLIST_FILE = "MallE/Info-Debug.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

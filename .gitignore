@@ -12,6 +12,13 @@ web-build/
 .env
 .env.local
 
+# Signing keys (the debug keystore is the public React Native one)
+*.jks
+*.keystore
+*.p8
+*.p12
+!debug.keystore
+
 # OS
 .DS_Store
 Thumbs.db

@@ -191,6 +191,22 @@ Builds the native app and opens it in the Android emulator (requires Android Stu
 
 ##### Android release APK (embedded JS, no Metro)
 
+A release build is signed with a private key that is not in this repository. Set these four values in `~/.gradle/gradle.properties` or as environment variables. A release build stops if one is missing.
+
+| Name | Value |
+|---|---|
+| `MALLE_RELEASE_STORE_FILE` | Absolute path of the keystore |
+| `MALLE_RELEASE_STORE_PASSWORD` | Keystore password |
+| `MALLE_RELEASE_KEY_ALIAS` | Key alias |
+| `MALLE_RELEASE_KEY_PASSWORD` | Key password |
+
+Create the key once. Keep it and its passwords in a secrets manager with a backup: if you lose it, you cannot update installed apps.
+
+```bash
+keytool -genkeypair -v -keystore /path/outside/the/repo/malle-release.jks \
+  -alias malle -keyalg RSA -keysize 4096 -validity 10000
+```
+
 `EXPO_PUBLIC_*` values from `.env` are baked in at bundle time. From the app root (`mall-e-app`):
 
 ```bash
