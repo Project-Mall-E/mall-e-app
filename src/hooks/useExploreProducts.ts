@@ -102,9 +102,9 @@ export const useExploreProducts = (selectedStores: string[]) => {
     refreshSelectionRef.current = null;
     setRefreshing(true);
     setReloadKey(k => k + 1);
-    // Also the way back when the store list failed to load.
-    if (stores.length === 0) void refetchStores();
-  }, [stores.length, refetchStores]);
+    // Picks up a new store, and is the way back when the store list failed to load.
+    void refetchStores();
+  }, [refetchStores]);
 
   return {
     products,

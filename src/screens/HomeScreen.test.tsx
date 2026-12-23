@@ -401,3 +401,16 @@ describe("HomeScreen Android Back", () => {
     expect(await back()).toBe(false);
   });
 });
+
+describe("HomeScreen start-up requests", () => {
+  it("asks for the store list once and for no filter counts until the panel opens", async () => {
+    (supabase.from as jest.Mock).mockClear();
+    await render(<HomeScreen />, { wrapper: Providers });
+    await screen.findByText("Item 1");
+    const countCalls = () => rpc.mock.calls.filter(c => c[0] === "search_catalog_facets");
+    expect(supabase.from).toHaveBeenCalledTimes(1);
+    expect(countCalls()).toHaveLength(0);
+    await fireEvent.press(screen.getByLabelText("Filters"));
+    await waitFor(() => expect(countCalls()).toHaveLength(1));
+  });
+});

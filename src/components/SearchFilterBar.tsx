@@ -1,5 +1,5 @@
 import React, { memo, useState } from 'react';
-import { View, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { View, Pressable, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
 import { Text } from './AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
@@ -29,6 +29,11 @@ const GROUPS: { key: FilterGroup; label: string }[] = [
 type Props = {
   filters: SearchFilters;
   facets: SearchFacets;
+  /** The counts in `facets` are not yet the ones for these filters. */
+  facetsLoading?: boolean;
+  /** The counts could not be loaded. */
+  facetsError?: boolean;
+  onRetryFacets?: () => void;
   onChange: (next: SearchFilters) => void;
   /** True when the filters differ from the profile defaults. Shows "Reset to my profile" when `onReset` is also given. */
   modified?: boolean;
@@ -44,12 +49,16 @@ function toggle(list: string[], value: string): string[] {
   return list.includes(value) ? list.filter(v => v !== value) : [...list, value];
 }
 
-const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChange, modified = false, onReset, hideChips = false, openGroup, onOpenGroupChange }: Props) {
+const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChange, modified = false, onReset, hideChips = false, openGroup, onOpenGroupChange, facetsLoading = false, facetsError = false, onRetryFacets }: Props) {
   const { colors } = useTheme();
   const chips = filterChips(filters);
   const [ownOpen, setOwnOpen] = useState<FilterGroup | null>(null);
   const open = openGroup === undefined ? ownOpen : openGroup;
   const setOpen = onOpenGroupChange ?? setOwnOpen;
+
+  const { store, gender, category, colour, onSale } = facets;
+  // With no counts at all yet, a zero would read as "no products".
+  const noCounts = facetsError || (facetsLoading && onSale === 0 && [store, gender, category, colour].every(l => l.length === 0));
 
   const selectedCount = (g: FilterGroup): number => {
     switch (g) {
@@ -99,10 +108,13 @@ const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChang
     withSelected(options, selected).map(o =>
       pill(
         o.value,
-        `${format(o.value)} (${o.count})`,
+        noCounts ? format(o.value) : `${format(o.value)} (${o.count})`,
         selected.includes(o.value),
         () => onPick(o.value),
-        { disabled: o.count === 0 && !selected.includes(o.value), a11yLabel: `${format(o.value)}, ${o.count} products` }
+        {
+          disabled: o.count === 0 && !selected.includes(o.value),
+          a11yLabel: noCounts ? format(o.value) : `${format(o.value)}, ${o.count} products`,
+        }
       )
     );
 
@@ -141,7 +153,9 @@ const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChang
   };
 
   const options = renderOptions();
-  const noOptions = open !== null && open !== 'price' && (options?.length ?? 0) === 0;
+  const facetGroup = open !== null && open !== 'price' ? open : null;
+  const waiting = facetsLoading && facetGroup !== null && facets[facetGroup].length === 0;
+  const noOptions = facetGroup !== null && (options?.length ?? 0) === 0;
 
   return (
     <View testID="search-filter-bar" style={[styles.root, { borderBottomColor: colors.border }]}>
@@ -155,10 +169,13 @@ const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChang
         })}
         {pill(
           'on_sale',
-          `On sale (${facets.onSale})`,
+          noCounts ? (facetsLoading ? 'On sale (…)' : 'On sale') : `On sale (${facets.onSale})`,
           filters.onSale,
           () => onChange({ ...filters, onSale: !filters.onSale }),
-          { disabled: facets.onSale === 0 && !filters.onSale, a11yLabel: `On sale, ${facets.onSale} products` }
+          {
+            disabled: !noCounts && facets.onSale === 0 && !filters.onSale,
+            a11yLabel: noCounts ? 'On sale' : `On sale, ${facets.onSale} products`,
+          }
         )}
         {hasActiveFilters(filters) ? (
           <Pressable
@@ -203,14 +220,27 @@ const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChang
           ))}
         </ScrollView>
       ) : null}
-      {open !== null ? (
-        noOptions ? (
-          <Text style={[styles.none, { color: colors.textSecondary }]}>No options for this search.</Text>
-        ) : (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-            {options}
-          </ScrollView>
-        )
+      {facetsError ? (
+        <View style={styles.countsError}>
+          <Text style={[styles.none, { color: colors.textSecondary }]}>Could not load the filter options.</Text>
+          {onRetryFacets ? (
+            <Pressable onPress={onRetryFacets} accessibilityRole="button" accessibilityLabel="Retry filter options" hitSlop={8}>
+              <Text style={[styles.clearText, { color: colors.primary }]}>Retry</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+      {waiting ? (
+        <View style={styles.countsLoading} accessible accessibilityLabel="Loading filter options">
+          <ActivityIndicator size="small" color={colors.tabActive} />
+          <Text style={[styles.pillText, { color: colors.textSecondary }]}>Loading options…</Text>
+        </View>
+      ) : noOptions && !facetsError ? (
+        <Text style={[styles.none, { color: colors.textSecondary }]}>No options for this search.</Text>
+      ) : open !== null && !noOptions ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+          {options}
+        </ScrollView>
       ) : null}
     </View>
   );
@@ -227,6 +257,8 @@ const styles = StyleSheet.create({
   clear: { paddingHorizontal: 8, paddingVertical: 8 },
   clearText: { fontSize: 14, fontWeight: '600' },
   none: { paddingHorizontal: 16, fontSize: 14 },
+  countsError: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
+  countsLoading: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 8 },
 });
 
 export default SearchFilterBar;

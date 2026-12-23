@@ -48,4 +48,35 @@ describe('useStores', () => {
     expect(result.current.error).toBeNull();
     expect(result.current.stores).toEqual(['Zara']);
   });
+
+  it('sends one request for callers that ask together, and keeps the answer for later ones', async () => {
+    const select = mockSelect({ data: [{ name: 'Zara' }], error: null });
+    const first = await renderHook(() => [useStores(), useStores()]);
+    await waitFor(() => expect(first.result.current[1].stores).toEqual(['Zara']));
+    const later = await renderHook(() => useStores());
+    expect(later.result.current).toMatchObject({ stores: ['Zara'], loading: false });
+    expect(select).toHaveBeenCalledTimes(1);
+  });
+
+  it('a caller that appears after a failed load tries again', async () => {
+    mockSelect({ data: null, error: { message: 'x' } });
+    const first = await renderHook(() => useStores());
+    await waitFor(() => expect(first.result.current.error).not.toBeNull());
+    const select = mockSelect({ data: [{ name: 'Zara' }], error: null });
+    const later = await renderHook(() => useStores());
+    await waitFor(() => expect(later.result.current.stores).toEqual(['Zara']));
+    expect(first.result.current.stores).toEqual(['Zara']);
+    expect(select).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the list when loading it again fails', async () => {
+    mockSelect({ data: [{ name: 'Zara' }], error: null });
+    const { result } = await renderHook(() => useStores());
+    await waitFor(() => expect(result.current.stores).toEqual(['Zara']));
+    mockSelect({ data: null, error: { message: 'x' } });
+    await act(async () => {
+      await result.current.refetch();
+    });
+    expect(result.current).toMatchObject({ stores: ['Zara'], loading: false, error: null });
+  });
 });

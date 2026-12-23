@@ -37,18 +37,26 @@ export type SearchOptions = {
   mixStores?: boolean;
   /** False turns the search off: no product request, no results. Default true. */
   enabled?: boolean;
+  /** False asks for no filter counts, for a screen that shows none right now. Default true. */
+  withCounts?: boolean;
 };
+
+async function fetchCounts(args: ReturnType<typeof buildFilterArgs>): Promise<SearchFacets> {
+  const { data, error } = await supabase.rpc('search_catalog_facets', args);
+  if (error) throw error;
+  return parseFacets(data);
+}
 
 /**
  * Ranked, filtered, paged product search (`search_catalog`) plus the counts for the filter chips
- * (`search_catalog_facets`). An empty query with at least one filter browses with the filters.
+ * (`search_catalog_facets`, asked once for each query and filters). An empty query with at least one filter browses with the filters.
  */
 export function useSupabaseProductSearch(
   searchQuery: string,
   filters: SearchFilters = EMPTY_FILTERS,
   options: SearchOptions = {}
 ) {
-  const { browseAll = false, mixStores = false, enabled = true } = options;
+  const { browseAll = false, mixStores = false, enabled = true, withCounts = true } = options;
   const [data, setData] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -58,7 +66,12 @@ export function useSupabaseProductSearch(
   const refreshRef = useRef<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<Error | null>(null);
-  const [facets, setFacets] = useState<SearchFacets>(EMPTY_FACETS);
+  /** The last answer to a counts request, and which request it answers. */
+  const [counts, setCounts] = useState({ key: '', facets: EMPTY_FACETS, failed: false });
+  const [countsAttempt, setCountsAttempt] = useState(0);
+  const countsCacheRef = useRef(new Map<string, Promise<SearchFacets>>());
+  /** The text of the last search that went out. Only a new text waits for the typing to stop. */
+  const sentTextRef = useRef('');
   const requestIdRef = useRef(0);
   const pagingRef = useRef<Paging | null>(null);
   const argsRef = useRef<ReturnType<typeof buildFilterArgs> | null>(null);
@@ -109,21 +122,9 @@ export function useSupabaseProductSearch(
     }
 
     const handle = setTimeout(() => {
+      sentTextRef.current = trimmed;
       const args = buildFilterArgs(trimmed, JSON.parse(filterKey) as SearchFilters);
       argsRef.current = active ? args : null;
-
-      // Chip counts load even with no query and no filters, so the first filter can be picked from discovery.
-      // They are a side feature: a failure leaves the chips empty and never hides results.
-      void (async () => {
-        try {
-          const { data: facetRows, error: facetError } = await supabase.rpc('search_catalog_facets', args);
-          if (facetError) throw facetError;
-          if (myId === requestIdRef.current) setFacets(parseFacets(facetRows));
-        } catch (e) {
-          console.error('search_catalog_facets RPC failed:', e);
-          if (myId === requestIdRef.current) setFacets(EMPTY_FACETS);
-        }
-      })();
 
       if (!active || targetsKey === null) return;
 
@@ -167,16 +168,55 @@ export function useSupabaseProductSearch(
           }
         }
       })();
-    }, DEBOUNCE_MS);
+    }, trimmed === sentTextRef.current ? 0 : DEBOUNCE_MS);
 
     return () => clearTimeout(handle);
   }, [trimmed, filterKey, active, targetsKey, reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps -- searchKey is trimmed and filterKey
 
+  const countsKey = JSON.stringify([searchKey, reloadKey, countsAttempt]);
+
+  // The counts have their own effect, so the store list arriving does not ask for them again.
+  // They are a side feature: a failure never hides results.
+  useEffect(() => {
+    if (!withCounts) return;
+    let current = true;
+    const handle = setTimeout(() => {
+      sentTextRef.current = trimmed;
+      const cache = countsCacheRef.current;
+      let request = cache.get(searchKey);
+      if (!request) {
+        // An error from the last try must not show while this one loads.
+        setCounts(last => (last.failed ? { key: '', facets: EMPTY_FACETS, failed: false } : last));
+        request = fetchCounts(buildFilterArgs(trimmed, JSON.parse(filterKey) as SearchFilters));
+        cache.set(searchKey, request);
+      }
+      request.then(
+        facets => {
+          if (current) setCounts({ key: countsKey, facets, failed: false });
+        },
+        e => {
+          // Forgotten, so the next look at these filters asks again.
+          if (cache.get(searchKey) === request) cache.delete(searchKey);
+          console.error('search_catalog_facets RPC failed:', e);
+          if (current) setCounts({ key: countsKey, facets: EMPTY_FACETS, failed: true });
+        }
+      );
+    }, trimmed === sentTextRef.current ? 0 : DEBOUNCE_MS);
+
+    return () => {
+      current = false;
+      clearTimeout(handle);
+    };
+  }, [withCounts, countsKey]); // eslint-disable-line react-hooks/exhaustive-deps -- countsKey is trimmed, filterKey and the attempts
+
+  const retryCounts = useCallback(() => setCountsAttempt(n => n + 1), []);
+
   /** Runs the search again, also the store list if that is what failed to load. */
   const reload = useCallback(() => {
+    countsCacheRef.current.clear();
     setReloadKey(k => k + 1);
-    if (mixStores && allStores.length === 0) void refetchStores();
-  }, [mixStores, allStores.length, refetchStores]);
+    if (mixStores) void refetchStores();
+  }, [mixStores, refetchStores]);
 
   /** Pull to refresh: runs the search again and keeps the list on screen meanwhile. */
   const refresh = useCallback(() => {
@@ -233,5 +273,20 @@ export function useSupabaseProductSearch(
     }
   }, [hasMore, loading]);
 
-  return { data, loading, refreshing, refresh, retry, loadingMore, hasMore, loadMore, error, facets, active };
+  return {
+    data,
+    loading,
+    refreshing,
+    refresh,
+    retry,
+    loadingMore,
+    hasMore,
+    loadMore,
+    error,
+    facets: counts.facets,
+    facetsLoading: withCounts && counts.key !== countsKey,
+    facetsError: counts.key === countsKey && counts.failed,
+    retryFacets: retryCounts,
+    active,
+  };
 }

@@ -89,3 +89,34 @@ describe('SearchFilterBar chips', () => {
     expect(screen.queryByTestId('search-filter-chips')).toBeNull();
   });
 });
+
+describe('SearchFilterBar while the counts are not there', () => {
+  const none: SearchFacets = { store: [], gender: [], category: [], colour: [], onSale: 0 };
+  const renderWithout = (props: { facetsLoading?: boolean; facetsError?: boolean; onRetryFacets?: () => void }) =>
+    render(<SearchFilterBar filters={EMPTY_FILTERS} facets={none} onChange={jest.fn()} {...props} />, { wrapper: Providers });
+
+  it('shows a loading state, not "no options"', async () => {
+    await renderWithout({ facetsLoading: true });
+    expect(screen.getByText('On sale (…)')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Color filter'));
+    expect(screen.getByText('Loading options…')).toBeTruthy();
+    expect(screen.queryByText('No options for this search.')).toBeNull();
+  });
+
+  it('shows an error with a Retry, not "no options"', async () => {
+    const onRetry = jest.fn();
+    await renderWithout({ facetsError: true, onRetryFacets: onRetry });
+    await fireEvent.press(screen.getByLabelText('Color filter'));
+    expect(screen.getByText('Could not load the filter options.')).toBeTruthy();
+    expect(screen.queryByText('No options for this search.')).toBeNull();
+    expect(screen.queryByText('On sale (0)')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Retry filter options'));
+    expect(onRetry).toHaveBeenCalled();
+  });
+
+  it('says "no options" once the counts have loaded and are empty', async () => {
+    await renderWithout({});
+    await fireEvent.press(screen.getByLabelText('Color filter'));
+    expect(screen.getByText('No options for this search.')).toBeTruthy();
+  });
+});

@@ -66,20 +66,20 @@ describe('useSupabaseProductSearch', () => {
     expect(result.current.facets.store).toEqual([]);
   });
 
-  it('drops a response that arrives while a new filter is still in its debounce', async () => {
+  it('drops a response that arrives while new typed text is still in its debounce', async () => {
     let resolveOld: (v: unknown) => void = () => {};
-    rpc.mockImplementation((name: string, args: { gender: string | null }) => {
+    rpc.mockImplementation((name: string, args: { q: string }) => {
       if (name === 'search_catalog_facets') return Promise.resolve({ data: [], error: null });
-      if (args.gender === null) return new Promise(res => { resolveOld = res; });
+      if (args.q === 'dress') return new Promise(res => { resolveOld = res; });
       return Promise.resolve({ data: page(70, 1), error: null });
     });
     const { result, rerender } = await renderHook(
-      ({ f }: { f: typeof EMPTY_FILTERS }) => useSupabaseProductSearch('dress', f),
-      { initialProps: { f: EMPTY_FILTERS } }
+      ({ q }: { q: string }) => useSupabaseProductSearch(q, EMPTY_FILTERS),
+      { initialProps: { q: 'dress' } }
     );
-    await waitFor(() => expect(rpc).toHaveBeenCalledWith('search_catalog', expect.objectContaining({ gender: null })));
-    await rerender({ f: { ...EMPTY_FILTERS, gender: 'womens' } });
-    // The old request answers before the 300 ms timer of the new filters fires.
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith('search_catalog', expect.objectContaining({ q: 'dress' })));
+    await rerender({ q: 'skirt' });
+    // The old request answers before the 300 ms timer of the new text fires.
     await act(async () => resolveOld({ data: page(1, 3), error: null }));
     expect(result.current.data).toEqual([]);
     expect(result.current.loading).toBe(true);

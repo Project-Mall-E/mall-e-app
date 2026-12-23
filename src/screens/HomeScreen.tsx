@@ -67,7 +67,15 @@ const HomeScreen = () => {
     hasMore,
     error,
     facets,
-  } = useSupabaseProductSearch(searchQuery, filters, { browseAll: true, mixStores: true, enabled: !showFollowPrompt });
+    facetsLoading,
+    facetsError,
+    retryFacets,
+  } = useSupabaseProductSearch(searchQuery, filters, {
+    browseAll: true,
+    mixStores: true,
+    enabled: !showFollowPrompt,
+    withCounts: panelOpen,
+  });
 
   const { full: fullHeight, collapsed: collapsedHeight } = headerHeights(isModified);
   const headerMotion = useMemo(
@@ -304,6 +312,9 @@ const HomeScreen = () => {
           <SearchFilterBar
             filters={filters}
             facets={facets}
+            facetsLoading={facetsLoading}
+            facetsError={facetsError}
+            onRetryFacets={retryFacets}
             onChange={setFilters}
             hideChips
             openGroup={openGroup}

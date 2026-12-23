@@ -10,7 +10,7 @@ module.exports = defineConfig([
     ignores: ["dist/*", "supabase/functions/**"],
   },
   {
-    files: ["**/*.test.{ts,tsx,js}", "jest.setup.js"],
+    files: ["**/*.test.{ts,tsx,js}", "jest.setup.js", "jest.setupAfterEnv.js"],
     languageOptions: {
       globals: {
         jest: "readonly", describe: "readonly", it: "readonly", test: "readonly",

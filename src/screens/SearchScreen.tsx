@@ -123,6 +123,9 @@ const SearchScreen = () => {
     error: searchError,
     retry: retrySearch,
     facets,
+    facetsLoading,
+    facetsError,
+    retryFacets,
   } = useSupabaseProductSearch(searchQuery, filters);
 
   const filtersActive = hasActiveFilters(filters);
@@ -179,11 +182,12 @@ const SearchScreen = () => {
     setDiscoveryRefreshing(true);
     try {
       setDiscoveryShuffleKey(k => k + 1);
+      void refetchStores();
       await refreshProducts();
     } finally {
       setDiscoveryRefreshing(false);
     }
-  }, [refreshProducts]);
+  }, [refreshProducts, refetchStores]);
 
   const showStores = effectiveFilter === 'all' || effectiveFilter === 'stores';
   const showProducts = effectiveFilter === 'all' || effectiveFilter === 'products';
@@ -328,6 +332,9 @@ const SearchScreen = () => {
       <SearchFilterBar
         filters={filters}
         facets={facets}
+        facetsLoading={facetsLoading}
+        facetsError={facetsError}
+        onRetryFacets={retryFacets}
         onChange={setFilters}
         modified={isModified}
         onReset={resetToProfile}
