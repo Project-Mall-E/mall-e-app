@@ -23,6 +23,7 @@ import EmptyState from './EmptyState';
 import ProductGrid from './ProductGrid';
 import { useUser } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
+import { productImageSource } from '../utils/productImage';
 import { RootStackParamList, Product } from '../types';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -233,7 +234,7 @@ export default function ProfileSavedSection({ contentTab, paneVisible = true }: 
         ) : (
           <View style={s.listsGrid}>
             {lists.map(list => {
-              const cover = list.products[0]?.item_image_link;
+              const first = list.products[0];
               return (
                 <Pressable
                   key={list.id}
@@ -242,9 +243,9 @@ export default function ProfileSavedSection({ contentTab, paneVisible = true }: 
                   accessibilityRole="button"
                 >
                   <View style={[s.cover, { backgroundColor: colors.border }]}>
-                    {cover ? (
+                    {first ? (
                       <Image
-                        source={{ uri: cover }}
+                        source={productImageSource(first.item_image_link)}
                         style={StyleSheet.absoluteFill}
                         contentFit="cover"
                         contentPosition="top"

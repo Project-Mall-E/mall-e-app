@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import { Product } from '../types';
 import { useUser } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
+import { productImageSource } from '../utils/productImage';
 import { formatStoreName } from '../utils/storeName';
 import { getPriceDisplay } from '../utils/priceDisplay';
 import { FEED } from './feedLayout';
@@ -80,7 +81,7 @@ const ProductCard = memo(function ProductCard({
         onPress={handleCardPress}
       >
         <Image
-          source={{ uri: product.item_image_link }}
+          source={productImageSource(product.item_image_link)}
           style={[styles.photo, { backgroundColor: colors.border }]}
           contentFit="cover"
           contentPosition="top"

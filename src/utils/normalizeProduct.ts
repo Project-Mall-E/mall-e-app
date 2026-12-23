@@ -22,8 +22,6 @@ export type ProductRow = {
   id?: number | string | null;
 };
 
-const FALLBACK_IMAGE = 'https://via.placeholder.com/800x800?text=No+Image';
-
 function parseTags(raw: ProductRow['tags']): ProductTagRow[] {
   if (raw == null) return [];
   if (!Array.isArray(raw)) return [];
@@ -47,8 +45,8 @@ export function normalizeProduct(row: ProductRow): Product | null {
   const imageLinks = (row.item_image_links ?? [])
     .map(link => link?.trim())
     .filter((link): link is string => Boolean(link));
-  const primaryImage = row.item_image_link?.trim() || imageLinks[0] || FALLBACK_IMAGE;
-  const allImages = imageLinks.length > 0 ? imageLinks : [primaryImage];
+  const primaryImage = row.item_image_link?.trim() || imageLinks[0] || '';
+  const allImages = imageLinks.length > 0 ? imageLinks : [primaryImage].filter(Boolean);
 
   const tagRows = parseTags(row.tags);
   const tags = tagRows.map(t => t.name.trim()).filter(Boolean);

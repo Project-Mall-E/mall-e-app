@@ -58,6 +58,25 @@ describe('ProductDetailScreen', () => {
     expect(alert.mock.calls).toEqual([['Error', 'Failed to open link']]);
   });
 
+  it.each([
+    'intent://scan/#Intent;end',
+    'tel:+15550100',
+    'javascript:alert(1)',
+    'http://example.test/item/1',
+  ])('refuses %s without asking the system to open it', async (link) => {
+    const stored = mockProduct.item_link;
+    mockProduct.item_link = link;
+    const canOpenURL = jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true);
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await renderScreen();
+    await fireEvent.press(screen.getByText('Shop now'));
+    mockProduct.item_link = stored;
+    expect(alert.mock.calls).toEqual([['Error', 'Failed to open link']]);
+    expect(canOpenURL).not.toHaveBeenCalled();
+    expect(openURL).not.toHaveBeenCalled();
+  });
+
   it('keeps Favorite and Add to list, and shows both prices', async () => {
     await renderScreen();
     expect(screen.getByLabelText('Add to list')).toBeTruthy();

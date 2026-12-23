@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Product } from '../types';
 import { useUser } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
+import { productImageSource } from '../utils/productImage';
 import HeartButton from './HeartButton';
 import ProductTileText, { productLabel } from './ProductTileText';
 import { FEED } from './feedLayout';
@@ -55,9 +56,9 @@ const HomeFeedTile = memo(function HomeFeedTile({
           testID="home-tile-photo"
           style={[styles.photo, { backgroundColor: colors.border }, stretch ? [styles.grow, { minHeight: height }] : { height }]}
         >
-          {uri && uri !== failedUri ? (
+          {!uri || uri !== failedUri ? (
             <Image
-              source={{ uri }}
+              source={productImageSource(uri)}
               style={StyleSheet.absoluteFill}
               contentFit="cover"
               contentPosition="top"

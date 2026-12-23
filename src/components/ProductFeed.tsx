@@ -26,15 +26,9 @@ import ProductPrice from './ProductPrice';
 import HeartButton from './HeartButton';
 import { FEED } from './feedLayout';
 import { formatTagLabel, tagSearch } from '../utils/searchFilters';
+import { productImageSource, productPhotos } from '../utils/productImage';
 
 export const SWIPE_HINT_KEY = 'explore_swipe_hint_seen';
-
-const getProductImages = (item: Product) => {
-  const links = item.item_image_links?.filter(Boolean) ?? [];
-  if (links.length > 0) return links;
-  if (item.item_image_link) return [item.item_image_link];
-  return ['https://via.placeholder.com/800x800?text=No+Image'];
-};
 
 interface ProductFeedProps {
   products: Product[];
@@ -78,7 +72,7 @@ const ProductCard: React.FC<{
   onTagPress: (tag: string) => void;
 }> = ({ item, slideWidth, slideHeight, bottomInset, onProductPress, onTagPress }) => {
   const [activeImageIndex, setActiveImageIndex] = useState(0);
-  const images = getProductImages(item);
+  const images = productPhotos(item);
   const { isFavorite, toggleFavorite } = useUser();
   const favorite = isFavorite(item);
   const onHeartPress = useCallback(() => toggleFavorite(item), [item, toggleFavorite]);
@@ -113,7 +107,7 @@ const ProductCard: React.FC<{
     ({ item: imageUrl }: ListRenderItemInfo<string>) => (
       <Pressable style={pageStyle} onPress={onImagePress}>
         <Image
-          source={{ uri: imageUrl }}
+          source={productImageSource(imageUrl)}
           style={styles.productImage}
           contentFit="cover"
         />

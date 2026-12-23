@@ -27,6 +27,8 @@ import HeartButton from '../components/HeartButton';
 import { FEED } from '../components/feedLayout';
 import { RootStackParamList } from '../types';
 import { formatTagLabel } from '../utils/searchFilters';
+import { productImageSource, productPhotos } from '../utils/productImage';
+import { storeLink } from '../utils/storeLink';
 
 type ProductDetailRouteProp = RouteProp<RootStackParamList, 'ProductDetail'>;
 
@@ -43,12 +45,7 @@ const ProductDetailScreen = () => {
   const [showListModal, setShowListModal] = useState(false);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
 
-  const productImages = (product.item_image_links?.filter(Boolean)?.length
-    ? product.item_image_links.filter(Boolean)
-    : [product.item_image_link]).filter(Boolean);
-  const images = productImages.length > 0
-    ? productImages
-    : ['https://via.placeholder.com/800x800?text=No+Image'];
+  const images = productPhotos(product);
 
   const handleImageScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const width = event.nativeEvent.layoutMeasurement.width;
@@ -69,9 +66,14 @@ const ProductDetailScreen = () => {
   const showOpenLinkError = () => Alert.alert('Error', 'Failed to open link');
 
   const handleOpenLink = async () => {
+    const link = storeLink(product.item_link);
+    if (!link) {
+      showOpenLinkError();
+      return;
+    }
     try {
-      if (await Linking.canOpenURL(product.item_link)) {
-        await Linking.openURL(product.item_link);
+      if (await Linking.canOpenURL(link)) {
+        await Linking.openURL(link);
       } else {
         showOpenLinkError();
       }
@@ -100,14 +102,14 @@ const ProductDetailScreen = () => {
               <View style={[s.imageSlide, slideSize]}>
                 <View style={s.imageBackdropWrap} pointerEvents="none">
                   <Image
-                    source={{ uri: imageUrl }}
+                    source={productImageSource(imageUrl)}
                     style={s.imageBackdrop}
                     contentFit="cover"
                     blurRadius={56}
                   />
                 </View>
                 <Image
-                  source={{ uri: imageUrl }}
+                  source={productImageSource(imageUrl)}
                   style={s.image}
                   contentFit="contain"
                 />

@@ -10,6 +10,7 @@ import { Text } from './AppText';
 import { Image } from 'expo-image';
 import { Product } from '../types';
 import { useTheme } from '../context/ThemeContext';
+import { productImageSource } from '../utils/productImage';
 import { useUser } from '../context/UserContext';
 import HeartButton from './HeartButton';
 import ProductTileText, { ProductTileTextSkeleton } from './ProductTileText';
@@ -53,7 +54,7 @@ const ThumbItem = memo(function ThumbItem({
         accessibilityLabel={product.item_name}
       >
         <Image
-          source={{ uri: product.item_image_link }}
+          source={productImageSource(product.item_image_link)}
           style={[styles.thumb, { backgroundColor: colors.border }]}
           contentFit="cover"
           contentPosition="top"
