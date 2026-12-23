@@ -63,31 +63,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadedFor = useRef<string | null>(null);
   // Counts profile loads, so a slow older load cannot overwrite the result of a newer one.
   const loadSeq = useRef(0);
+  // The load that has not answered yet. A second event for the same user shares it.
+  const pendingLoad = useRef<{ userId: string; seq: number } | null>(null);
+  // The user of the last load, failed or not: a start or renewed token event for them asks nothing new.
+  const requestedFor = useRef<string | null>(null);
   // The signed-in user right now, so a reload that finishes after sign-out or a user switch is dropped.
   const activeUserId = useRef<string | null>(null);
 
   /** Sign-in and app start: shows the loading state, and an error state when the fetch fails. */
   const loadProfileWithStatus = useCallback(
     (userId: string) => {
+      // A load that a sign-out or a newer load replaced has an old number, so it is not shared.
+      if (pendingLoad.current?.userId === userId && pendingLoad.current.seq === loadSeq.current) return;
       const seq = ++loadSeq.current;
+      pendingLoad.current = { userId, seq };
+      requestedFor.current = userId;
+      const settle = () => {
+        if (pendingLoad.current?.seq === seq) pendingLoad.current = null;
+      };
       if (loadedFor.current === userId) {
-        // Same user (token refresh): keep what is on screen and refresh quietly.
+        // Same user, signed in again: keep what is on screen and refresh quietly.
         fetchProfile(userId)
           .then((p) => {
+            settle();
             if (seq === loadSeq.current) setProfile(p);
           })
-          .catch(() => {});
+          .catch(settle);
         return;
       }
+      // Another account: forget the earlier one, so a switch back loads in full and ends the loading state.
+      loadedFor.current = null;
       setProfileStatus('loading');
       fetchProfile(userId)
         .then((p) => {
+          settle();
           if (seq !== loadSeq.current) return;
           loadedFor.current = userId;
           setProfile(p);
           setProfileStatus('ready');
         })
         .catch(() => {
+          settle();
           if (seq !== loadSeq.current) return;
           setProfile(null);
           setProfileStatus('error');
@@ -111,34 +127,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user?.id]);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session: s } }) => {
+    // INITIAL_SESSION gives the saved session, so there is no separate getSession() call.
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s);
       activeUserId.current = s?.user?.id ?? null;
       setUser(s?.user ?? null);
       if (s?.user?.id) {
-        loadProfileWithStatus(s.user.id);
+        const nothingNew = event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED';
+        if (!nothingNew || requestedFor.current !== s.user.id) loadProfileWithStatus(s.user.id);
       } else {
         loadSeq.current++;
+        loadedFor.current = null;
+        requestedFor.current = null;
         setProfile(null);
         setProfileStatus('ready');
       }
       setLoading(false);
-    });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, s) => {
-      setSession(s);
-      activeUserId.current = s?.user?.id ?? null;
-      setUser(s?.user ?? null);
-      if (s?.user?.id) {
-        loadProfileWithStatus(s.user.id);
-      } else {
-        loadSeq.current++;
-        loadedFor.current = null;
-        setProfile(null);
-        setProfileStatus('ready');
-      }
     });
 
     return () => subscription.unsubscribe();
@@ -200,6 +206,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
     loadSeq.current++;
     loadedFor.current = null;
+    requestedFor.current = null;
     setProfile(null);
     setProfileStatus('ready');
   }, []);

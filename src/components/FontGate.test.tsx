@@ -16,9 +16,9 @@ jest.mock('react-native-safe-area-context', () => require('react-native-safe-are
 const fonts = useFonts as jest.Mock;
 
 beforeEach(() => {
-  (supabase.auth.getSession as jest.Mock).mockResolvedValue({ data: { session: null } });
-  (supabase.auth.onAuthStateChange as jest.Mock).mockReturnValue({
-    data: { subscription: { unsubscribe: jest.fn() } },
+  (supabase.auth.onAuthStateChange as jest.Mock).mockImplementation((callback) => {
+    callback('INITIAL_SESSION', null);
+    return { data: { subscription: { unsubscribe: jest.fn() } } };
   });
 });
 
