@@ -8,7 +8,6 @@ import {
   BackHandler,
   useWindowDimensions,
 } from 'react-native';
-import { Image } from 'expo-image';
 import { Text } from './AppText';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -21,9 +20,9 @@ import { FEED } from './feedLayout';
 import { getProductCardWidth } from './productCardLayout';
 import EmptyState from './EmptyState';
 import ProductGrid from './ProductGrid';
+import ProductPhoto from './ProductPhoto';
 import { useUser } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
-import { productImageSource } from '../utils/productImage';
 import { RootStackParamList, Product } from '../types';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -244,8 +243,9 @@ export default function ProfileSavedSection({ contentTab, paneVisible = true }: 
                 >
                   <View style={[s.cover, { backgroundColor: colors.border }]}>
                     {first ? (
-                      <Image
-                        source={productImageSource(first.item_image_link)}
+                      <ProductPhoto
+                        link={first.item_image_link}
+                        width={cardWidth}
                         style={StyleSheet.absoluteFill}
                         contentFit="cover"
                         contentPosition="top"

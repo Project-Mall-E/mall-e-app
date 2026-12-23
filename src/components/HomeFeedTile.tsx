@@ -1,13 +1,12 @@
 // One product in the Home photo grid: the photo with a heart on it, and the text under it.
 import React, { memo, useCallback, useState } from 'react';
 import { View, StyleSheet, Pressable } from 'react-native';
-import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Product } from '../types';
 import { useUser } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
-import { productImageSource } from '../utils/productImage';
 import HeartButton from './HeartButton';
+import ProductPhoto from './ProductPhoto';
 import ProductTileText, { productLabel } from './ProductTileText';
 import { FEED } from './feedLayout';
 
@@ -57,8 +56,9 @@ const HomeFeedTile = memo(function HomeFeedTile({
           style={[styles.photo, { backgroundColor: colors.border }, stretch ? [styles.grow, { minHeight: height }] : { height }]}
         >
           {!uri || uri !== failedUri ? (
-            <Image
-              source={productImageSource(uri)}
+            <ProductPhoto
+              link={uri}
+              width={width}
               style={StyleSheet.absoluteFill}
               contentFit="cover"
               contentPosition="top"

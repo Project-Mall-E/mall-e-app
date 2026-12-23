@@ -13,7 +13,6 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Text } from '../components/AppText';
-import { Image } from 'expo-image';
 import { RouteProp, useRoute } from '@react-navigation/native';
 import { ADD_TO_LIST_LABEL } from '../utils/productActions';
 import { Ionicons } from '@expo/vector-icons';
@@ -24,10 +23,11 @@ import AddToListSheet from '../components/AddToListSheet';
 import StoreFollowButton from '../components/StoreFollowButton';
 import ProductPrice from '../components/ProductPrice';
 import HeartButton from '../components/HeartButton';
+import ProductPhoto from '../components/ProductPhoto';
 import { FEED } from '../components/feedLayout';
 import { RootStackParamList } from '../types';
 import { formatTagLabel } from '../utils/searchFilters';
-import { productImageSource, productPhotos } from '../utils/productImage';
+import { productPhotos } from '../utils/productImage';
 import { storeLink } from '../utils/storeLink';
 
 type ProductDetailRouteProp = RouteProp<RootStackParamList, 'ProductDetail'>;
@@ -101,15 +101,17 @@ const ProductDetailScreen = () => {
             renderItem={({ item: imageUrl }) => (
               <View style={[s.imageSlide, slideSize]}>
                 <View style={s.imageBackdropWrap} pointerEvents="none">
-                  <Image
-                    source={productImageSource(imageUrl)}
+                  <ProductPhoto
+                    link={imageUrl}
+                    width={width}
                     style={s.imageBackdrop}
                     contentFit="cover"
                     blurRadius={56}
                   />
                 </View>
-                <Image
-                  source={productImageSource(imageUrl)}
+                <ProductPhoto
+                  link={imageUrl}
+                  width={width}
                   style={s.image}
                   contentFit="contain"
                 />

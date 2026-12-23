@@ -1,13 +1,13 @@
 import React, { memo, useCallback } from 'react';
-import { View, StyleSheet, Pressable } from 'react-native';
-import { Image } from 'expo-image';
+import { View, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
 import { Product } from '../types';
 import { useUser } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
-import { productImageSource } from '../utils/productImage';
 import { formatStoreName } from '../utils/storeName';
 import { getPriceDisplay } from '../utils/priceDisplay';
 import { FEED } from './feedLayout';
+import { getProductCardWidth } from './productCardLayout';
+import ProductPhoto from './ProductPhoto';
 import HeartButton, { PhotoButton } from './HeartButton';
 import ProductTileText, { productLabel } from './ProductTileText';
 
@@ -55,6 +55,9 @@ const ProductCard = memo(function ProductCard({
   const { colors } = useTheme();
   const favorite = isFavorite(product);
   const imageOnly = variant === 'imageOnly';
+  const { width: windowWidth } = useWindowDimensions();
+  // Photo-only tiles are in the three column grid, full cards in the two column one.
+  const photoWidth = getProductCardWidth(imageOnly ? 3 : 2, windowWidth);
 
   const handleFavoritePress = useCallback(() => {
     toggleFavorite(product);
@@ -80,8 +83,9 @@ const ProductCard = memo(function ProductCard({
         onLongPress={handleLongPress}
         onPress={handleCardPress}
       >
-        <Image
-          source={productImageSource(product.item_image_link)}
+        <ProductPhoto
+          link={product.item_image_link}
+          width={photoWidth}
           style={[styles.photo, { backgroundColor: colors.border }]}
           contentFit="cover"
           contentPosition="top"

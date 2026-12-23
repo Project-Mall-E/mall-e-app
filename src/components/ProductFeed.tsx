@@ -13,7 +13,6 @@ import {
   ListRenderItemInfo,
 } from 'react-native';
 import { Text } from './AppText';
-import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,9 +23,10 @@ import { useUser } from '../context/UserContext';
 import StoreFollowButton from './StoreFollowButton';
 import ProductPrice from './ProductPrice';
 import HeartButton from './HeartButton';
+import ProductPhoto from './ProductPhoto';
 import { FEED } from './feedLayout';
 import { formatTagLabel, tagSearch } from '../utils/searchFilters';
-import { productImageSource, productPhotos } from '../utils/productImage';
+import { productPhotos } from '../utils/productImage';
 
 export const SWIPE_HINT_KEY = 'explore_swipe_hint_seen';
 
@@ -103,17 +103,22 @@ const ProductCard: React.FC<{
     onProductPress(item);
   }, [item, onProductPress]);
 
+  // The photo covers the whole page. A tall page cuts the sides off a 2:3 photo, so
+  // the width to ask for follows from the height.
+  const photoWidth = Math.max(slideWidth, (slideHeight * 2) / 3);
+
   const renderImagePage = useCallback(
     ({ item: imageUrl }: ListRenderItemInfo<string>) => (
       <Pressable style={pageStyle} onPress={onImagePress}>
-        <Image
-          source={productImageSource(imageUrl)}
+        <ProductPhoto
+          link={imageUrl}
+          width={photoWidth}
           style={styles.productImage}
           contentFit="cover"
         />
       </Pressable>
     ),
-    [pageStyle, onImagePress],
+    [pageStyle, photoWidth, onImagePress],
   );
 
   return (

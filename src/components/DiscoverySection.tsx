@@ -7,12 +7,11 @@ import {
   ListRenderItemInfo,
 } from 'react-native';
 import { Text } from './AppText';
-import { Image } from 'expo-image';
 import { Product } from '../types';
 import { useTheme } from '../context/ThemeContext';
-import { productImageSource } from '../utils/productImage';
 import { useUser } from '../context/UserContext';
 import HeartButton from './HeartButton';
+import ProductPhoto from './ProductPhoto';
 import ProductTileText, { ProductTileTextSkeleton } from './ProductTileText';
 import { FEED } from './feedLayout';
 
@@ -53,8 +52,9 @@ const ThumbItem = memo(function ThumbItem({
         accessibilityRole="button"
         accessibilityLabel={product.item_name}
       >
-        <Image
-          source={productImageSource(product.item_image_link)}
+        <ProductPhoto
+          link={product.item_image_link}
+          width={THUMB_WIDTH}
           style={[styles.thumb, { backgroundColor: colors.border }]}
           contentFit="cover"
           contentPosition="top"
