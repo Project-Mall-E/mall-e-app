@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { renderHook, waitFor, act } from '@testing-library/react-native';
 import { useExploreProducts, EXPLORE_STORE_PAGE_SIZE } from './useExploreProducts';
 import { supabase } from '../lib/supabase';
+import { FeedArgs as Args, newestByStore } from '../testUtils/newestByStore';
 
 /** `old` has no product in the newest rows of the catalog: every id of `big` is higher. */
 const CATALOG: Record<string, number[]> = {
@@ -10,42 +11,15 @@ const CATALOG: Record<string, number[]> = {
   small: [3, 2, 1],
 };
 
-type Args = { stores: string[] | null; page_size: number; cursor_id?: number };
+const answer = (args: Args) => newestByStore(CATALOG, args);
+const offline = () => Promise.resolve({ data: null, error: new Error('offline') });
 
-const answer = ({ stores, page_size, cursor_id }: Args) => {
-  const data = Object.entries(CATALOG)
-    .filter(([store]) => stores === null || stores.includes(store))
-    .flatMap(([store, ids]) => ids.map(id => ({ store, id })))
-    .filter(row => cursor_id === undefined || row.id < cursor_id)
-    .sort((a, b) => b.id - a.id)
-    .slice(0, page_size)
-    .map(({ store, id }) => ({
-      id,
-      rank: 0,
-      store,
-      item_name: `${store} ${id}`,
-      item_image_link: `https://img/${id}.jpg`,
-      item_link: `https://shop/${id}`,
-      price: id,
-      tags: [],
-    }));
-  return Promise.resolve({ data, error: null });
-};
-
-let storeNames: string[] = [];
-let storesFail = false;
 const rpc = supabase.rpc as jest.Mock;
+const sent = () => rpc.mock.calls.map(c => c[1] as Args);
 
 beforeEach(() => {
-  storeNames = Object.keys(CATALOG);
-  storesFail = false;
   rpc.mockReset().mockImplementation((_name: string, args: Args) => answer(args));
-  (supabase.from as jest.Mock).mockReturnValue({
-    select: () =>
-      Promise.resolve(
-        storesFail ? { data: null, error: new Error('offline') } : { data: storeNames.map(name => ({ name })), error: null }
-      ),
-  });
+  (supabase.from as jest.Mock).mockClear();
   jest.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(() => jest.restoreAllMocks());
@@ -77,17 +51,24 @@ describe('useExploreProducts', () => {
     expect(result.current.hasMore).toBe(true);
   });
 
-  it('asks the database for the selected store only, when it is not in the newest 500', async () => {
+  it('asks for every store in one request and does not read the store list', async () => {
+    await load();
+    expect(rpc.mock.calls.map(c => c[0])).toEqual(['newest_products_by_store']);
+    expect(sent()[0]).toMatchObject({ stores: null, cursors: null, page_size: EXPLORE_STORE_PAGE_SIZE });
+    expect(supabase.from).not.toHaveBeenCalled();
+  });
+
+  it('asks the database for the selected store only', async () => {
     const view = await load();
     rpc.mockClear();
     await view.rerender(['old']);
     await waitFor(() => expect(view.result.current.loading).toBe(false));
-    expect(rpc.mock.calls.map(c => c[1].stores)).toEqual([['old']]);
+    expect(sent().map(args => args.stores)).toEqual([['old']]);
     expect(view.result.current.products).toHaveLength(EXPLORE_STORE_PAGE_SIZE);
     expect(count(view.result.current.products, 'old')).toBe(EXPLORE_STORE_PAGE_SIZE);
   });
 
-  it('loads the next page of each store that has more, without moving the rows on screen', async () => {
+  it('loads the next page in one request, without moving the rows on screen', async () => {
     const { result } = await load();
     const before = result.current.products.map(p => p.item_link);
     rpc.mockClear();
@@ -95,11 +76,23 @@ describe('useExploreProducts', () => {
       await result.current.loadMore();
     });
     // `small` is finished, so it is not asked again.
-    expect(rpc.mock.calls.map(c => c[1].stores[0]).sort()).toEqual(['big', 'old']);
+    expect(sent().map(args => args.stores)).toEqual([['big', 'old']]);
     expect(result.current.products.slice(0, before.length).map(p => p.item_link)).toEqual(before);
     expect(count(result.current.products, 'big')).toBe(2 * EXPLORE_STORE_PAGE_SIZE);
     expect(count(result.current.products, 'old')).toBe(EXPLORE_STORE_PAGE_SIZE + 5);
     expect(new Set(result.current.products.map(p => p.item_link)).size).toBe(result.current.products.length);
+  });
+
+  it('keeps the products on screen when the next page fails', async () => {
+    const { result } = await load();
+    const before = result.current.products.map(p => p.item_link);
+    rpc.mockImplementation(offline);
+    await act(async () => {
+      await result.current.loadMore();
+    });
+    expect(result.current.products.map(p => p.item_link)).toEqual(before);
+    expect(result.current.hasMore).toBe(false);
+    expect(result.current.failed).toBe(false);
   });
 
   it('mixes several selected stores and never shows more than two in a row while others are left', async () => {
@@ -128,36 +121,11 @@ describe('useExploreProducts', () => {
     expect(rpc).toHaveBeenCalledTimes(1);
   });
 
-  it('asks a store again when its request failed and others answered', async () => {
-    rpc.mockImplementation((_name: string, args: Args) =>
-      args.stores?.[0] === 'old' ? Promise.resolve({ data: null, error: new Error('timeout') }) : answer(args)
-    );
-    const { result } = await load();
-    expect(count(result.current.products, 'old')).toBe(0);
-    expect(count(result.current.products, 'big')).toBe(EXPLORE_STORE_PAGE_SIZE);
-    rpc.mockImplementation((_name: string, args: Args) => answer(args));
-    await act(async () => {
-      await result.current.loadMore();
-    });
-    expect(count(result.current.products, 'old')).toBe(EXPLORE_STORE_PAGE_SIZE);
-  });
-
-  it('stops asking when every request fails', async () => {
-    rpc.mockImplementation(() => Promise.resolve({ data: null, error: new Error('offline') }));
+  it('reports a failure when the request fails, and stops asking', async () => {
+    rpc.mockImplementation(offline);
     const { result } = await load();
     expect(result.current.products).toEqual([]);
     expect(result.current.hasMore).toBe(false);
-    expect(result.current.failed).toBe(true);
-  });
-
-  it('reports a failure when one store fails and the others have no products', async () => {
-    rpc.mockImplementation((_name: string, args: Args) =>
-      args.stores?.[0] === 'old'
-        ? Promise.resolve({ data: null, error: new Error('timeout') })
-        : Promise.resolve({ data: [], error: null })
-    );
-    const { result } = await load(['old', 'small']);
-    expect(result.current.products).toEqual([]);
     expect(result.current.failed).toBe(true);
   });
 
@@ -189,17 +157,12 @@ describe('useExploreProducts', () => {
     expect(seen.filter(r => !r.loading && r.count === 0)).toEqual([]);
   });
 
-  it('does not stay loading when a filter of every store is cleared', async () => {
+  it('loads again with no store list when a filter of every store is cleared', async () => {
     const view = await load(Object.keys(CATALOG));
+    rpc.mockClear();
     await view.rerender([]);
-    expect(view.result.current.loading).toBe(false);
-  });
-
-  it('still shows products when the store list does not load', async () => {
-    storesFail = true;
-    const { result } = await load();
-    expect(rpc.mock.calls.map(c => c[1].stores)).toEqual([null]);
-    expect(result.current.products).toHaveLength(EXPLORE_STORE_PAGE_SIZE);
+    await waitFor(() => expect(view.result.current.loading).toBe(false));
+    expect(sent().map(args => args.stores)).toEqual([null]);
   });
 
   it('refresh keeps the list on screen and reads it again from the start', async () => {
@@ -215,13 +178,13 @@ describe('useExploreProducts', () => {
     expect(result.current.products).toHaveLength(EXPLORE_STORE_PAGE_SIZE + 5);
     await act(async () => release());
     await waitFor(() => expect(result.current.refreshing).toBe(false));
-    expect(rpc.mock.calls[0][1].cursor_id).toBeUndefined();
+    expect(sent()[0].cursors).toBeNull();
     expect(result.current.products).toHaveLength(EXPLORE_STORE_PAGE_SIZE);
   });
 
   it('keeps the list and its next page when a refresh gets no answer', async () => {
     const { result } = await load(['old']);
-    rpc.mockImplementation(() => Promise.resolve({ data: null, error: new Error('offline') }));
+    rpc.mockImplementation(offline);
     await act(async () => result.current.refresh());
     await waitFor(() => expect(result.current.refreshing).toBe(false));
     expect(result.current.products).toHaveLength(EXPLORE_STORE_PAGE_SIZE);
@@ -251,16 +214,6 @@ describe('useExploreProducts', () => {
     await act(async () => view.result.current.refresh());
     await view.rerender(['small']);
     expect(view.result.current.products).toEqual([]);
-  });
-
-  it('keeps the list on screen while a refresh also loads the missing store list', async () => {
-    storesFail = true;
-    const { result } = await load();
-    storesFail = false;
-    rpc.mockImplementation(() => new Promise(() => {}));
-    await act(async () => result.current.refresh());
-    await waitFor(() => expect(rpc.mock.calls.some(c => c[1].stores?.[0] === 'old')).toBe(true));
-    expect(result.current.products).toHaveLength(EXPLORE_STORE_PAGE_SIZE);
   });
 
   it('drops a page that was still loading when the selection changed', async () => {

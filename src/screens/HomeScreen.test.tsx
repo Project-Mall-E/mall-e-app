@@ -67,7 +67,8 @@ beforeEach(async () => {
 });
 afterEach(() => jest.restoreAllMocks());
 
-const productCalls = () => rpc.mock.calls.filter(c => c[0] === "search_catalog");
+// A search with text asks `search_catalog`; a browse feed asks `newest_products_by_store`, with no text.
+const productCalls = () => rpc.mock.calls.filter(c => c[0] !== "search_catalog_facets");
 const lastArgs = () => productCalls()[productCalls().length - 1][1];
 
 function mensProfileValues() {
@@ -115,7 +116,7 @@ describe("HomeScreen header", () => {
     await fireEvent.press(screen.getByLabelText("Close search"));
     expect(screen.queryByPlaceholderText(/Search/)).toBeNull();
     expect(screen.getByLabelText("Mall-E")).toBeTruthy();
-    await waitFor(() => expect(lastArgs().q).toBe(""));
+    await waitFor(() => expect(lastArgs().q).toBeUndefined());
   });
 
   it("hides the logo row when scrolled down, and shows it again on the follow message", async () => {
@@ -402,7 +403,7 @@ describe("HomeScreen Android Back", () => {
     await waitFor(() => expect(lastArgs().q).toBe("shoes"));
     expect(await back()).toBe(true);
     expect(screen.queryByPlaceholderText(/Search/)).toBeNull();
-    await waitFor(() => expect(lastArgs().q).toBe(""));
+    await waitFor(() => expect(lastArgs().q).toBeUndefined());
     expect(await back()).toBe(false);
   });
 
@@ -436,12 +437,13 @@ describe("HomeScreen Android Back", () => {
 });
 
 describe("HomeScreen start-up requests", () => {
-  it("asks for the store list once and for no filter counts until the panel opens", async () => {
+  it("sends one product request, no store list and no filter counts until the panel opens", async () => {
     (supabase.from as jest.Mock).mockClear();
     await render(<HomeScreen />, { wrapper: Providers });
     await screen.findByText("Item 1");
     const countCalls = () => rpc.mock.calls.filter(c => c[0] === "search_catalog_facets");
-    expect(supabase.from).toHaveBeenCalledTimes(1);
+    expect(supabase.from).not.toHaveBeenCalled();
+    expect(productCalls().map(c => c[0])).toEqual(["newest_products_by_store"]);
     expect(countCalls()).toHaveLength(0);
     await fireEvent.press(screen.getByLabelText("Filters"));
     await waitFor(() => expect(countCalls()).toHaveLength(1));

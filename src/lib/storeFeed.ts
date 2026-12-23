@@ -1,7 +1,7 @@
 /**
- * A feed that asks `search_catalog` once per store, with one cursor per store, and mixes the
- * answers. One request for all stores orders by id, and a scrape adds one store's rows as a
- * block, so a page of it usually holds a single store.
+ * A feed of the newest products of each store, mixed. `newest_products_by_store` answers for every
+ * store in one request, with one cursor per store. One list of all stores by id would not do: a
+ * scrape adds one store's rows as a block, so a page of it usually holds a single store.
  */
 import { Product } from '../types';
 import { supabase } from './supabase';
@@ -11,61 +11,59 @@ import { buildFilterArgs } from '../utils/searchFilters';
 
 export type Cursor = { rank: number; id: number };
 
-/** Where one store is in its list. `null` as a store means all stores together. */
-export type StoreState = { store: string | null; cursor: Cursor | null; done: boolean };
-
 export function cursorAfter(rows: ProductRow[]): Cursor | null {
   const last = rows[rows.length - 1];
   return last && last.rank != null && last.id != null ? { rank: Number(last.rank), id: Number(last.id) } : null;
 }
 
-/** The first page of each store. With no store list, asks for everything rather than show nothing. */
-export function startStores(stores: string[]): StoreState[] {
-  const targets: (string | null)[] = stores.length > 0 ? stores : [null];
-  return targets.map(store => ({ store, cursor: null, done: false }));
+/** The most rows the database gives for one store. Asking for more would look like the end of a store. */
+const MAX_ROWS_PER_STORE = 100;
+
+/** A page to ask for: its stores (`null` is every store) and the last id shown of each. */
+export type FeedPage = { stores: string[] | null; cursors: Record<string, number> | null };
+
+/** The first page of the selected stores; with none selected, of every store. */
+export function firstPage(stores: string[]): FeedPage {
+  return { stores: stores.length > 0 ? stores : null, cursors: null };
 }
 
-/** The filter arguments shared by every store's request; the store is set per request. */
-type FilterArgs = Omit<ReturnType<typeof buildFilterArgs>, 'stores'>;
+/** The search arguments without the text and the stores: the feed has no text, and a page names its stores. */
+type FilterArgs = Omit<ReturnType<typeof buildFilterArgs>, 'q' | 'stores'>;
 
-async function fetchStorePage({ store, cursor }: StoreState, args: FilterArgs, pageSize: number) {
-  const { data, error } = await supabase.rpc('search_catalog', {
-    ...args,
-    stores: store === null ? null : [store],
+/**
+ * One request for one page of every store in `page`. `next` is `null` when no store has more.
+ * Throws when the request fails.
+ */
+export async function fetchStoreBatch(page: FeedPage, filters: FilterArgs, rowsPerStore: number) {
+  const pageSize = Math.min(rowsPerStore, MAX_ROWS_PER_STORE);
+  const { data, error } = await supabase.rpc('newest_products_by_store', {
+    ...filters,
+    stores: page.stores,
     page_size: pageSize,
-    ...(cursor ? { cursor_rank: cursor.rank, cursor_id: cursor.id } : {}),
+    cursors: page.cursors,
   });
   if (error) throw error;
   const rows = (data as ProductRow[] | null) ?? [];
-  const nextCursor = cursorAfter(rows);
-  const next: StoreState = { store, cursor: nextCursor, done: rows.length < pageSize || nextCursor === null };
-  return { next, products: rows.map(normalizeProduct).filter((p): p is Product => p !== null) };
-}
 
-/** One request per store. A store whose request fails keeps its place and is asked again next time. */
-export async function fetchStoreBatch(states: StoreState[], args: FilterArgs, pageSize: number) {
-  const results = await Promise.allSettled(
-    states.map(state => (state.done ? Promise.resolve(null) : fetchStorePage(state, args, pageSize)))
-  );
-  const products: Product[] = [];
-  let error: unknown = null;
-  let answered = 0;
-  const next = results.map((result, i) => {
-    if (result.status === 'rejected') {
-      error = result.reason;
-      console.error('Error loading products for a store:', result.reason);
-      return states[i];
-    }
-    if (!result.value) return states[i];
-    answered++;
-    products.push(...result.value.products);
-    return result.value.next;
-  });
-  const failed = error !== null;
-  const noAnswer = failed && answered === 0;
-  // With no answer at all, stop asking; a refresh starts again.
-  const hasMore = !noAnswer && next.some(state => !state.done);
-  return { next, products, hasMore, noAnswer, failed, error };
+  const found = new Map<string, { count: number; lastId: number }>();
+  for (const row of rows) {
+    if (row.store == null || row.id == null) continue;
+    const count = (found.get(row.store)?.count ?? 0) + 1;
+    // The rows of a store come newest first, so the last one is where its next page starts.
+    found.set(row.store, { count, lastId: Number(row.id) });
+  }
+  // A store with fewer rows than asked for is finished. Leaving it out matters: a store with no
+  // cursor starts again at its newest product.
+  const open = [...found].filter(([, store]) => store.count >= pageSize);
+  const next: FeedPage | null =
+    open.length > 0
+      ? {
+          stores: open.map(([name]) => name),
+          cursors: Object.fromEntries(open.map(([name, store]) => [name, store.lastId])),
+        }
+      : null;
+
+  return { next, products: rows.map(normalizeProduct).filter((p): p is Product => p !== null) };
 }
 
 /** How many products at the end of the list are from the same store as the last one. */

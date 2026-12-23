@@ -7,7 +7,8 @@ import { EMPTY_FILTERS, SearchFilters } from '../utils/searchFilters';
 const rpc = supabase.rpc as jest.Mock;
 const from = supabase.from as jest.Mock;
 const calls = (name: string) => rpc.mock.calls.filter(c => c[0] === name).map(c => c[1]);
-const productCalls = () => calls('search_catalog').length;
+const feedCalls = () => calls('newest_products_by_store').length;
+const productCalls = () => calls('search_catalog').length + feedCalls();
 const countCalls = () => calls('search_catalog_facets').length;
 
 const tick = (ms = 1) => act(() => jest.advanceTimersByTimeAsync(ms));
@@ -27,9 +28,7 @@ beforeEach(() => {
         : { data: [], error: null }
     )
   );
-  from.mockReset().mockReturnValue({
-    select: () => Promise.resolve({ data: [{ name: 'zara' }, { name: 'nike' }], error: null }),
-  });
+  from.mockReset();
 });
 afterEach(() => {
   jest.useRealTimers();
@@ -47,11 +46,11 @@ const render = (initialProps: Partial<Props> = {}) =>
 const SALE = { ...EMPTY_FILTERS, onSale: true };
 
 describe('useSupabaseProductSearch requests', () => {
-  it('loads the first products at once, with one store list request and no counts', async () => {
+  it('loads the first products at once, with one request, no store list and no counts', async () => {
     await render();
     await tick();
-    expect(from).toHaveBeenCalledTimes(1);
-    expect(productCalls()).toBe(2);
+    expect(from).not.toHaveBeenCalled();
+    expect(productCalls()).toBe(1);
     expect(countCalls()).toBe(0);
   });
 
@@ -60,7 +59,7 @@ describe('useSupabaseProductSearch requests', () => {
     await tick();
     await rerender({ q: '', f: SALE, withCounts: false });
     await tick();
-    expect(productCalls()).toBe(4);
+    expect(productCalls()).toBe(2);
     expect(countCalls()).toBe(0);
   });
 
@@ -71,10 +70,10 @@ describe('useSupabaseProductSearch requests', () => {
       await rerender({ q, f: EMPTY_FILTERS, withCounts: true });
       await tick(299);
     }
-    expect(productCalls()).toBe(2);
+    expect(productCalls()).toBe(1);
     expect(countCalls()).toBe(1);
     await tick();
-    expect(calls('search_catalog').slice(2)).toEqual([expect.objectContaining({ q: 'red' })]);
+    expect(calls('search_catalog')).toEqual([expect.objectContaining({ q: 'red' })]);
     expect(calls('search_catalog_facets').slice(1)).toEqual([expect.objectContaining({ q: 'red' })]);
   });
 
@@ -106,8 +105,7 @@ describe('useSupabaseProductSearch requests', () => {
     await act(async () => result.current.refresh());
     await tick();
     expect(countCalls()).toBe(2);
-    expect(from).toHaveBeenCalledTimes(2);
-    expect(productCalls()).toBe(4);
+    expect(feedCalls()).toBe(2);
   });
 
   it('reports a failed counts request and can ask again', async () => {

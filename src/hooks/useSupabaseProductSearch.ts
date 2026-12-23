@@ -1,8 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Product } from '../types';
 import { supabase } from '../lib/supabase';
-import { appendSpread, cursorAfter, Cursor, fetchStoreBatch, startStores, StoreState } from '../lib/storeFeed';
-import { useStores } from './useStores';
+import { appendSpread, cursorAfter, Cursor, FeedPage, fetchStoreBatch, firstPage } from '../lib/storeFeed';
 import { normalizeProduct, ProductRow } from '../utils/normalizeProduct';
 import {
   SearchFilters,
@@ -21,11 +20,11 @@ const DEBOUNCE_MS = 300;
 const MIN_STORE_PAGE_SIZE = 20;
 
 /** Where the list is: in one ranked result, or in each store's own list. */
-type Paging = { cursor: Cursor } | { stores: StoreState[] };
+type Paging = { cursor: Cursor } | { feed: FeedPage; rowsPerStore: number };
 
-/** A single store gets a full page; several share one, but none drops below the minimum. */
-const storePageSize = (states: StoreState[]) =>
-  Math.max(MIN_STORE_PAGE_SIZE, Math.ceil(SEARCH_PAGE_SIZE / states.length));
+/** Selected stores share a full page, but none drops below the minimum. With none selected, each gets the minimum. */
+const rowsPerStore = (selected: number) =>
+  selected > 0 ? Math.max(MIN_STORE_PAGE_SIZE, Math.ceil(SEARCH_PAGE_SIZE / selected)) : MIN_STORE_PAGE_SIZE;
 
 export type SearchOptions = {
   /** Browse even with no query and no filters (Home shows the whole catalogue, not nothing). */
@@ -84,24 +83,15 @@ export function useSupabaseProductSearch(
   const searchKey = JSON.stringify([trimmed, filterKey]);
 
   const mixing = mixStores && trimmed === '';
-  const { stores: allStores, loading: storesLoading, refetch: refetchStores } = useStores(mixStores);
-  // The stores to ask one by one, as a string so an equal list does not start a new search.
-  // `null` while the store list is still needed, '' when this is not a mixed feed.
-  const targetsKey = !mixing
-    ? ''
-    : filters.stores.length > 0
-      ? JSON.stringify([...filters.stores].sort())
-      : storesLoading
-        ? null
-        : JSON.stringify([...allStores].sort());
+  // The selected stores of a mixed feed, as a string so an equal list does not start a new search.
+  // '' when this is not a mixed feed.
+  const feedKey = mixing ? JSON.stringify([...filters.stores].sort()) : '';
 
   useEffect(() => {
     // Any change to the query or filters invalidates what is in flight, before the debounce starts.
     const myId = ++requestIdRef.current;
     const isRefresh = refreshRef.current === searchKey;
-    const waiting = targetsKey === null;
-    // While the store list reloads, the refresh is still to be done.
-    if (!waiting) refreshRef.current = null;
+    refreshRef.current = null;
     moreBusyRef.current = false;
     pagingRef.current = null;
     setLoadingMore(false);
@@ -126,20 +116,19 @@ export function useSupabaseProductSearch(
       const args = buildFilterArgs(trimmed, JSON.parse(filterKey) as SearchFilters);
       argsRef.current = active ? args : null;
 
-      if (!active || targetsKey === null) return;
+      if (!active) return;
 
       void (async () => {
         try {
-          if (targetsKey) {
-            const targets = startStores(JSON.parse(targetsKey) as string[]);
-            const batch = await fetchStoreBatch(targets, args, storePageSize(targets));
+          if (feedKey) {
+            const selected = JSON.parse(feedKey) as string[];
+            const size = rowsPerStore(selected.length);
+            const { q: _q, stores: _stores, ...feedFilters } = args;
+            const batch = await fetchStoreBatch(firstPage(selected), feedFilters, size);
             if (myId !== requestIdRef.current) return;
-            const products = appendSpread([], batch.products);
-            // With nothing to show, a failed store is why: offer a retry, not "no products".
-            if (batch.failed && products.length === 0) throw batch.error;
-            pagingRef.current = { stores: batch.next };
-            setData(products);
-            setHasMore(batch.hasMore);
+            pagingRef.current = batch.next ? { feed: batch.next, rowsPerStore: size } : null;
+            setData(appendSpread([], batch.products));
+            setHasMore(batch.next !== null);
             return;
           }
 
@@ -171,7 +160,7 @@ export function useSupabaseProductSearch(
     }, trimmed === sentTextRef.current ? 0 : DEBOUNCE_MS);
 
     return () => clearTimeout(handle);
-  }, [trimmed, filterKey, active, targetsKey, reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps -- searchKey is trimmed and filterKey
+  }, [trimmed, filterKey, active, feedKey, reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps -- searchKey is trimmed and filterKey
 
   const countsKey = JSON.stringify([searchKey, reloadKey, countsAttempt]);
 
@@ -211,12 +200,11 @@ export function useSupabaseProductSearch(
 
   const retryCounts = useCallback(() => setCountsAttempt(n => n + 1), []);
 
-  /** Runs the search again, also the store list if that is what failed to load. */
+  /** Runs the search and the counts again. */
   const reload = useCallback(() => {
     countsCacheRef.current.clear();
     setReloadKey(k => k + 1);
-    if (mixStores) void refetchStores();
-  }, [mixStores, refetchStores]);
+  }, []);
 
   /** Pull to refresh: runs the search again and keeps the list on screen meanwhile. */
   const refresh = useCallback(() => {
@@ -236,12 +224,13 @@ export function useSupabaseProductSearch(
     moreBusyRef.current = true;
     setLoadingMore(true);
     try {
-      if ('stores' in paging) {
-        const batch = await fetchStoreBatch(paging.stores, args, storePageSize(paging.stores));
+      if ('feed' in paging) {
+        const { q: _q, stores: _stores, ...feedFilters } = args;
+        const batch = await fetchStoreBatch(paging.feed, feedFilters, paging.rowsPerStore);
         if (myId !== requestIdRef.current) return;
-        pagingRef.current = { stores: batch.next };
+        pagingRef.current = batch.next ? { feed: batch.next, rowsPerStore: paging.rowsPerStore } : null;
         setData(prev => appendSpread(prev, batch.products));
-        setHasMore(batch.hasMore);
+        setHasMore(batch.next !== null);
         return;
       }
 

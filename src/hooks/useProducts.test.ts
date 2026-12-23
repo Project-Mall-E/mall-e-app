@@ -18,12 +18,13 @@ const row = (store: string, n: number) => ({
   tags: [],
 });
 
-/** Each store answers with `page_size` rows; `run` tells one load from the next. */
+/** Every asked store answers with `page_size` rows; `run` tells one load from the next. */
 const answer = (run = 0) =>
   rpc.mockImplementation((_name: string, args: { stores: string[] | null; page_size: number }) => {
-    const store = args.stores?.[0] ?? 'Any';
     return Promise.resolve({
-      data: Array.from({ length: args.page_size }, (_, i) => row(store, run * 1000 + i + 1)),
+      data: (args.stores ?? ['Any']).flatMap(store =>
+        Array.from({ length: args.page_size }, (_, i) => row(store, run * 1000 + i + 1))
+      ),
       error: null,
     });
   });
@@ -52,20 +53,21 @@ describe('useProducts', () => {
     expect(rpc).not.toHaveBeenCalled();
     await view.rerender({ enabled: true, stores: STORES });
     await waitFor(() => expect(view.result.current.loading).toBe(false));
-    expect(rpc).toHaveBeenCalledTimes(STORES.length);
+    expect(rpc).toHaveBeenCalledTimes(1);
   });
 
-  it('asks each store once for its share of the pool when turned on, and not again on return', async () => {
+  it('asks once, for a share of the pool per store of the pool when turned on, and not again on return', async () => {
     const view = await render(false);
     await view.rerender({ enabled: true, stores: STORES });
     await waitFor(() => expect(view.result.current.loading).toBe(false));
-    expect(rpc.mock.calls.map(c => c[1].stores)).toEqual(STORES.map(s => [s]));
-    expect(rpc.mock.calls.every(c => c[0] === 'search_catalog' && c[1].page_size === 50)).toBe(true);
+    expect(rpc.mock.calls.map(c => [c[0], c[1].stores, c[1].page_size])).toEqual([
+      ['newest_products_by_store', STORES, 50],
+    ]);
     expect(view.result.current.products).toHaveLength(DISCOVERY_POOL_SIZE);
 
     await view.rerender({ enabled: false, stores: STORES });
     await view.rerender({ enabled: true, stores: STORES });
-    expect(rpc).toHaveBeenCalledTimes(STORES.length);
+    expect(rpc).toHaveBeenCalledTimes(1);
     expect(view.result.current.products).toHaveLength(DISCOVERY_POOL_SIZE);
   });
 
@@ -73,7 +75,7 @@ describe('useProducts', () => {
     const stores = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
     const { result } = await render(true, stores);
     await waitFor(() => expect(result.current.loading).toBe(false));
-    const asked = rpc.mock.calls.reduce((sum, c) => sum + c[1].page_size, 0);
+    const asked = rpc.mock.calls.reduce((sum, c) => sum + c[1].page_size * c[1].stores.length, 0);
     expect(asked).toBeLessThanOrEqual(DISCOVERY_POOL_SIZE);
     expect(new Set(result.current.products.slice(0, 28).map(p => p.store)).size).toBeGreaterThan(3);
   });
@@ -85,11 +87,11 @@ describe('useProducts', () => {
     await act(async () => {
       await result.current.refreshProducts();
     });
-    expect(rpc).toHaveBeenCalledTimes(2 * STORES.length);
+    expect(rpc).toHaveBeenCalledTimes(2);
     expect(result.current.products.every(p => Number(p.item_link.split('/').pop()) > 1000)).toBe(true);
   });
 
-  it('tries again on the next visit when no store answered', async () => {
+  it('tries again on the next visit when the request failed', async () => {
     rpc.mockImplementation(() => Promise.reject(new Error('offline')));
     const view = await render(true);
     await waitFor(() => expect(view.result.current.loading).toBe(false));

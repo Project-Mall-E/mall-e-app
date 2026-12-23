@@ -54,7 +54,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   rpc.mockImplementation((name: string) => {
     if (name === "search_catalog_facets") return Promise.resolve({ data: [], error: null });
-    if (name === "search_catalog") return Promise.resolve({ data: products, error: null });
+    if (name === "search_catalog" || name === "newest_products_by_store") return Promise.resolve({ data: products, error: null });
     return Promise.resolve({ data: [], error: null });
   });
   (supabase.from as jest.Mock).mockImplementation(() => ({ select: () => Promise.resolve({ data: [], error: null }) }));
@@ -62,7 +62,8 @@ beforeEach(async () => {
 });
 afterEach(() => jest.restoreAllMocks());
 
-const productCalls = () => rpc.mock.calls.filter(c => c[0] === "search_catalog");
+const productCalls = () =>
+  rpc.mock.calls.filter(c => c[0] === "search_catalog" || c[0] === "newest_products_by_store");
 const lastArgs = () => productCalls()[productCalls().length - 1][1];
 
 const mensProfile = {
@@ -297,12 +298,12 @@ describe("SearchScreen discovery loading", () => {
     let answer: () => void = () => {};
     const held = new Promise<void>(resolve => { answer = resolve; });
     rpc.mockImplementation((name: string) =>
-      name === "search_catalog" ? held.then(() => ({ data: products, error: null })) : Promise.resolve({ data: [], error: null })
+      name === "newest_products_by_store" ? held.then(() => ({ data: products, error: null })) : Promise.resolve({ data: [], error: null })
     );
     await fireEvent.press(screen.getByLabelText("Clear all filters"));
     expect((await screen.findAllByTestId("discovery-skeleton")).length).toBeGreaterThan(0);
-    await waitFor(() => expect(discoveryCalls()).toHaveLength(2));
-    expect(discoveryCalls().map(c => c[1].page_size)).toEqual([75, 75]);
+    await waitFor(() => expect(discoveryCalls()).toHaveLength(1));
+    expect(discoveryCalls()[0][1].page_size).toBe(75);
     await act(async () => answer());
     await waitFor(() => expect(screen.queryAllByTestId("discovery-skeleton")).toHaveLength(0));
   });
