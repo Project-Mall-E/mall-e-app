@@ -1,7 +1,7 @@
 import React, { memo, useCallback } from 'react';
 import { View, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
 import { Product } from '../types';
-import { useUser } from '../context/UserContext';
+import { useIsFavorite, useUserActions } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
 import { formatStoreName } from '../utils/storeName';
 import { getPriceDisplay } from '../utils/priceDisplay';
@@ -51,9 +51,9 @@ const ProductCard = memo(function ProductCard({
   onRemove,
   removeLabel = 'Remove',
 }: ProductCardProps) {
-  const { isFavorite, toggleFavorite } = useUser();
+  const { toggleFavorite } = useUserActions();
   const { colors } = useTheme();
-  const favorite = isFavorite(product);
+  const favorite = useIsFavorite(product.item_link);
   const imageOnly = variant === 'imageOnly';
   const { width: windowWidth } = useWindowDimensions();
   // Photo-only tiles are in the three column grid, full cards in the two column one.

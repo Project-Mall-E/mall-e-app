@@ -13,7 +13,7 @@ import SearchBar from '../components/SearchBar';
 import StoreRow, { STORE_ROW_HEIGHT } from '../components/StoreRow';
 import UnderlineTabs from '../components/UnderlineTabs';
 import { useTheme } from '../context/ThemeContext';
-import { useUser } from '../context/UserContext';
+import { useSubscribedStores, useUserActions } from '../context/UserContext';
 import { useStores } from '../hooks/useStores';
 import { groupStoresByLetter, storeMatchesQuery, StoreEntry } from '../utils/groupStoresByLetter';
 
@@ -35,7 +35,8 @@ type Filter = 'all' | 'following';
 export default function StoresScreen() {
   const { colors } = useTheme();
   const s = makeStyles(colors);
-  const { subscribedStores, toggleStoreSubscription } = useUser();
+  const subscribedStores = useSubscribedStores();
+  const { toggleStoreSubscription } = useUserActions();
   const { stores, loading, error, refetch } = useStores();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');

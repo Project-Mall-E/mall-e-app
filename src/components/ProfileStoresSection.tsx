@@ -8,7 +8,7 @@ import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import EmptyState from "./EmptyState";
 import StoreRow from "./StoreRow";
 import { FEED } from "./feedLayout";
-import { useUser } from "../context/UserContext";
+import { useSubscribedStores, useUserActions } from "../context/UserContext";
 import { useTheme } from "../context/ThemeContext";
 import { RootStackParamList } from "../types";
 import { formatStoreName } from '../utils/storeName';
@@ -16,7 +16,8 @@ import { formatStoreName } from '../utils/storeName';
 /** Lists the stores the user follows, with a button to unfollow each one. */
 export default function ProfileStoresSection() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { subscribedStores, toggleStoreSubscription } = useUser();
+  const subscribedStores = useSubscribedStores();
+  const { toggleStoreSubscription } = useUserActions();
   const { colors } = useTheme();
   const s = makeStyles(colors);
   // Keep a store listed after an unfollow so one tap undoes it. Without this, removing the

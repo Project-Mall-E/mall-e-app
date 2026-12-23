@@ -3,7 +3,7 @@ import React, { memo, useCallback, useState } from 'react';
 import { View, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Product } from '../types';
-import { useUser } from '../context/UserContext';
+import { useIsFavorite, useUserActions } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
 import HeartButton from './HeartButton';
 import ProductPhoto from './ProductPhoto';
@@ -32,9 +32,9 @@ const HomeFeedTile = memo(function HomeFeedTile({
   stretch = false,
   onPress,
 }: HomeFeedTileProps) {
-  const { isFavorite, toggleFavorite } = useUser();
+  const { toggleFavorite } = useUserActions();
   const { colors } = useTheme();
-  const favorite = isFavorite(product);
+  const favorite = useIsFavorite(product.item_link);
   const uri = product.item_image_link;
   // Remembers which photo failed, so a reused tile tries its next photo.
   const [failedUri, setFailedUri] = useState<string | null>(null);

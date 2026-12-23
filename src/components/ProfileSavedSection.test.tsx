@@ -3,7 +3,7 @@ import { BackHandler, Pressable, Text } from 'react-native';
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import ProfileSavedSection from './ProfileSavedSection';
-import { Providers, TEST_USER_ID, makeProduct } from '../testUtils';
+import { Providers, TEST_USER_ID, makeProduct, waitForSave } from '../testUtils';
 import { useUser } from '../context/UserContext';
 import { Product } from '../types';
 
@@ -28,7 +28,10 @@ const first = makeProduct(1);
 const second = makeProduct(2);
 const createdAt = '2026-01-01T00:00:00.000Z';
 
-const saved = async () => JSON.parse((await AsyncStorage.getItem(KEY)) as string);
+const saved = async () => {
+  await waitForSave();
+  return JSON.parse((await AsyncStorage.getItem(KEY)) as string);
+};
 
 const openList = async () => {
   await AsyncStorage.setItem(

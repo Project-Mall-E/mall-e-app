@@ -9,7 +9,7 @@ import {
 import { Text } from './AppText';
 import { Product } from '../types';
 import { useTheme } from '../context/ThemeContext';
-import { useUser } from '../context/UserContext';
+import { useIsFavorite, useUserActions } from '../context/UserContext';
 import HeartButton from './HeartButton';
 import ProductPhoto from './ProductPhoto';
 import ProductTileText, { ProductTileTextSkeleton } from './ProductTileText';
@@ -36,8 +36,8 @@ const ThumbItem = memo(function ThumbItem({
   onPress: (p: Product) => void;
 }) {
   const { colors } = useTheme();
-  const { isFavorite, toggleFavorite } = useUser();
-  const favorite = isFavorite(product);
+  const { toggleFavorite } = useUserActions();
+  const favorite = useIsFavorite(product.item_link);
   const handlePress = useCallback(() => {
     onPress(product);
   }, [onPress, product]);

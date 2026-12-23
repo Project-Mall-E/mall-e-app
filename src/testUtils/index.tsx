@@ -1,6 +1,7 @@
 import React, { ReactNode } from 'react';
+import { act } from '@testing-library/react-native';
 import { ThemeProvider } from '../context/ThemeContext';
-import { UserProvider } from '../context/UserContext';
+import { SAVE_DELAY_MS, UserProvider } from '../context/UserContext';
 import { Product } from '../types';
 
 export const TEST_USER_ID = 'test-user';
@@ -19,6 +20,10 @@ export const makeProduct = (n: number): Product => ({
   price: `$${n}.00`,
   tags: [],
 });
+
+/** Lets the delayed write of the saved items happen. */
+export const waitForSave = () =>
+  act(() => new Promise<void>((resolve) => setTimeout(resolve, SAVE_DELAY_MS + 50)));
 
 type TreeNode = { type: unknown; props: Record<string, unknown>; parent: TreeNode | null };
 

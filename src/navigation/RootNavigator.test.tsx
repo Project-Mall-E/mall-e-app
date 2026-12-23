@@ -14,7 +14,10 @@ function mockStub(label: string) {
 }
 jest.mock('../context/AuthContext', () => ({ useAuth: () => mockAuth() }));
 const mockUser = jest.fn();
-jest.mock('../context/UserContext', () => ({ useUser: () => mockUser() }));
+jest.mock('../context/UserContext', () => ({
+  useUserSelector: (select: (values: unknown) => unknown) => select(mockUser()),
+  useUserActions: () => mockUser(),
+}));
 jest.mock('./AuthNavigator', () => mockStub('AUTH_NAV'));
 jest.mock('./AppNavigator', () => mockStub('APP_NAV'));
 jest.mock('./OnboardingNavigator', () => mockStub('ONBOARDING_NAV'));

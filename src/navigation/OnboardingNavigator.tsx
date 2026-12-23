@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
 import { ErrorBox, PrimaryButton } from '../components/Form';
 import KeyboardView from '../components/KeyboardView';
-import { useUser } from '../context/UserContext';
+import { useSubscribedStores, useUserActions } from '../context/UserContext';
 import { useOnboardingFacets } from '../hooks/useOnboardingFacets';
 import { useShoppingProfile } from '../hooks/useShoppingProfile';
 import { useStores } from '../hooks/useStores';
@@ -19,7 +19,8 @@ const LAST_STEP = 3;
 export default function OnboardingNavigator() {
   const { colors } = useTheme();
   const s = makeStyles(colors);
-  const { subscribedStores, toggleStoreSubscription } = useUser();
+  const subscribedStores = useSubscribedStores();
+  const { toggleStoreSubscription } = useUserActions();
   const { saveShoppingProfile } = useShoppingProfile();
   const { stores, loading, error, refetch } = useStores();
   const { genders, categories } = useOnboardingFacets();

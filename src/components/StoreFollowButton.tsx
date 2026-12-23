@@ -3,7 +3,7 @@ import React from 'react';
 import { Pressable, StyleSheet, TextStyle } from 'react-native';
 import { Text } from './AppText';
 import FollowPill from './FollowPill';
-import { useUser } from '../context/UserContext';
+import { useUserActions, useUserSelector } from '../context/UserContext';
 import { formatStoreName } from '../utils/storeName';
 
 type Props = {
@@ -14,8 +14,8 @@ type Props = {
 };
 
 const StoreFollowButton = ({ store, color, nameStyle }: Props) => {
-  const { subscribedStores, toggleStoreSubscription } = useUser();
-  const following = subscribedStores.includes(store);
+  const { toggleStoreSubscription } = useUserActions();
+  const following = useUserSelector((values) => values.subscribedStores.includes(store));
 
   return (
     <Pressable

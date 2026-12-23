@@ -1,5 +1,5 @@
 // src/context/ThemeContext.tsx
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, ReactNode } from 'react';
 import { useColorScheme } from 'react-native';
 import {
   ThemePreference,
@@ -100,11 +100,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const dark = resolveDark(themePreference, scheme);
   const colors = dark ? darkColors : lightColors;
 
-  return (
-    <ThemeContext.Provider value={{ dark, colors, themePreference, setThemePreference }}>
-      {children}
-    </ThemeContext.Provider>
+  const value = useMemo(
+    () => ({ dark, colors, themePreference, setThemePreference }),
+    [dark, colors, themePreference, setThemePreference]
   );
+
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme() {

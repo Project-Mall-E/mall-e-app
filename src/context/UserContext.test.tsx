@@ -1,7 +1,8 @@
+import { AppState, AppStateStatus } from 'react-native';
 import { renderHook, act, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { UserProvider, useUser } from './UserContext';
-import { Providers, TEST_USER_ID, makeProduct } from '../testUtils';
+import { Providers, TEST_USER_ID, makeProduct, waitForSave } from '../testUtils';
 
 const SHARED_KEY = '@mall_e_user_data';
 const keyFor = (userId: string) => `${SHARED_KEY}:${userId}`;
@@ -102,6 +103,7 @@ describe('UserContext', () => {
 
     const { result } = await setup();
     await waitFor(() => expect(result.current.favorites).toEqual([b, a]));
+    await waitForSave();
     const saved = JSON.parse((await AsyncStorage.getItem(KEY)) as string);
     expect(saved.favoritesNewestFirst).toBe(true);
     expect(saved.favorites).toEqual([b, a]);
@@ -110,7 +112,7 @@ describe('UserContext', () => {
   it('saves changes to storage', async () => {
     const { result } = await setup();
     await act(() => result.current.toggleStoreSubscription('Zara'));
-    await act(async () => {});
+    await waitForSave();
     const saved = JSON.parse((await AsyncStorage.getItem(KEY)) as string);
     expect(saved.subscribedStores).toEqual(['AmericanEagle', 'Zara']);
   });
@@ -222,6 +224,7 @@ describe('UserContext with more than one account', () => {
 
     await switchTo('account-b');
     expect(result.current.favorites).toEqual([]);
+    await waitForSave();
     expect(await stored(keyFor('account-b'))).toMatchObject({ favorites: [] });
 
     await switchTo('account-a');
@@ -266,7 +269,7 @@ describe('UserContext with more than one account', () => {
 
     // Changes made after the reset are still saved.
     await act(() => result.current.toggleFavorite(makeProduct(3)));
-    await act(async () => {});
+    await waitForSave();
     expect((await stored(keyFor('account-a'))).favorites).toEqual([makeProduct(3)]);
 
     await switchTo('account-b');
@@ -289,5 +292,100 @@ describe('UserContext with more than one account', () => {
     expect(result.current.accountDataStatus).toBe('ready');
     expect(result.current.subscribedStores).toEqual(['Nike']);
     error.mockRestore();
+  });
+});
+
+describe('UserContext delayed save', () => {
+  const setItem = AsyncStorage.setItem as jest.Mock;
+  const writes = () => setItem.mock.calls.filter(([key]) => key === keyFor('account-a'));
+  const savedLinks = async (userId = 'account-a') => {
+    const raw = (await AsyncStorage.getItem(keyFor(userId))) as string;
+    return JSON.parse(raw).favorites.map((p: { item_link: string }) => p.item_link);
+  };
+
+  let appStateListeners: ((state: AppStateStatus) => void)[] = [];
+  const moveTo = (state: AppStateStatus) => act(() => appStateListeners.forEach((l) => l(state)));
+
+  beforeEach(() => {
+    appStateListeners = [];
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_event, listener) => {
+      appStateListeners.push(listener);
+      return { remove: () => void (appStateListeners = appStateListeners.filter((l) => l !== listener)) };
+    });
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  const setupAccount = async () => {
+    let userId: string | null = 'account-a';
+    const hook = await renderHook(() => useUser(), {
+      wrapper: ({ children }) => <UserProvider userId={userId}>{children}</UserProvider>,
+    });
+    await waitForSave();
+    setItem.mockClear();
+    const switchTo = async (next: string | null) => {
+      userId = next;
+      await hook.rerender({});
+      await act(async () => {});
+    };
+    return { ...hook, switchTo };
+  };
+
+  it('writes once for quick taps, with the last change', async () => {
+    const { result } = await setupAccount();
+    await act(() => result.current.toggleFavorite(makeProduct(1)));
+    await act(() => result.current.toggleFavorite(makeProduct(2)));
+    await act(() => result.current.toggleFavorite(makeProduct(3)));
+    await act(() => result.current.toggleFavorite(makeProduct(2)));
+    expect(writes()).toHaveLength(0);
+
+    await waitForSave();
+    expect(writes()).toHaveLength(1);
+    expect(await savedLinks()).toEqual([makeProduct(3).item_link, makeProduct(1).item_link]);
+  });
+
+  it.each(['background', 'inactive'] as const)('writes at once when the app goes %s', async (state) => {
+    const { result } = await setupAccount();
+    await act(() => result.current.toggleFavorite(makeProduct(1)));
+    await moveTo(state);
+    expect(await savedLinks()).toEqual([makeProduct(1).item_link]);
+
+    await waitForSave();
+    expect(writes()).toHaveLength(1);
+  });
+
+  it('writes the last change when the account changes, and gives it back', async () => {
+    const { result, switchTo } = await setupAccount();
+    await act(() => result.current.toggleFavorite(makeProduct(1)));
+    await switchTo('account-b');
+    expect(await savedLinks()).toEqual([makeProduct(1).item_link]);
+    expect(result.current.favorites).toEqual([]);
+
+    await switchTo('account-a');
+    expect(result.current.favorites).toEqual([makeProduct(1)]);
+  });
+
+  it('writes the last change when the provider is removed', async () => {
+    const { result, unmount } = await setupAccount();
+    await act(() => result.current.toggleFavorite(makeProduct(1)));
+    await unmount();
+    expect(await savedLinks()).toEqual([makeProduct(1).item_link]);
+  });
+
+  it('writes a reset at once', async () => {
+    const { result } = await setupAccount();
+    await act(() => result.current.toggleFavorite(makeProduct(1)));
+    await act(() => result.current.resetUserData());
+    expect(await savedLinks()).toEqual([]);
+  });
+
+  it('keeps the functions the same until the account changes', async () => {
+    const { result, switchTo } = await setupAccount();
+    const { toggleFavorite, toggleStoreSubscription } = result.current;
+    await act(() => toggleFavorite(makeProduct(1)));
+    expect(result.current.toggleFavorite).toBe(toggleFavorite);
+    expect(result.current.toggleStoreSubscription).toBe(toggleStoreSubscription);
+
+    await switchTo('account-b');
+    expect(result.current.toggleFavorite).not.toBe(toggleFavorite);
   });
 });

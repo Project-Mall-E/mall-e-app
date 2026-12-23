@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { useUser } from '../context/UserContext';
+import { useSubscribedStores } from '../context/UserContext';
 import { supabase } from '../lib/supabase';
 import { EMPTY_FILTERS, type SearchFilters } from '../utils/searchFilters';
 
@@ -27,7 +27,7 @@ export function buildSearchFilters(values: ShoppingProfileValues, stores: string
 
 export function useShoppingProfile() {
   const { user, profile, refreshProfile } = useAuth();
-  const { subscribedStores } = useUser();
+  const subscribedStores = useSubscribedStores();
 
   const values: ShoppingProfileValues = useMemo(
     () => ({

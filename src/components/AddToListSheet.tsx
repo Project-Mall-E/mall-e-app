@@ -7,7 +7,7 @@ import Toast from 'react-native-toast-message';
 import CreateListModal from './CreateListModal';
 import { Sheet } from './Dialog';
 import EmptyState from './EmptyState';
-import { useUser } from '../context/UserContext';
+import { useUserActions, useUserSelector } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
 import { Product } from '../types';
 
@@ -19,7 +19,8 @@ type Props = {
 
 /** Bottom sheet on the product page that saves the product to a list. */
 export default function AddToListSheet({ product, visible, onClose }: Props) {
-  const { lists, createList, addToList } = useUser();
+  const lists = useUserSelector((values) => values.lists);
+  const { createList, addToList } = useUserActions();
   const { colors } = useTheme();
   const [showCreate, setShowCreate] = useState(false);
   const insets = useSafeAreaInsets();

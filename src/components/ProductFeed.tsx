@@ -18,7 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Product } from '../types';
 import { useTheme } from '../context/ThemeContext';
-import { useUser } from '../context/UserContext';
+import { useIsFavorite, useUserActions } from '../context/UserContext';
 import StoreFollowButton from './StoreFollowButton';
 import ProductPrice from './ProductPrice';
 import HeartButton from './HeartButton';
@@ -106,8 +106,8 @@ const ProductCard = memo(function ProductCard({
   // The product on the screen also loads the photo after the one the user is at.
   const lastToLoad = onScreen ? reached + 1 : reached;
   const images = productPhotos(item);
-  const { isFavorite, toggleFavorite } = useUser();
-  const favorite = isFavorite(item);
+  const { toggleFavorite } = useUserActions();
+  const favorite = useIsFavorite(item.item_link);
   const onHeartPress = useCallback(() => toggleFavorite(item), [item, toggleFavorite]);
 
   const handleImageScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {

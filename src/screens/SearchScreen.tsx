@@ -17,7 +17,7 @@ import { useProducts } from '../hooks/useProducts';
 import { useStores } from '../hooks/useStores';
 import { useProfileFilters } from '../hooks/useProfileFilters';
 import { useSupabaseProductSearch } from '../hooks/useSupabaseProductSearch';
-import { useUser } from '../context/UserContext';
+import { useSubscribedStores, useUserActions } from '../context/UserContext';
 import SearchBar from '../components/SearchBar';
 import { useTheme } from '../context/ThemeContext';
 import StoreRow from '../components/StoreRow';
@@ -85,7 +85,8 @@ const SearchStores = memo(function SearchStores({
 
 const SearchScreen = () => {
   const navigation = useNavigation<NavigationProp>();
-  const { subscribedStores, toggleStoreSubscription } = useUser();
+  const subscribedStores = useSubscribedStores();
+  const { toggleStoreSubscription } = useUserActions();
   const {
     stores: allStores,
     loading: storesLoading,

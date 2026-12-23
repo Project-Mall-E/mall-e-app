@@ -4,6 +4,7 @@ import React, {
   useState,
   useEffect,
   useCallback,
+  useMemo,
   useRef,
   ReactNode,
 } from 'react';
@@ -211,24 +212,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfileStatus('ready');
   }, []);
 
-  return (
-    <AuthContext.Provider
-      value={{
-        session,
-        user,
-        profile,
-        loading,
-        profileStatus,
-        retryProfile,
-        signUp,
-        signIn,
-        signOut,
-        refreshProfile,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
+  const value = useMemo(
+    () => ({
+      session,
+      user,
+      profile,
+      loading,
+      profileStatus,
+      retryProfile,
+      signUp,
+      signIn,
+      signOut,
+      refreshProfile,
+    }),
+    [session, user, profile, loading, profileStatus, retryProfile, signUp, signIn, signOut, refreshProfile]
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

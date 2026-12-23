@@ -4,7 +4,7 @@ import { Text, type TextInputRef } from './AppText';
 import { Dialog } from './Dialog';
 import { PrimaryButton, SecondaryButton, TextField } from './Form';
 import { useTheme } from '../context/ThemeContext';
-import { useUser } from '../context/UserContext';
+import { useUserSelector } from '../context/UserContext';
 
 type Props = {
   visible: boolean;
@@ -18,7 +18,7 @@ const FOCUS_DELAY_MS = 100;
 /** The "Create New List" dialog. */
 export default function CreateListModal({ visible, onClose, onCreate }: Props) {
   const { colors } = useTheme();
-  const { lists } = useUser();
+  const lists = useUserSelector((values) => values.lists);
   const [name, setName] = useState('');
   const inputRef = useRef<TextInputRef>(null);
 

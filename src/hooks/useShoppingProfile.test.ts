@@ -2,17 +2,17 @@ import { renderHook, act } from '@testing-library/react-native';
 import { useShoppingProfile, buildSearchFilters } from './useShoppingProfile';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
-import { useUser } from '../context/UserContext';
+import { useSubscribedStores } from '../context/UserContext';
 
 jest.mock('../context/AuthContext', () => ({ useAuth: jest.fn() }));
-jest.mock('../context/UserContext', () => ({ useUser: jest.fn() }));
+jest.mock('../context/UserContext', () => ({ useSubscribedStores: jest.fn() }));
 
 const base = { id: 'u1', username: null, first_name: null, last_name: null, avatar_url: null, created_at: '', updated_at: '' };
 const refreshProfile = jest.fn();
 
 function setup(profile: object | null, stores: string[] = ['Nike']) {
   (useAuth as jest.Mock).mockReturnValue({ user: { id: 'u1' }, profile, refreshProfile });
-  (useUser as jest.Mock).mockReturnValue({ subscribedStores: stores });
+  (useSubscribedStores as jest.Mock).mockReturnValue(stores);
 }
 function mockUpdate(result: unknown) {
   const select = jest.fn(() => (result instanceof Error ? Promise.reject(result) : Promise.resolve(result)));

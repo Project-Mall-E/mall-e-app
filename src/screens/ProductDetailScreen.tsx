@@ -17,7 +17,7 @@ import { RouteProp, useRoute } from '@react-navigation/native';
 import { ADD_TO_LIST_LABEL } from '../utils/productActions';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useUser } from '../context/UserContext';
+import { useIsFavorite, useUserActions } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
 import AddToListSheet from '../components/AddToListSheet';
 import StoreFollowButton from '../components/StoreFollowButton';
@@ -45,7 +45,7 @@ const ProductDetailScreen = () => {
   const slideSize = { width, height: Math.round(width * 1.25) };
   const insets = useSafeAreaInsets();
   const s = makeStyles(colors);
-  const { isFavorite, toggleFavorite } = useUser();
+  const { toggleFavorite } = useUserActions();
   const [showListModal, setShowListModal] = useState(false);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
 
@@ -66,7 +66,7 @@ const ProductDetailScreen = () => {
     setActiveImageIndex(prev => (prev === nextIndex ? prev : nextIndex));
   }, [images.length]);
 
-  const favorite = isFavorite(product);
+  const favorite = useIsFavorite(product.item_link);
 
   // A new window width moves every slide, so put the photo on show back in place
   // once the list has its new size.

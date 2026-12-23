@@ -8,7 +8,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../types";
 import { useTheme } from "../context/ThemeContext";
-import { useUser } from "../context/UserContext";
+import { useSubscribedStores, useUserActions } from "../context/UserContext";
 import { useConfirm } from "../components/ConfirmDialog";
 import SettingsSection from "../components/SettingsSection";
 import SettingsRow from "../components/SettingsRow";
@@ -56,7 +56,8 @@ function hasPassword(identities: { provider: string }[] | undefined): boolean {
 export default function SettingsScreen() {
   const { user, profile, signOut } = useAuth();
   const { colors, themePreference } = useTheme();
-  const { resetUserData, subscribedStores } = useUser();
+  const { resetUserData } = useUserActions();
+  const subscribedStores = useSubscribedStores();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const shopping = useShoppingProfile();
   const rows = profileRowValues(shopping, shopping.isOnboarded);

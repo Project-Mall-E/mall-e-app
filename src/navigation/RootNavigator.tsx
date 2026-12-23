@@ -3,7 +3,7 @@ import { View, StyleSheet } from 'react-native';
 import { Text } from '../components/AppText';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { useUser } from '../context/UserContext';
+import { useUserActions, useUserSelector } from '../context/UserContext';
 import AuthNavigator from './AuthNavigator';
 import AppNavigator from './AppNavigator';
 import OnboardingNavigator from './OnboardingNavigator';
@@ -12,7 +12,8 @@ import LogoLoader from '../components/LogoLoader';
 
 export default function RootNavigator() {
   const { session, loading, profile, profileStatus, retryProfile } = useAuth();
-  const { accountDataStatus, retryAccountData } = useUser();
+  const accountDataStatus = useUserSelector((values) => values.accountDataStatus);
+  const { retryAccountData } = useUserActions();
   const { colors } = useTheme();
 
   // With a session, wait for the profile too, so a returning user never sees a flash of onboarding.

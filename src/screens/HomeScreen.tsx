@@ -23,7 +23,7 @@ import SearchFilterBar, { FilterGroup } from '../components/SearchFilterBar';
 import SearchBar from '../components/SearchBar';
 import { useSupabaseProductSearch } from '../hooks/useSupabaseProductSearch';
 import { useProfileFilters, filtersKey } from '../hooks/useProfileFilters';
-import { useUser } from '../context/UserContext';
+import { useSubscribedStores } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
 import { EMPTY_FILTERS, SearchFilters } from '../utils/searchFilters';
 import { describeFilters } from '../utils/filterChips';
@@ -49,7 +49,7 @@ const ICON_EDGE_PAD = HEADER_SIDE_PAD - (ICON_TOUCH_SIZE - ICON_SIZE) / 2;
 
 const HomeScreen = () => {
   const navigation = useNavigation<NavigationProp>();
-  const { subscribedStores } = useUser();
+  const subscribedStores = useSubscribedStores();
   const { colors } = useTheme();
   const [tab, setTab] = useState<HomeTab>('new');
   const toBase = useCallback((profile: SearchFilters) => tabFilters(tab, profile), [tab]);

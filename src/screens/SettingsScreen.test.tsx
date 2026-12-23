@@ -43,7 +43,10 @@ jest.mock('../context/AuthContext', () => ({
   }),
 }));
 const mockReset = jest.fn();
-jest.mock('../context/UserContext', () => ({ useUser: () => ({ resetUserData: mockReset, subscribedStores: ['AmericanEagle', 'Gap'] }) }));
+jest.mock('../context/UserContext', () => ({
+  useUserActions: () => ({ resetUserData: mockReset }),
+  useSubscribedStores: () => ['AmericanEagle', 'Gap'],
+}));
 jest.mock('react-native-toast-message', () => ({ __esModule: true, default: { show: jest.fn() } }));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
