@@ -1,9 +1,10 @@
 import React from "react";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import SearchScreen from "./SearchScreen";
 import { Providers } from "../testUtils";
 import { supabase } from "../lib/supabase";
+import { SEARCH_PAGE_SIZE } from "../utils/searchFilters";
 
 let mockParams: { tag?: string } | undefined;
 const mockSetParams = jest.fn((next: { tag?: string }) => {
@@ -272,5 +273,45 @@ describe("SearchScreen opened from a tag", () => {
     mockParams = { tag: "Dresses" };
     await view.rerender(<SearchScreen />);
     expect(await screen.findByDisplayValue("dresses")).toBeTruthy();
+  });
+});
+
+describe("SearchScreen discovery loading", () => {
+  // A search page asks for 40 products; the discovery load asks each store for its share of 150.
+  const discoveryCalls = () => productCalls().filter(c => c[1].page_size !== SEARCH_PAGE_SIZE);
+  const storedUser = (subscribedStores: string[]) =>
+    AsyncStorage.setItem("@mall_e_user_data", JSON.stringify({ subscribedStores, favorites: [], lists: [], favoritesNewestFirst: true }));
+
+  beforeEach(() => {
+    (supabase.from as jest.Mock).mockImplementation(() => ({
+      select: () => Promise.resolve({ data: [{ name: "Zara" }, { name: "Gap" }], error: null }),
+    }));
+  });
+
+  it("sends no discovery request with a followed store, then loads with a skeleton when the filters are cleared", async () => {
+    await storedUser(["Zara"]);
+    await render(<SearchScreen />, { wrapper: Providers });
+    await screen.findByText("Item 1");
+    expect(discoveryCalls()).toHaveLength(0);
+
+    let answer: () => void = () => {};
+    const held = new Promise<void>(resolve => { answer = resolve; });
+    rpc.mockImplementation((name: string) =>
+      name === "search_catalog" ? held.then(() => ({ data: products, error: null })) : Promise.resolve({ data: [], error: null })
+    );
+    await fireEvent.press(screen.getByLabelText("Clear all filters"));
+    expect((await screen.findAllByTestId("discovery-skeleton")).length).toBeGreaterThan(0);
+    await waitFor(() => expect(discoveryCalls()).toHaveLength(2));
+    expect(discoveryCalls().map(c => c[1].page_size)).toEqual([75, 75]);
+    await act(async () => answer());
+    await waitFor(() => expect(screen.queryAllByTestId("discovery-skeleton")).toHaveLength(0));
+  });
+
+  it("sends no discovery request when opened from a tag by a user who follows nothing", async () => {
+    await storedUser([]);
+    mockParams = { tag: "Womens" };
+    await render(<SearchScreen />, { wrapper: Providers });
+    await waitFor(() => expect(lastArgs()).toMatchObject({ gender: "womens" }));
+    expect(discoveryCalls()).toHaveLength(0);
   });
 });

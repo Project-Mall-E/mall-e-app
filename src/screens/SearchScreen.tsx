@@ -86,7 +86,6 @@ const SearchStores = memo(function SearchStores({
 const SearchScreen = () => {
   const navigation = useNavigation<NavigationProp>();
   const { subscribedStores, toggleStoreSubscription } = useUser();
-  const { products, loading, refreshProducts } = useProducts();
   const {
     stores: allStores,
     loading: storesLoading,
@@ -128,6 +127,13 @@ const SearchScreen = () => {
 
   const filtersActive = hasActiveFilters(filters);
   const hasQueryText = searchQuery.trim() !== '';
+  const queryActive = hasQueryText || filtersActive;
+  // The discovery rows show only without words and filters, so their products load only then.
+  // A tag still in the route params is about to become a query or a filter.
+  const { products, loading, refreshProducts } = useProducts({
+    enabled: !queryActive && !tag,
+    stores: storesLoading ? null : allStores,
+  });
   // With filters but no words, only products can match, so the All/Stores/Products switch does not apply.
   const effectiveFilter: FilterType = hasQueryText ? activeFilter : 'products';
 
@@ -199,8 +205,6 @@ const SearchScreen = () => {
     productSearchFailed,
     showStores,
   ]);
-
-  const queryActive = hasQueryText || filtersActive;
 
   const listHeader = useMemo(() => {
     if (effectiveFilter !== 'all') return null;

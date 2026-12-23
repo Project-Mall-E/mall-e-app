@@ -1,148 +1,52 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Product } from '../types';
-import { supabase } from '../lib/supabase';
-import { spreadByStore } from '../utils/discoveryFeed';
-import { normalizeProduct, ProductRow } from '../utils/normalizeProduct';
+import { appendSpread, fetchStoreBatch, startStores } from '../lib/storeFeed';
+import { buildFilterArgs, EMPTY_FILTERS } from '../utils/searchFilters';
 
-/** Rows per request. Below the 1,000-row cap that the Supabase free plan puts on every request. */
-export const FEED_PAGE_SIZE = 500;
+/** Most products one load asks for, shared between the stores. Enough to fill the three discovery rows. */
+export const DISCOVERY_POOL_SIZE = 150;
 
-export const useProducts = () => {
+const BROWSE_ARGS = buildFilterArgs('', EMPTY_FILTERS);
+
+type Options = {
+  /** False sends no request. The first time it is true the products load, and they are kept after that. */
+  enabled: boolean;
+  /** Store names to mix. `null` while the list is still loading; empty asks all stores together. */
+  stores: string[] | null;
+};
+
+/** The newest products of every store, for the discovery rows on Search. */
+export const useProducts = ({ enabled, stores }: Options) => {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [hasMore, setHasMore] = useState(false);
-  const nextOffsetRef = useRef(0);
-  const busyRef = useRef(false);
-  /** Bumped by a refresh so a page that was still in flight is dropped. */
+  /** True once a load has started and not failed, so coming back to the rows does not ask again. */
+  const requestedRef = useRef(false);
+  /** Bumped by every load so an older one still in flight is dropped. */
   const generationRef = useRef(0);
 
-  const fetchPage = useCallback(async (offset: number) => {
-    const { data, error } = await supabase
-      .from('products_with_tags')
-      .select(
-        'store,item_name,item_image_link,item_image_links,item_link,price_text,price,original_price,item_descriptions,tags'
-      )
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: false })
-      .range(offset, offset + FEED_PAGE_SIZE - 1);
-    if (error) throw error;
-    const rows = (data as ProductRow[] | null) ?? [];
-    const page = rows.map(normalizeProduct).filter((product): product is Product => product !== null);
-    return { page, fetched: rows.length };
+  const load = useCallback(async (storeNames: string[]) => {
+    const generation = ++generationRef.current;
+    requestedRef.current = true;
+    const targets = startStores(storeNames);
+    // At least one row per store; the server caps a single request on its own.
+    const pageSize = Math.max(1, Math.floor(DISCOVERY_POOL_SIZE / targets.length));
+    const batch = await fetchStoreBatch(targets, BROWSE_ARGS, pageSize);
+    if (generation !== generationRef.current) return;
+    // With no answer at all, the next visit to the rows tries again.
+    if (batch.noAnswer) requestedRef.current = false;
+    setProducts(appendSpread([], batch.products));
+    setLoading(false);
   }, []);
 
-  const loadProducts = useCallback(
-    async (isRefresh = false) => {
-      const generation = ++generationRef.current;
-      busyRef.current = true;
-      setLoadingMore(false);
-      if (isRefresh) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
-      }
-
-      try {
-        const { page, fetched } = await fetchPage(0);
-        if (generation !== generationRef.current) return;
-        nextOffsetRef.current = fetched;
-        setHasMore(fetched === FEED_PAGE_SIZE);
-        setProducts(spreadByStore(page));
-      } catch (error) {
-        if (generation !== generationRef.current) return;
-        console.error('Error loading products:', error);
-        nextOffsetRef.current = 0;
-        setHasMore(false);
-        setProducts([]);
-      } finally {
-        if (generation === generationRef.current) {
-          busyRef.current = false;
-          setLoading(false);
-          setRefreshing(false);
-        }
-      }
-    },
-    [fetchPage]
-  );
-
-  /** Appends the next page. The spread applies to the new page only, so rows already on screen do not move. */
-  const loadMore = useCallback(async () => {
-    if (busyRef.current || !hasMore) return;
-    const generation = generationRef.current;
-    busyRef.current = true;
-    setLoadingMore(true);
-    try {
-      const { page, fetched } = await fetchPage(nextOffsetRef.current);
-      if (generation !== generationRef.current) return;
-      nextOffsetRef.current += fetched;
-      setHasMore(fetched === FEED_PAGE_SIZE);
-      setProducts(prev => {
-        const seen = new Set(prev.map(p => p.item_link));
-        const fresh = page.filter(p => !seen.has(p.item_link));
-        // Count the run that already ends the list so the join obeys the run limit.
-        const lastStore = prev.length ? prev[prev.length - 1].store : null;
-        let lastStoreRun = 0;
-        for (let i = prev.length - 1; i >= 0 && prev[i].store === lastStore; i--) lastStoreRun++;
-        return [...prev, ...spreadByStore(fresh, { lastStore, lastStoreRun })];
-      });
-    } catch (error) {
-      if (generation !== generationRef.current) return;
-      console.error('Error loading more products:', error);
-      setHasMore(false);
-    } finally {
-      if (generation === generationRef.current) {
-        busyRef.current = false;
-        setLoadingMore(false);
-      }
-    }
-  }, [fetchPage, hasMore]);
-
   useEffect(() => {
-    loadProducts();
-  }, [loadProducts]);
+    if (!enabled || stores === null || requestedRef.current) return;
+    setLoading(true);
+    void load(stores);
+  }, [enabled, stores, load]);
 
-  const refreshProducts = async () => {
-    await loadProducts(true);
-  };
+  const refreshProducts = useCallback(async () => {
+    if (stores !== null) await load(stores);
+  }, [stores, load]);
 
-  const getProductsByStore = (storeNames: string[]) => {
-    return products.filter(p => storeNames.includes(p.store));
-  };
-
-  const getProductsNotInStores = (storeNames: string[]) => {
-    return products.filter(p => !storeNames.includes(p.store));
-  };
-
-  const getAllStores = () => {
-    return Array.from(new Set(products.map(p => p.store)));
-  };
-
-  const searchProducts = (query: string) => {
-    const lowerQuery = query.toLowerCase();
-    return products.filter(p => {
-      const descBlob = (p.item_descriptions ?? []).join(' ').toLowerCase();
-      return (
-        p.item_name.toLowerCase().includes(lowerQuery) ||
-        p.store.toLowerCase().includes(lowerQuery) ||
-        descBlob.includes(lowerQuery) ||
-        p.tags.some(tag => tag.toLowerCase().includes(lowerQuery))
-      );
-    });
-  };
-
-  return {
-    products,
-    loading,
-    refreshing,
-    loadingMore,
-    hasMore,
-    loadMore,
-    refreshProducts,
-    getProductsByStore,
-    getProductsNotInStores,
-    getAllStores,
-    searchProducts,
-  };
+  return { products, loading, refreshProducts };
 };

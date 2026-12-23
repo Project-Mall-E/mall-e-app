@@ -381,7 +381,7 @@ npx expo start --clear
 **Fix:**
 - Confirm you are signed in (product reads require `authenticated` in Supabase RLS).
 - Verify `.env` has valid `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
-- Verify your Supabase tables/views (`products`, `products_with_tags`) contain rows.
+- Verify your Supabase `products` and `stores` tables contain rows.
 - Restart Metro after any `.env` changes: `npm start -- --clear`.
 
 ### Search tab shows no product hits (RPC missing)
