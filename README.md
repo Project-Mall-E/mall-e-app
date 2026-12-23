@@ -95,7 +95,7 @@ These settings live only in the Supabase dashboard (**Authentication**). The app
 | Sign-up and email link requests | 30 per 5 minutes for each IP address | Supabase default. |
 | Sign-in and token refresh requests | 150 per 5 minutes for each IP address | Supabase default. |
 | Link and code verification requests | 30 per 5 minutes for each IP address | Supabase default. |
-| Emails sent | Built-in service: a very low hourly limit for the whole project | Enough for development only. Set up custom SMTP, then set a limit that fits the expected sign-ups, before a public release. |
+| Emails sent | Built-in service: a very low hourly limit for the whole project | It delivers only to members of the Supabase organization, so it is for development only. Set up custom SMTP, then set a limit that fits the expected sign-ups, before a public release. |
 | CAPTCHA | Off | The app cannot show one yet. If you turn it on first, sign-up, sign-in, password change and account deletion stop. Add app support first. Review this before a public release. |
 
 Older passwords of 6 or 7 characters still work: Supabase signs the user in and adds a weak-password notice, so the sign-in screen accepts 6 characters or more.
