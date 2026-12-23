@@ -54,6 +54,8 @@ const TabNavigator = () => {
         tabBarActiveTintColor: colors.text,
         tabBarInactiveTintColor: colors.tabInactive,
         headerShown: false,
+        // A tab out of sight does no drawing work. It catches up when the user returns to it.
+        freezeOnBlur: true,
         tabBarStyle: {
           borderTopWidth: StyleSheet.hairlineWidth,
           borderTopColor: colors.border,

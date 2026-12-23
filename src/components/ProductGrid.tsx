@@ -18,6 +18,7 @@ import { Product } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { GRID_CONTENT_TOP_GAP, getProductCardWidth } from './productCardLayout';
 import { FEED } from './feedLayout';
+import { LIST_WINDOW } from './listWindow';
 
 const AnimatedProductFlatList = Animated.createAnimatedComponent(FlatList<Product>);
 const AnimatedFlatList = Animated.createAnimatedComponent(FlatList<number>);
@@ -244,6 +245,7 @@ const ProductGrid: React.FC<ProductGridProps> = ({
   return (
     <AnimatedProductFlatList
       style={s.list}
+      {...LIST_WINDOW}
       data={products}
       renderItem={renderProductItem}
       keyExtractor={keyExtractor}
