@@ -251,6 +251,8 @@ NODE_ENV=production ./android/gradlew -p android assembleRelease
 adb install -r android/app/build/outputs/apk/release/app-release.apk
 ```
 
+If `adb install` fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, the device has a copy signed with a different key, such as a debug build. Run `adb uninstall com.celestialdragonfly.malle`, then install again. Uninstalling erases the app's data on that device. The same applies when you go from a release build back to a debug build.
+
 
 #### Option D: Physical device (iPhone or Android)
 
