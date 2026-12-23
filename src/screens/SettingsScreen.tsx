@@ -21,9 +21,13 @@ import ShoppingProfileModal, {
 import { useShoppingProfile } from "../hooks/useShoppingProfile";
 import { profileRowValues } from "../utils/profileOptions";
 import ChangePasswordModal from "../components/ChangePasswordModal";
+import DeleteAccountModal from "../components/DeleteAccountModal";
 import ThemePickerModal, { THEME_LABELS } from "../components/ThemePickerModal";
 import { SUPPORT_EMAIL, TERMS_URL, PRIVACY_URL } from "../config/appLinks";
-import { requestAccountDeletion } from "../lib/accountDeletion";
+import {
+  requestAccountDeletion,
+  type PasswordProof,
+} from "../lib/accountDeletion";
 
 function showError(title: string, message: string) {
   Toast.show({
@@ -64,6 +68,7 @@ export default function SettingsScreen() {
   const lastField = useRef<ProfileField>("name");
   if (editField) lastField.current = editField;
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const { confirm, dialog } = useConfirm();
@@ -90,13 +95,13 @@ export default function SettingsScreen() {
       onConfirm: logOut,
     });
 
-  const deleteAccount = async () => {
+  /** Returns the reason when nothing was deleted, else signs out and returns null. */
+  const deleteAccount = async (proof?: PasswordProof): Promise<string | null> => {
     setBusy(true);
-    const { error } = await requestAccountDeletion();
+    const { error } = await requestAccountDeletion(proof);
     if (error) {
       setBusy(false);
-      showError("Could not delete account", error);
-      return;
+      return error;
     }
     resetUserData();
     try {
@@ -111,6 +116,12 @@ export default function SettingsScreen() {
     } finally {
       setBusy(false);
     }
+    return null;
+  };
+
+  const deleteWithoutPassword = async () => {
+    const error = await deleteAccount();
+    if (error) showError("Could not delete account", error);
   };
 
   const confirmDelete = () =>
@@ -118,13 +129,18 @@ export default function SettingsScreen() {
       title: "Delete account",
       message: "This permanently deletes your account and all of your data.",
       confirmText: "Continue",
-      onConfirm: () =>
+      onConfirm: () => {
+        if (hasPassword(user?.identities)) {
+          setDeleteOpen(true);
+          return;
+        }
         confirm({
           title: "Are you absolutely sure?",
           message: "This cannot be undone.",
           confirmText: "Delete my account",
-          onConfirm: deleteAccount,
-        }),
+          onConfirm: deleteWithoutPassword,
+        });
+      },
     });
 
   const fullName = [profile?.first_name, profile?.last_name]
@@ -272,7 +288,15 @@ export default function SettingsScreen() {
       />
       <ChangePasswordModal
         visible={passwordOpen}
+        email={user?.email ?? ""}
         onClose={() => setPasswordOpen(false)}
+      />
+      <DeleteAccountModal
+        visible={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        onDelete={(password) =>
+          deleteAccount({ email: user?.email ?? "", password })
+        }
       />
       <ThemePickerModal
         visible={themeOpen}

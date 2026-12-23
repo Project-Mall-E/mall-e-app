@@ -1,5 +1,6 @@
 import React from 'react';
 import { Linking } from 'react-native';
+import Toast from 'react-native-toast-message';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react-native';
 import SettingsScreen from './SettingsScreen';
 import { ThemeProvider } from '../context/ThemeContext';
@@ -48,7 +49,12 @@ jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-const auth = supabase.auth as unknown as { updateUser: jest.Mock };
+const mockVerify = jest.fn();
+jest.mock('../lib/verifyPassword', () => ({
+  verifyPassword: (email: string, password: string) => mockVerify(email, password),
+}));
+
+const auth = supabase.auth as unknown as { updateUser: jest.Mock; signOut: jest.Mock };
 const fns = () => (supabase as unknown as { functions: { invoke: jest.Mock } }).functions;
 
 beforeEach(() => {
@@ -57,7 +63,9 @@ beforeEach(() => {
   mockIdentities = [{ provider: 'email' }];
   mockProfile = { username: 'sam_shops', first_name: 'Sam', last_name: 'Lee' };
   mockRefresh.mockResolvedValue(undefined);
+  mockVerify.mockResolvedValue(null);
   auth.updateUser = jest.fn().mockResolvedValue({ error: null });
+  auth.signOut = jest.fn().mockResolvedValue({ error: null });
   (supabase as unknown as { functions: unknown }).functions = { invoke: jest.fn().mockResolvedValue({ error: null }) };
 });
 
@@ -91,6 +99,7 @@ describe('SettingsScreen', () => {
   it.each([
     ['Name, Sam Lee', 'First name'],
     ['Change password', 'New password'],
+    ['Change password', 'Current password'],
   ])('lets the %s dialog buttons take the first press with the keyboard open', async (row, field) => {
     await renderScreen();
     await act(async () => {
@@ -367,33 +376,66 @@ describe('SettingsScreen', () => {
     expect(screen.getByLabelText('Theme, Dark')).toBeTruthy();
   });
 
-  it('rejects mismatched passwords without calling Supabase', async () => {
+  const fillPasswords = async (current: string, next = 'valid-password-1', again = next) => {
     await renderScreen();
     await fireEvent.press(screen.getByLabelText('Change password'));
-    await fireEvent.changeText(screen.getByLabelText('New password'), 'valid-password-1');
-    await fireEvent.changeText(screen.getByLabelText('Confirm new password'), 'valid-password-2');
+    await fireEvent.changeText(screen.getByLabelText('Current password'), current);
+    await fireEvent.changeText(screen.getByLabelText('New password'), next);
+    await fireEvent.changeText(screen.getByLabelText('Confirm new password'), again);
     await fireEvent.press(screen.getByLabelText('Update password'));
+  };
+
+  it('rejects mismatched passwords without calling Supabase', async () => {
+    await fillPasswords('old-password-9', 'valid-password-1', 'valid-password-2');
     expect(screen.getByText('The two passwords do not match.')).toBeTruthy();
+    expect(mockVerify).not.toHaveBeenCalled();
     expect(auth.updateUser).not.toHaveBeenCalled();
   });
 
-  it('changes the password with updateUser', async () => {
-    await renderScreen();
+  it('asks for the current password when it is empty', async () => {
+    await fillPasswords('');
+    expect(screen.getByText('Enter your current password.')).toBeTruthy();
+    expect(mockVerify).not.toHaveBeenCalled();
+    expect(auth.updateUser).not.toHaveBeenCalled();
+  });
+
+  it('changes nothing when the current password is wrong', async () => {
+    mockVerify.mockResolvedValue('The current password is wrong.');
+    await fillPasswords('wrong-password-7');
+    await waitFor(() => expect(screen.getByText('The current password is wrong.')).toBeTruthy());
+    expect(mockVerify).toHaveBeenCalledWith('shopper@example.test', 'wrong-password-7');
+    expect(auth.updateUser).not.toHaveBeenCalled();
+    expect(auth.signOut).not.toHaveBeenCalled();
+  });
+
+  it('sends both passwords, signs out the other sessions and empties the dialog', async () => {
+    await fillPasswords('old-password-9');
+    await waitFor(() => expect(auth.signOut).toHaveBeenCalledWith({ scope: 'others' }));
+    expect(auth.updateUser).toHaveBeenCalledWith({
+      password: 'valid-password-1',
+      current_password: 'old-password-9',
+    });
+    await waitFor(() => expect(screen.queryByLabelText('Current password')).toBeNull());
     await fireEvent.press(screen.getByLabelText('Change password'));
-    await fireEvent.changeText(screen.getByLabelText('New password'), 'valid-password-1');
-    await fireEvent.changeText(screen.getByLabelText('Confirm new password'), 'valid-password-1');
-    await fireEvent.press(screen.getByLabelText('Update password'));
-    await waitFor(() => expect(auth.updateUser).toHaveBeenCalledWith({ password: 'valid-password-1' }));
+    expect(screen.getByLabelText('Current password').props.value).toBe('');
+    expect(screen.getByLabelText('New password').props.value).toBe('');
+  });
+
+  it('says so when the other sessions could not be signed out', async () => {
+    auth.signOut.mockResolvedValue({ error: { message: 'offline' } });
+    await fillPasswords('old-password-9');
+    await waitFor(() =>
+      expect(Toast.show).toHaveBeenCalledWith(
+        expect.objectContaining({ text2: 'Your other devices could not be signed out.' }),
+      ),
+    );
   });
 
   it('shows the server error when the password change fails', async () => {
     auth.updateUser.mockResolvedValue({ error: { message: 'Weak password from server' } });
-    await renderScreen();
-    await fireEvent.press(screen.getByLabelText('Change password'));
-    await fireEvent.changeText(screen.getByLabelText('New password'), 'valid-password-1');
-    await fireEvent.changeText(screen.getByLabelText('Confirm new password'), 'valid-password-1');
-    await fireEvent.press(screen.getByLabelText('Update password'));
+    await fillPasswords('old-password-9');
     await waitFor(() => expect(screen.getByText('Weak password from server')).toBeTruthy());
+    expect(auth.signOut).not.toHaveBeenCalled();
   });
 
   it('logs out only after confirmation', async () => {
@@ -413,21 +455,61 @@ describe('SettingsScreen', () => {
     expect(fns().invoke).not.toHaveBeenCalled();
   });
 
-  it('deletes the account after two confirmations, then signs out', async () => {
+  const openDeletePassword = async () => {
     await renderScreen();
     await fireEvent.press(screen.getByLabelText('Delete account'));
     await answer('Continue');
+  };
+  const submitDelete = async (password: string) => {
+    await fireEvent.changeText(screen.getByLabelText('Current password'), password);
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText('Delete my account'));
+    });
+  };
+
+  it('deletes the account with the current password, then signs out', async () => {
+    await openDeletePassword();
     expect(fns().invoke).not.toHaveBeenCalled();
-    await answer('Delete my account');
-    expect(fns().invoke).toHaveBeenCalledWith(
-      'delete-account',
-      { method: 'POST' },
-    );
+    await submitDelete('old-password-9');
+    expect(mockVerify).toHaveBeenCalledWith('shopper@example.test', 'old-password-9');
+    expect(fns().invoke).toHaveBeenCalledWith('delete-account', {
+      method: 'POST',
+      body: { current_password: 'old-password-9' },
+    });
     expect(mockSignOut).toHaveBeenCalledTimes(1);
     expect(mockReset).toHaveBeenCalledTimes(1);
   });
 
+  it('cannot delete with an empty password', async () => {
+    await openDeletePassword();
+    expect(screen.getByLabelText('Delete my account')).toBeDisabled();
+    await fireEvent.press(screen.getByLabelText('Delete my account'));
+    expect(mockVerify).not.toHaveBeenCalled();
+    expect(fns().invoke).not.toHaveBeenCalled();
+  });
+
+  it('deletes nothing when the password is wrong', async () => {
+    mockVerify.mockResolvedValue('The current password is wrong.');
+    await openDeletePassword();
+    await submitDelete('wrong-password-7');
+    expect(screen.getByText('The current password is wrong.')).toBeTruthy();
+    expect(fns().invoke).not.toHaveBeenCalled();
+    expect(mockSignOut).not.toHaveBeenCalled();
+    expect(mockReset).not.toHaveBeenCalled();
+  });
+
+  it('keeps the two confirmations for an account with no password', async () => {
+    mockIdentities = [{ provider: 'google' }];
+    await openDeletePassword();
+    expect(screen.queryByLabelText('Current password')).toBeNull();
+    await answer('Delete my account');
+    expect(mockVerify).not.toHaveBeenCalled();
+    expect(fns().invoke).toHaveBeenCalledWith('delete-account', { method: 'POST' });
+    expect(mockSignOut).toHaveBeenCalledTimes(1);
+  });
+
   it('ignores a double tap that lands on the second delete confirmation', async () => {
+    mockIdentities = [{ provider: 'google' }];
     await renderScreen();
     await fireEvent.press(screen.getByLabelText('Delete account'));
     await answer('Continue');
@@ -437,14 +519,13 @@ describe('SettingsScreen', () => {
     expect(screen.getByText('This cannot be undone.')).toBeTruthy();
   });
 
-  it('does not sign out when deletion fails', async () => {
+  it('does not sign out when deletion fails, and shows why in the dialog', async () => {
     (supabase as unknown as { functions: unknown }).functions = {
       invoke: jest.fn().mockResolvedValue({ error: { message: 'boom' } }),
     };
-    await renderScreen();
-    await fireEvent.press(screen.getByLabelText('Delete account'));
-    await answer('Continue');
-    await answer('Delete my account');
+    await openDeletePassword();
+    await submitDelete('old-password-9');
+    expect(screen.getByText('boom')).toBeTruthy();
     expect(mockSignOut).not.toHaveBeenCalled();
     expect(mockReset).not.toHaveBeenCalled();
   });

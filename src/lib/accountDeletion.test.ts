@@ -1,5 +1,8 @@
-import { requestAccountDeletion } from './accountDeletion';
+import { changePassword, requestAccountDeletion } from './accountDeletion';
 import { supabase } from './supabase';
+
+const mockVerify = jest.fn();
+jest.mock('./verifyPassword', () => ({ verifyPassword: (...args: unknown[]) => mockVerify(...args) }));
 
 const invoke = jest.fn();
 (supabase as unknown as { functions: { invoke: jest.Mock } }).functions = { invoke };
@@ -35,5 +38,41 @@ describe('requestAccountDeletion', () => {
   it('returns the thrown message when invoke rejects', async () => {
     invoke.mockRejectedValue(new Error('Network request failed'));
     expect(await requestAccountDeletion()).toEqual({ error: 'Network request failed' });
+  });
+});
+
+describe('with a password to prove', () => {
+  const proof = { email: 'shopper@example.test', password: 'old-password-9' };
+  const auth = supabase.auth as unknown as { updateUser: jest.Mock; signOut: jest.Mock };
+
+  beforeEach(() => {
+    invoke.mockReset().mockResolvedValue({ error: null });
+    mockVerify.mockReset().mockResolvedValue(null);
+    auth.updateUser = jest.fn().mockResolvedValue({ error: null });
+    auth.signOut = jest.fn().mockResolvedValue({ error: null });
+  });
+
+  it('does not call the function when the check fails', async () => {
+    mockVerify.mockResolvedValue('Could not check your password. Check your connection and try again.');
+    expect(await requestAccountDeletion(proof)).toEqual({
+      error: 'Could not check your password. Check your connection and try again.',
+    });
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it('reports a change with no network and keeps the other sessions', async () => {
+    auth.updateUser.mockRejectedValue(new Error('Network request failed'));
+    expect(await changePassword(proof.email, proof.password, 'new-password-1')).toEqual({
+      error: 'Network request failed',
+    });
+    expect(auth.signOut).not.toHaveBeenCalled();
+  });
+
+  it('keeps the change when signing out the others throws', async () => {
+    auth.signOut.mockRejectedValue(new Error('offline'));
+    expect(await changePassword(proof.email, proof.password, 'new-password-1')).toEqual({
+      error: null,
+      othersSignedOut: false,
+    });
   });
 });
