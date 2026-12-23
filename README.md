@@ -80,6 +80,40 @@ The app uses **Supabase** for authentication (email/password) and for storing us
 
 Supabase dashboard setup (Auth providers, redirect URLs, `profiles` table, RLS, trigger) is required for this to work; see the project’s Supabase auth flow plan for the full phased setup.
 
+### Supabase Auth settings
+
+These settings live only in the Supabase dashboard (**Authentication**). The app's own checks do not protect the API, so the hosted project must have these values. If you change one, update this table.
+
+| Setting | Value | Why |
+|---------|-------|-----|
+| Minimum password length | 8 | Same as `MIN_PASSWORD_LENGTH` in `src/lib/passwordValidation.ts`. |
+| Leaked password protection | On (Pro plan and above) | Rejects passwords that are known from data breaches. |
+| Confirm email | On | A new account must prove that it owns the address. |
+| Anonymous sign-ins | Off | The app does not use them. |
+| Site URL | `com.celestialdragonfly.malle://auth/callback` | Where a link goes when the requested address is not allowed. |
+| Redirect URLs | `com.celestialdragonfly.malle://auth/callback` only, no wildcard | The app always asks for this address, so development builds need no other entry. |
+| Sign-up and email link requests | 30 per 5 minutes for each IP address | Supabase default. |
+| Sign-in and token refresh requests | 150 per 5 minutes for each IP address | Supabase default. |
+| Link and code verification requests | 30 per 5 minutes for each IP address | Supabase default. |
+| Emails sent | Built-in service: a very low hourly limit for the whole project | Enough for development only. Set up custom SMTP, then set a limit that fits the expected sign-ups, before a public release. |
+| CAPTCHA | Off | The app cannot show one yet. If you turn it on first, sign-up, sign-in, password change and account deletion stop. Add app support first. Review this before a public release. |
+
+Older passwords of 6 or 7 characters still work: Supabase signs the user in and adds a weak-password notice, so the sign-in screen accepts 6 characters or more.
+
+To check the values from outside the dashboard, set `URL` and `KEY` to your project URL and publishable key:
+
+```bash
+# Password length. A 1-character password can never create an account. Expect "at least 8 characters".
+curl -s "$URL/auth/v1/signup" -H "apikey: $KEY" -H 'Content-Type: application/json' \
+  -d '{"email":"probe@example.com","password":"a"}'
+
+# Redirect list. The token is invalid on purpose. The printed address must be the Site URL,
+# not the address that you asked for.
+curl -s -o /dev/null -w '%{redirect_url}\n' -G "$URL/auth/v1/verify" -H "apikey: $KEY" \
+  --data-urlencode "token=invalid" --data-urlencode "type=signup" \
+  --data-urlencode "redirect_to=com.celestialdragonfly.malle://other/path"
+```
+
 ## Project Structure
 ```markdown
 mall-e-app/
