@@ -2,7 +2,9 @@ import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import StoresScreen from './StoresScreen';
-import { Providers } from '../testUtils';
+import { markBadgeSeen } from '../hooks/useNewStores';
+import { seenStoresKey } from '../lib/seenStoresKey';
+import { Providers, TEST_USER_ID } from '../testUtils';
 
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
@@ -104,5 +106,21 @@ describe('StoresScreen', () => {
     await renderScreen();
     await fireEvent.press(screen.getByText('Retry'));
     expect(refetch).toHaveBeenCalled();
+  });
+
+  it('labels a new store after the badges are gone, and not on the next visit', async () => {
+    await AsyncStorage.setItem(seenStoresKey(TEST_USER_ID), JSON.stringify({ badge: ['Nike'], label: ['Nike'] }));
+    mockUseStores.mockReturnValue(ready(['Nike', 'Zara']));
+    await renderScreen();
+    await act(async () => markBadgeSeen());
+    expect(screen.getAllByText('New', { includeHiddenElements: true })).toHaveLength(1);
+    expect(screen.getByLabelText('Zara, New')).toBeTruthy();
+    expect(screen.queryByLabelText('Nike, New')).toBeNull();
+
+    await screen.unmount();
+    await render(<StoresScreen />, { wrapper: Providers });
+    await act(async () => {});
+    expect(screen.getByText('Zara')).toBeTruthy();
+    expect(screen.queryByText('New', { includeHiddenElements: true })).toBeNull();
   });
 });

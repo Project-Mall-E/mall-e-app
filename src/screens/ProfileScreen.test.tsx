@@ -8,6 +8,7 @@ import { Providers, scrollViewsAbove } from '../testUtils';
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn() }),
   useFocusEffect: () => {},
+  useIsFocused: () => true,
 }));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: React.ReactNode }) => children,

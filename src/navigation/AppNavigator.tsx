@@ -1,6 +1,6 @@
 // src/navigation/AppNavigator.tsx
 import React from 'react';
-import { Platform, StyleSheet, useWindowDimensions } from 'react-native';
+import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { fontStyle } from '../theme/typography';
 import { LogoArtwork } from '../components/Logo';
+import { useNewStores } from '../hooks/useNewStores';
 import { tabBarHeight } from './tabBarHeight';
 import HomeScreen from '../screens/HomeScreen';
 import ExploreScreen from '../screens/ExploreScreen';
@@ -43,14 +44,27 @@ const TabNavigator = () => {
   const { fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const height = tabBarHeight(fontScale, insets.bottom, Platform.OS);
+  // Loads the store list with the tabs, so the badge does not wait for a store screen.
+  const { hasNewStores } = useNewStores();
 
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
         // The navigator's active tint also colors the label, which stays in the text color,
         // so the selected icon takes the brand color here.
-        tabBarIcon: ({ focused, color, size }) =>
-          getTabBarIcon(route.name, focused, focused ? colors.tabActive : color, size),
+        tabBarIcon: ({ focused, color, size }) => {
+          const icon = getTabBarIcon(route.name, focused, focused ? colors.tabActive : color, size);
+          if (route.name !== 'Profile' || !hasNewStores) return icon;
+          return (
+            <View>
+              {icon}
+              <View
+                testID="profile-tab-icon-badge"
+                style={[styles.badge, { backgroundColor: colors.tabActive, borderColor: colors.tabBar }]}
+              />
+            </View>
+          );
+        },
         tabBarActiveTintColor: colors.text,
         tabBarInactiveTintColor: colors.tabInactive,
         headerShown: false,
@@ -75,10 +89,19 @@ const TabNavigator = () => {
       <Tab.Screen name="Home"       component={HomeScreen} />
       <Tab.Screen name="Explore"    component={ExploreScreen} />
       <Tab.Screen name="Search"     component={SearchScreen} />
-      <Tab.Screen name="Profile"    component={ProfileScreen} />
+      <Tab.Screen
+        name="Profile"
+        component={ProfileScreen}
+        options={{ tabBarAccessibilityLabel: hasNewStores ? 'Profile, new stores' : undefined }}
+      />
     </Tab.Navigator>
   );
 };
+
+const styles = StyleSheet.create({
+  // The border keeps the dot apart from the icon under it.
+  badge: { position: 'absolute', top: -2, right: -4, width: 10, height: 10, borderRadius: 5, borderWidth: 1.5 },
+});
 
 const AppNavigator = () => {
   const { colors } = useTheme();

@@ -12,11 +12,14 @@ import React, {
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Product, List, UserData } from '../types';
+import { seenStoresKey } from '../lib/seenStoresKey';
 
 export type AccountDataStatus = 'loading' | 'ready' | 'error';
 
 /** The saved items of the signed-in account. Empty until they are loaded. */
 interface UserValues {
+  /** The signed-in account, or `null` when signed out. */
+  accountId: string | null;
   /** `ready` once the signed-in account's saved items are loaded (or when signed out). */
   accountDataStatus: AccountDataStatus;
   subscribedStores: string[];
@@ -44,7 +47,8 @@ interface UserActions {
   resetUserData: () => void;
 }
 
-interface UserContextType extends Omit<UserValues, 'favoriteLinks' | 'followingIds'>, UserActions {
+interface UserContextType
+  extends Omit<UserValues, 'accountId' | 'favoriteLinks' | 'followingIds'>, UserActions {
   currentUserId: string | null;
   isFavorite: (product: Product) => boolean;
   isFollowing: (userId: string) => boolean;
@@ -180,6 +184,7 @@ export const UserProvider = ({ userId, children }: UserProviderProps) => {
   );
   const values = useMemo<UserValues>(
     () => ({
+      accountId: userId,
       accountDataStatus,
       subscribedStores: shown.subscribedStores,
       favorites: shown.favorites,
@@ -187,7 +192,7 @@ export const UserProvider = ({ userId, children }: UserProviderProps) => {
       lists: shown.lists,
       followingIds: shown.followingIds,
     }),
-    [accountDataStatus, shown, favoriteLinks]
+    [userId, accountDataStatus, shown, favoriteLinks]
   );
 
   // Set while drawing, so a component that mounts in the same pass reads the new values.
@@ -286,6 +291,9 @@ export const UserProvider = ({ userId, children }: UserProviderProps) => {
       resetUserData: () => {
         loadSeq.current++;
         if (userId === null) return;
+        AsyncStorage.removeItem(seenStoresKey(userId)).catch((error) => {
+          console.error('Error removing seen stores:', error);
+        });
         removeSharedData(userId).catch((error) => {
           console.error('Error removing shared user data:', error);
         });

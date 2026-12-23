@@ -18,7 +18,7 @@ import Toast from 'react-native-toast-message';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ScreenHeader from '../navigation/ScreenHeader';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../types';
 import { useAuth } from '../context/AuthContext';
@@ -32,6 +32,7 @@ import { withTimeout } from '../lib/withTimeout';
 import ProfileSavedSection, { ProfileSavedContentTab } from '../components/ProfileSavedSection';
 import ProfileStoresSection from '../components/ProfileStoresSection';
 import UnderlineTabs from '../components/UnderlineTabs';
+import { markBadgeSeen, useNewStores } from '../hooks/useNewStores';
 
 type ProfileTab = ProfileSavedContentTab | 'stores';
 const TABS = [
@@ -69,6 +70,17 @@ export default function ProfileScreen() {
   const [firstName, setFirstName] = useState(profile?.first_name ?? '');
   const [lastName, setLastName] = useState(profile?.last_name ?? '');
   const [avatarUploading, setAvatarUploading] = useState(false);
+
+  const { hasNewStores } = useNewStores();
+  const focused = useIsFocused();
+  // A tap and a swipe both change the selected tab.
+  useEffect(() => {
+    if (focused && savedTab === 'stores' && hasNewStores) markBadgeSeen();
+  }, [focused, savedTab, hasNewStores]);
+  const tabs = useMemo(
+    () => TABS.map(tab => (tab.key === 'stores' && hasNewStores ? { ...tab, badge: 'new stores' } : tab)),
+    [hasNewStores],
+  );
 
   useEffect(() => {
     setUsername(profile?.username ?? '');
@@ -264,16 +276,18 @@ export default function ProfileScreen() {
       </View>
 
       <View style={s.tabRow}>
-        <UnderlineTabs tabs={TABS} selected={savedTab} onSelect={goToTab} testIDPrefix="profile-tab" />
+        <UnderlineTabs tabs={tabs} selected={savedTab} onSelect={goToTab} testIDPrefix="profile-tab" />
       </View>
 
       <View
         style={s.contentArea}
+        testID="profile-pager"
         onLayout={e => setMeasuredPagerWidth(e.nativeEvent.layout.width)}
       >
         {pagerWidth > 0 ? (
           <ScrollView
             ref={pagerRef}
+            testID="profile-pager-scroll"
             horizontal
             pagingEnabled
             keyboardDismissMode="on-drag"

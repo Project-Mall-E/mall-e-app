@@ -12,12 +12,14 @@ type Props = {
   name: string;
   following: boolean;
   onToggle: () => void;
+  /** Shows a "New" label after the name. */
+  isNew?: boolean;
   /** Side margins; a list inside an already padded screen passes 0. */
   padLeft?: number;
   padRight?: number;
 };
 
-export default function StoreRow({ name, following, onToggle, padLeft = FEED.sidePad, padRight = FEED.sidePad }: Props) {
+export default function StoreRow({ name, following, onToggle, isNew = false, padLeft = FEED.sidePad, padRight = FEED.sidePad }: Props) {
   const { colors } = useTheme();
   return (
     <View style={{ paddingLeft: padLeft, paddingRight: padRight }}>
@@ -28,9 +30,28 @@ export default function StoreRow({ name, following, onToggle, padLeft = FEED.sid
             {name.charAt(0).toUpperCase()}
           </Text>
         </View>
-        <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
-          {name}
-        </Text>
+        <View style={styles.title}>
+          <Text
+            style={[styles.name, { color: colors.text }]}
+            numberOfLines={1}
+            accessibilityLabel={isNew ? `${name}, New` : undefined}
+          >
+            {name}
+          </Text>
+          {isNew ? (
+            // The name already says "New" to a screen reader.
+            <View
+              style={[styles.newLabel, { backgroundColor: colors.accentMuted }]}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              {/* The row has a fixed height, so the label stops growing early. */}
+              <Text style={[styles.newText, { color: colors.tabActive }]} maxFontSizeMultiplier={1.3}>
+                New
+              </Text>
+            </View>
+          ) : null}
+        </View>
         <Pressable
           onPress={onToggle}
           hitSlop={8}
@@ -54,5 +75,8 @@ const styles = StyleSheet.create({
   },
   avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   initial: { fontSize: 16, fontWeight: '600' },
-  name: { flex: 1, fontSize: 16, fontWeight: '600' },
+  title: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  name: { flexShrink: 1, fontSize: 16, fontWeight: '600' },
+  newLabel: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 },
+  newText: { fontSize: 12, fontWeight: '600' },
 });

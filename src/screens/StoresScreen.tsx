@@ -1,5 +1,5 @@
 // A to Z list of every supported store, with search, a Following filter and a follow button.
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   GestureResponderEvent,
   SectionList,
@@ -14,6 +14,7 @@ import StoreRow, { STORE_ROW_HEIGHT } from '../components/StoreRow';
 import UnderlineTabs from '../components/UnderlineTabs';
 import { useTheme } from '../context/ThemeContext';
 import { useSubscribedStores, useUserActions } from '../context/UserContext';
+import { markLabelsSeen, useNewStores } from '../hooks/useNewStores';
 import { useStores } from '../hooks/useStores';
 import { groupStoresByLetter, storeMatchesQuery, StoreEntry } from '../utils/groupStoresByLetter';
 
@@ -38,6 +39,9 @@ export default function StoresScreen() {
   const subscribedStores = useSubscribedStores();
   const { toggleStoreSubscription } = useUserActions();
   const { stores, loading, error, refetch } = useStores();
+  const { newStoreNames } = useNewStores();
+  // The labels stay for this visit and are gone on the next one.
+  useEffect(() => markLabelsSeen, []);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const listRef = useRef<SectionList<StoreEntry>>(null);
@@ -151,6 +155,7 @@ export default function StoresScreen() {
             <StoreRow
               name={item.display}
               following={subscribedStores.includes(item.name)}
+              isNew={newStoreNames.has(item.name)}
               onToggle={() => toggleStoreSubscription(item.name)}
               padRight={showIndex ? INDEX_GUTTER : undefined}
             />

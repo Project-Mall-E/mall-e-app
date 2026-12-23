@@ -5,7 +5,8 @@ import { useTheme } from '../context/ThemeContext';
 import { HEADER_SIDE_PAD, TABS_ROW_HEIGHT } from '../screens/homeHeaderMotion';
 
 type Props<K extends string> = {
-  tabs: readonly { key: K; label: string }[];
+  /** `badge` shows a dot after the label and is read out as its text. */
+  tabs: readonly { key: K; label: string; badge?: string }[];
   selected: K;
   onSelect: (key: K) => void;
   testIDPrefix: string;
@@ -31,6 +32,7 @@ function UnderlineTabs<K extends string>({ tabs, selected, onSelect, testIDPrefi
             onPress={() => onSelect(tab.key)}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
+            accessibilityLabel={tab.badge ? `${tab.label}, ${tab.badge}` : undefined}
             style={styles.tab}
           >
             <Text
@@ -41,6 +43,9 @@ function UnderlineTabs<K extends string>({ tabs, selected, onSelect, testIDPrefi
             >
               {tab.label}
             </Text>
+            {tab.badge ? (
+              <View testID={`${testIDPrefix}-badge-${tab.key}`} style={[styles.badge, { backgroundColor: colors.tabActive }]} />
+            ) : null}
             {active ? (
               <View testID={`${testIDPrefix}-underline-${tab.key}`} style={[styles.underline, { backgroundColor: colors.primary }]} />
             ) : null}
@@ -57,6 +62,7 @@ const styles = StyleSheet.create({
   tab: { justifyContent: 'center', alignItems: 'center', minWidth: 44, height: TABS_ROW_HEIGHT },
   label: { fontSize: 15, fontWeight: '500' },
   labelActive: { fontWeight: '600' },
+  badge: { position: 'absolute', top: 10, right: -10, width: 8, height: 8, borderRadius: 4 },
   underline: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 2 },
 });
 
