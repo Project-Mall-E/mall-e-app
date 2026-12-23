@@ -84,3 +84,12 @@ describe('SignUpScreen old errors', () => {
     expect(screen.queryByText(message)).toBeNull();
   });
 });
+
+describe('SignUpScreen username check', () => {
+  it('rejects a hidden character and skips signUp', async () => {
+    await fireEvent.changeText(screen.getByPlaceholderText('Username'), 'sam\u200Bshops');
+    await fill('sam@gmail.com');
+    expect(screen.getByText('Username cannot contain hidden characters or some emoji.')).toBeTruthy();
+    expect(mockSignUp).not.toHaveBeenCalled();
+  });
+});

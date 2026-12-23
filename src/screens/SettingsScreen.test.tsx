@@ -340,6 +340,16 @@ describe('SettingsScreen', () => {
       expect(mockRefresh).not.toHaveBeenCalled();
     });
 
+    it('rejects a username with a hidden character', async () => {
+      const update = mockUpdate({});
+      await renderScreen();
+      await fireEvent.press(screen.getByLabelText('Username, sam_shops'));
+      await fireEvent.changeText(screen.getByLabelText('Username'), 'sam\u200Bshops');
+      await fireEvent.press(screen.getByLabelText('Save'));
+      expect(await screen.findByText('Username cannot contain hidden characters or some emoji.')).toBeTruthy();
+      expect(update).not.toHaveBeenCalled();
+    });
+
     it('rejects a username over 50 characters and a name over 100', async () => {
       const update = mockUpdate({});
       await renderScreen();

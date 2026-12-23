@@ -4,13 +4,13 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
 import { validateEmail } from '../lib/emailValidation';
 import { MIN_PASSWORD_LENGTH } from '../lib/passwordValidation';
+import { usernameError } from '../lib/username';
 import AuthLayout from '../components/AuthLayout';
 import { TextField } from '../components/Form';
 import type { AuthStackParamList } from '../types';
 
 type NavigationProp = NativeStackNavigationProp<AuthStackParamList>;
 
-const MAX_USERNAME_LENGTH = 50;
 const MAX_NAME_LENGTH = 100;
 
 export default function SignUpScreen() {
@@ -47,8 +47,9 @@ export default function SignUpScreen() {
       setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
       return;
     }
-    if (username.length > MAX_USERNAME_LENGTH) {
-      setError(`Username must be ${MAX_USERNAME_LENGTH} characters or less.`);
+    const badUsername = usernameError(username);
+    if (badUsername) {
+      setError(badUsername);
       return;
     }
     if (firstName.length > MAX_NAME_LENGTH || lastName.length > MAX_NAME_LENGTH) {

@@ -3,8 +3,8 @@ import { Dialog } from './Dialog';
 import { ErrorBox, PrimaryButton, SecondaryButton, TextField } from './Form';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
+import { usernameError } from '../lib/username';
 
-export const MAX_USERNAME_LENGTH = 50;
 export const MAX_NAME_LENGTH = 100;
 
 export type ProfileField = 'name' | 'username';
@@ -61,8 +61,9 @@ export default function EditProfileFieldModal({ visible, field, onClose }: Props
       return;
     }
     setError(null);
-    if (field === 'username' && username.length > MAX_USERNAME_LENGTH) {
-      setError(`Username must be ${MAX_USERNAME_LENGTH} characters or less.`);
+    const badUsername = field === 'username' ? usernameError(username) : null;
+    if (badUsername) {
+      setError(badUsername);
       return;
     }
     if (field === 'name' && (firstName.length > MAX_NAME_LENGTH || lastName.length > MAX_NAME_LENGTH)) {
