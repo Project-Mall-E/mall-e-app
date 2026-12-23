@@ -158,27 +158,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       firstName,
       lastName,
     }: SignUpParams): Promise<{ error: Error | null }> => {
-      const { error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          data: {
-            username: username.trim() || undefined,
-            first_name: firstName.trim() || undefined,
-            last_name: lastName.trim() || undefined,
+      // These reject when the phone cannot save the session or code verifier.
+      try {
+        const { error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: {
+              username: username.trim() || undefined,
+              first_name: firstName.trim() || undefined,
+              last_name: lastName.trim() || undefined,
+            },
+            emailRedirectTo: AUTH_REDIRECT_URL,
           },
-          emailRedirectTo: AUTH_REDIRECT_URL,
-        },
-      });
-      return { error: error ?? null };
+        });
+        return { error: error ?? null };
+      } catch {
+        return { error: new Error('Could not sign up. Try again.') };
+      }
     },
     []
   );
 
   const signIn = useCallback(
     async (email: string, password: string): Promise<{ error: Error | null }> => {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      return { error: error ?? null };
+      try {
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        return { error: error ?? null };
+      } catch {
+        return { error: new Error('Could not sign in. Try again.') };
+      }
     },
     []
   );

@@ -55,7 +55,8 @@
         "monochromeImage": "./assets/adaptive-icon-monochrome.png",
         "backgroundColor": "#AECFE6"
       },
-      "package": "com.celestialdragonfly.malle"
+      "package": "com.celestialdragonfly.malle",
+      "allowBackup": false
     },
     "web": {
       "bundler": "metro"
