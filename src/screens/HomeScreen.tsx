@@ -1,6 +1,15 @@
 // src/screens/HomeScreen.tsx
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, StyleSheet, Animated, ActivityIndicator, Pressable, BackHandler } from 'react-native';
+import {
+  View,
+  StyleSheet,
+  Animated,
+  ActivityIndicator,
+  Pressable,
+  BackHandler,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -78,11 +87,14 @@ const HomeScreen = () => {
   });
 
   const { full: fullHeight, collapsed: collapsedHeight } = headerHeights(isModified);
+  // The header keeps its full height and slides up, because the native driver can move a view but
+  // cannot resize it. The distance is the same with and without the filter row.
+  const slide = collapsedHeight - fullHeight;
   const headerMotion = useMemo(
     () => ({
-      height: scrollY.interpolate({
+      translateY: scrollY.interpolate({
         inputRange: [0, COLLAPSE_RANGE],
-        outputRange: [fullHeight, collapsedHeight],
+        outputRange: [0, slide],
         extrapolate: 'clamp',
       }),
       logoRowOpacity: scrollY.interpolate({
@@ -91,30 +103,33 @@ const HomeScreen = () => {
         extrapolate: 'clamp',
       }),
     }),
-    [scrollY, fullHeight, collapsedHeight]
+    [scrollY, slide]
   );
 
-  // A screen reader must not reach the logo row while it is out of sight.
-  useEffect(() => {
-    const id = scrollY.addListener(({ value }) => setCollapsed(collapseProgress(value) === 1));
-    return () => scrollY.removeListener(id);
-  }, [scrollY]);
+  // A screen reader must not reach the logo row while it is out of sight. The state changes only
+  // when the scroll position crosses that point.
+  const collapsedRef = useRef(false);
+  const showCollapsed = useCallback((next: boolean) => {
+    if (collapsedRef.current === next) return;
+    collapsedRef.current = next;
+    setCollapsed(next);
+  }, []);
 
   // Another tab, a new search and the follow message all put a new list at the top, so the whole
   // header shows again. Without this, a screen too short to scroll would keep the logo row hidden.
   useEffect(() => {
     scrollY.setValue(0);
-    setCollapsed(false);
-  }, [tab, loading, showFollowPrompt, scrollY]);
+    showCollapsed(false);
+  }, [tab, loading, showFollowPrompt, scrollY, showCollapsed]);
 
-  // The header's height cannot use the native driver,
-  // so the scroll event drives the JS thread. The header is small, so this stays smooth.
   const onScroll = useMemo(
     () =>
       Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
-        useNativeDriver: false,
+        useNativeDriver: true,
+        listener: (event: NativeSyntheticEvent<NativeScrollEvent>) =>
+          showCollapsed(collapseProgress(event.nativeEvent.contentOffset.y) === 1),
       }),
-    [scrollY]
+    [scrollY, showCollapsed]
   );
 
   const goToSearch = useCallback(() => {
@@ -221,61 +236,64 @@ const HomeScreen = () => {
     </Pressable>
   );
 
-  // The rows hang from the bottom edge, so the logo row slides out first as the header shrinks.
+  // The logo row is on top, so it is the first to leave past the top edge as the header slides up.
   const stickyHeader = (
     <Animated.View
       testID="home-sticky-header"
       style={[
         styles.stickyHeader,
-        { backgroundColor: colors.background, borderBottomColor: colors.border, height: headerMotion.height },
+        {
+          backgroundColor: colors.background,
+          borderBottomColor: colors.border,
+          height: fullHeight,
+          transform: [{ translateY: headerMotion.translateY }],
+        },
       ]}
     >
-      <View style={styles.headerRows}>
-        <Animated.View
-          testID="home-logo-row"
-          accessibilityElementsHidden={collapsed}
-          importantForAccessibility={collapsed ? 'no-hide-descendants' : 'auto'}
-          style={[styles.logoRow, { opacity: headerMotion.logoRowOpacity }]}
-        >
-          {searchOpen ? (
-            <>
-              <View style={styles.searchField}>
-                <SearchBar
-                  value={searchQuery}
-                  onChangeText={setSearchQuery}
-                  placeholder={searchPlaceholder(tab)}
-                  autoFocus
-                />
-              </View>
-              <Pressable
-                onPress={closeSearch}
-                accessibilityRole="button"
-                accessibilityLabel="Close search"
-                style={styles.iconButton}
-              >
-                <Ionicons name="close" size={ICON_SIZE} color={colors.text} />
-              </Pressable>
-            </>
-          ) : (
-            <>
-              <View style={styles.wordmark}>
-                <Logo variant="wordmark" height={WORDMARK_HEIGHT} />
-              </View>
-              <Pressable
-                onPress={openSearch}
-                accessibilityRole="button"
-                accessibilityLabel="Search"
-                style={styles.iconButton}
-              >
-                <Ionicons name="search" size={ICON_SIZE} color={colors.text} />
-              </Pressable>
-            </>
-          )}
-          {filtersIcon}
-        </Animated.View>
-        <HomeTabs selected={tab} onSelect={selectTab} />
-        {isModified ? <HomeFilterChips filters={filters} onChange={setFilters} onReset={reset} /> : null}
-      </View>
+      <Animated.View
+        testID="home-logo-row"
+        accessibilityElementsHidden={collapsed}
+        importantForAccessibility={collapsed ? 'no-hide-descendants' : 'auto'}
+        style={[styles.logoRow, { opacity: headerMotion.logoRowOpacity }]}
+      >
+        {searchOpen ? (
+          <>
+            <View style={styles.searchField}>
+              <SearchBar
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                placeholder={searchPlaceholder(tab)}
+                autoFocus
+              />
+            </View>
+            <Pressable
+              onPress={closeSearch}
+              accessibilityRole="button"
+              accessibilityLabel="Close search"
+              style={styles.iconButton}
+            >
+              <Ionicons name="close" size={ICON_SIZE} color={colors.text} />
+            </Pressable>
+          </>
+        ) : (
+          <>
+            <View style={styles.wordmark}>
+              <Logo variant="wordmark" height={WORDMARK_HEIGHT} />
+            </View>
+            <Pressable
+              onPress={openSearch}
+              accessibilityRole="button"
+              accessibilityLabel="Search"
+              style={styles.iconButton}
+            >
+              <Ionicons name="search" size={ICON_SIZE} color={colors.text} />
+            </Pressable>
+          </>
+        )}
+        {filtersIcon}
+      </Animated.View>
+      <HomeTabs selected={tab} onSelect={selectTab} />
+      {isModified ? <HomeFilterChips filters={filters} onChange={setFilters} onReset={reset} /> : null}
     </Animated.View>
   );
 
@@ -307,7 +325,10 @@ const HomeScreen = () => {
         <Animated.View
           testID="home-filter-panel"
           onLayout={e => setPanelHeight(e.nativeEvent.layout.height)}
-          style={[styles.panel, { top: headerMotion.height, backgroundColor: colors.background }]}
+          style={[
+            styles.panel,
+            { top: fullHeight, transform: [{ translateY: headerMotion.translateY }], backgroundColor: colors.background },
+          ]}
         >
           <SearchFilterBar
             filters={filters}
@@ -330,17 +351,16 @@ const HomeScreen = () => {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { flex: 1 },
+  // Hides what the header slides past the top edge, so it does not draw over the status bar.
+  content: { flex: 1, overflow: 'hidden' },
   pageSpinner: { paddingVertical: 16 },
   stickyHeader: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    overflow: 'hidden',
     borderBottomWidth: HEADER_BORDER_WIDTH,
   },
-  headerRows: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   logoRow: {
     flexDirection: 'row',
     alignItems: 'center',

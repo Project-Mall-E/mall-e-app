@@ -1,6 +1,6 @@
 import React from "react";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react-native";
-import { BackHandler, StyleSheet } from "react-native";
+import { Animated, BackHandler, StyleSheet } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import HomeScreen from "./HomeScreen";
 import { headerHeights } from "./homeHeaderMotion";
@@ -132,6 +132,39 @@ describe("HomeScreen header", () => {
     await openShops();
     expect(await screen.findByText("Discover stores")).toBeTruthy();
     expect(hidden()).toBe(false);
+  });
+
+  it("drops the logo row from screen readers at the limit, and gives it back above it", async () => {
+    await render(<HomeScreen />, { wrapper: Providers });
+    const hidden = () =>
+      screen.getByTestId("home-logo-row", { includeHiddenElements: true }).props.accessibilityElementsHidden;
+    const item = await screen.findByText("Item 1");
+    const scrollTo = (y: number) => fireEvent.scroll(item, { nativeEvent: { contentOffset: { y } } });
+    await scrollTo(51);
+    expect(hidden()).toBe(false);
+    await scrollTo(52);
+    expect(hidden()).toBe(true);
+    await scrollTo(300);
+    expect(hidden()).toBe(true);
+    await scrollTo(20);
+    expect(hidden()).toBe(false);
+  });
+
+  it("slides the header and the panel up with the native driver and never resizes them", async () => {
+    const event = jest.spyOn(Animated, "event");
+    const interpolate = jest.spyOn(Animated.Value.prototype, "interpolate");
+    mockProfile = mensProfileValues();
+    await render(<HomeScreen />, { wrapper: Providers });
+    await screen.findByText("Item 1");
+    expect(event.mock.calls[0][1]).toEqual(expect.objectContaining({ useNativeDriver: true }));
+    expect(interpolate).toHaveBeenCalledWith(expect.objectContaining({ inputRange: [0, 52], outputRange: [0, -52] }));
+    await fireEvent.press(screen.getByLabelText("Filters"));
+    const header = StyleSheet.flatten(screen.getByTestId("home-sticky-header").props.style);
+    const panel = StyleSheet.flatten(screen.getByTestId("home-filter-panel").props.style);
+    expect(header.height).toBe(headerHeights(false).full);
+    expect(panel.top).toBe(headerHeights(false).full);
+    expect(panel.transform).toEqual(header.transform);
+    expect(screen.getByTestId("home-content")).toHaveStyle({ overflow: "hidden" });
   });
 
   it("names the scope of the tab in the search field", async () => {
