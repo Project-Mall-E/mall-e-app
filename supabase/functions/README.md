@@ -2,7 +2,7 @@
 
 ## delete-account
 
-Deletes the signed-in caller's avatar files and auth user. `profiles` and `store_favorites` rows go with the user through `ON DELETE CASCADE`.
+Deletes every file in the signed-in caller's `avatars` folder (subfolders included), then the auth user. If a file cannot be removed, it answers 500 and keeps the account. `profiles` and `store_favorites` rows go with the user through `ON DELETE CASCADE`.
 
 An account with a password must send it as `current_password` in the JSON body. A missing password gets 400, a wrong one 403, and nothing is removed.
 

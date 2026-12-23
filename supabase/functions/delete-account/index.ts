@@ -4,6 +4,10 @@
 // Deploy: supabase functions deploy delete-account
 import { createClient } from 'npm:@supabase/supabase-js@2.120.1';
 
+const PAGE_SIZE = 100;
+
+type Bucket = ReturnType<ReturnType<typeof createClient>['storage']['from']>;
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -49,6 +53,44 @@ async function checkPassword(url: string, email: string | undefined, password: s
   return json({ error: 'Could not check your password' }, 500);
 }
 
+/**
+ * Removes every file under the folder, subfolders included, and returns how many it removed.
+ * One list call returns one page, so it lists again from the start until nothing is left.
+ * Null means files may remain.
+ */
+async function emptyFolder(bucket: Bucket, folder: string): Promise<number | null> {
+  let total = 0;
+  for (;;) {
+    const { data: entries, error: listError } = await bucket.list(folder, { limit: PAGE_SIZE });
+    if (listError || !entries) return null;
+    if (entries.length === 0) return total;
+
+    const files: string[] = [];
+    let removedThisPass = 0;
+    for (const entry of entries) {
+      const path = `${folder}/${entry.name}`;
+      // A subfolder has no id.
+      if (entry.id) {
+        files.push(path);
+        continue;
+      }
+      const inside = await emptyFolder(bucket, path);
+      if (inside === null) return null;
+      removedThisPass += inside;
+    }
+
+    if (files.length > 0) {
+      const { data: removed, error: removeError } = await bucket.remove(files);
+      if (removeError || !removed) return null;
+      removedThisPass += removed.length;
+    }
+
+    // Entries that are listed but cannot be removed would repeat forever.
+    if (removedThisPass === 0) return null;
+    total += removedThisPass;
+  }
+}
+
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
@@ -73,13 +115,8 @@ Deno.serve(async req => {
 
   const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
-  const { data: files, error: listError } = await admin.storage.from('avatars').list(userId);
-  if (listError) return json({ error: 'Could not read your files' }, 500);
-  if (files && files.length > 0) {
-    const { error: removeError } = await admin.storage
-      .from('avatars')
-      .remove(files.map(f => `${userId}/${f.name}`));
-    if (removeError) return json({ error: 'Could not remove your files' }, 500);
+  if ((await emptyFolder(admin.storage.from('avatars'), userId)) === null) {
+    return json({ error: 'Could not remove your files, so your account was not deleted. Try again.' }, 500);
   }
 
   const { error: deleteError } = await admin.auth.admin.deleteUser(userId);
