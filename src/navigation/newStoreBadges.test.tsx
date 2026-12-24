@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent, act, userEvent } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import AppNavigator from './AppNavigator';
 import { resetNewStores } from '../hooks/useNewStores';
@@ -65,15 +66,24 @@ describe('new store badges', () => {
     expect(await record()).toEqual({ badge: ['Nike', 'Zara'], label: ['Nike'] });
   });
 
+  // Android keeps a label that is only removed, so each one has to be replaced.
+  it('replace the screen reader labels on Android', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await openProfile();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Stores, new stores' }));
+    expect(screen.getByRole('tab', { name: 'Stores' }).props.accessibilityLabel).toBe('Stores');
+    expect(screen.getAllByLabelText('Profile')).toHaveLength(1);
+    jest.restoreAllMocks();
+  });
+
   it('go away on a swipe to Stores', async () => {
     await openProfile();
-    const tab = screen.getByRole('tab', { name: 'Stores, new stores' });
+    expectBadges(true);
     const pager = screen.getByTestId('profile-pager');
     await fireEvent(pager, 'layout', { nativeEvent: { layout: { width: 400 } } });
     await fireEvent(screen.getByTestId('profile-pager-scroll'), 'momentumScrollEnd', {
       nativeEvent: { contentOffset: { x: 800 } },
     });
-    expect(tab).toBeTruthy();
     expectBadges(false);
   });
 });

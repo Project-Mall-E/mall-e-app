@@ -92,7 +92,11 @@ const TabNavigator = () => {
       <Tab.Screen
         name="Profile"
         component={ProfileScreen}
-        options={{ tabBarAccessibilityLabel: hasNewStores ? 'Profile, new stores' : undefined }}
+        options={{
+          // Android keeps the old label when it is taken away. iOS goes back to its own,
+          // which also says the position of the tab.
+          tabBarAccessibilityLabel: hasNewStores ? 'Profile, new stores' : Platform.OS === 'ios' ? undefined : 'Profile',
+        }}
       />
     </Tab.Navigator>
   );

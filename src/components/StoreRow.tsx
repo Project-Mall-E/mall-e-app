@@ -34,7 +34,7 @@ export default function StoreRow({ name, following, onToggle, isNew = false, pad
           <Text
             style={[styles.name, { color: colors.text }]}
             numberOfLines={1}
-            accessibilityLabel={isNew ? `${name}, New` : undefined}
+            accessibilityLabel={isNew ? `${name}, New` : name}
           >
             {name}
           </Text>

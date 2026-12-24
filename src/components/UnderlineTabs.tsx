@@ -32,7 +32,8 @@ function UnderlineTabs<K extends string>({ tabs, selected, onSelect, testIDPrefi
             onPress={() => onSelect(tab.key)}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            accessibilityLabel={tab.badge ? `${tab.label}, ${tab.badge}` : undefined}
+            // Android keeps the old label when it is taken away, so there is always one.
+            accessibilityLabel={tab.badge ? `${tab.label}, ${tab.badge}` : tab.label}
             style={styles.tab}
           >
             <Text
