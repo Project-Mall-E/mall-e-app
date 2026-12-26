@@ -2,19 +2,16 @@ import { renderHook, waitFor, act } from '@testing-library/react-native';
 import { useSupabaseProductSearch } from './useSupabaseProductSearch';
 import { supabase } from '../lib/supabase';
 import { EMPTY_FILTERS, SEARCH_PAGE_SIZE, SearchFilters } from '../utils/searchFilters';
-import { newestByStore } from '../testUtils/newestByStore';
+import { FeedArgs, shuffledByStore } from '../testUtils/shuffledByStore';
 
 const ids = (from: number, count: number) => Array.from({ length: count }, (_, i) => from - i);
 
 /** The newest rows of the whole catalog, far more than a page, are all from `a`. */
 const CATALOG: Record<string, number[]> = { a: ids(10000, 100), b: ids(500, 50), c: ids(100, 25) };
 
-type Args = {
-  q?: string;
-  stores: string[] | null;
-  page_size: number;
-  cursors: Record<string, number> | null;
-};
+type Args = FeedArgs & { q?: string };
+
+const at = (id: number) => ({ id, floor: 0 });
 
 /** A search with text: one ranked list of all rows. */
 const ranked = ({ stores, page_size }: Args) => {
@@ -27,7 +24,7 @@ const ranked = ({ stores, page_size }: Args) => {
   return Promise.resolve({ data, error: null });
 };
 
-const answer = (args: Args) => (args.q === undefined ? newestByStore(CATALOG, args) : ranked(args));
+const answer = (args: Args) => (args.q === undefined ? shuffledByStore(CATALOG, args) : ranked(args));
 
 const rpc = supabase.rpc as jest.Mock;
 
@@ -80,7 +77,7 @@ describe('useSupabaseProductSearch with mixStores', () => {
   it('asks for every store in one request with no store list when none is selected', async () => {
     const { result } = await home();
     expect(requests()).toEqual([expect.objectContaining({ stores: null, page_size: 20, cursors: null })]);
-    expect(rpc).toHaveBeenCalledWith('newest_products_by_store', expect.anything());
+    expect(rpc).toHaveBeenCalledWith('shuffled_products_by_store', expect.anything());
     expect(supabase.from).not.toHaveBeenCalled();
     expect(new Set(result.current.data.map(p => p.store))).toEqual(new Set(['a', 'b', 'c']));
   });
@@ -96,6 +93,8 @@ describe('useSupabaseProductSearch with mixStores', () => {
         price_min: 25,
         price_max: 50,
         only_on_sale: true,
+        seed: expect.any(Number),
+        recent_pool: null,
         page_size: 20,
         cursors: null,
       },
@@ -108,7 +107,7 @@ describe('useSupabaseProductSearch with mixStores', () => {
     rpc.mockClear();
     await act(async () => result.current.loadMore());
     expect(requests()).toEqual([
-      expect.objectContaining({ stores: ['a', 'b', 'c'], cursors: { a: 9981, b: 481, c: 81 } }),
+      expect.objectContaining({ stores: ['a', 'b', 'c'], cursors: { a: at(9981), b: at(481), c: at(81) } }),
     ]);
     expect(links(result.current.data).slice(0, first.length)).toEqual(first);
     expect(result.current.data).toHaveLength(60 + 20 + 20 + 5);
@@ -116,7 +115,7 @@ describe('useSupabaseProductSearch with mixStores', () => {
     expect(longestRun(result.current.data.slice(0, first.length + 3))).toBeLessThanOrEqual(2);
     rpc.mockClear();
     await act(async () => result.current.loadMore());
-    expect(requests()).toEqual([expect.objectContaining({ stores: ['a', 'b'], cursors: { a: 9961, b: 461 } })]);
+    expect(requests()).toEqual([expect.objectContaining({ stores: ['a', 'b'], cursors: { a: at(9961), b: at(461) } })]);
     expect(new Set(links(result.current.data)).size).toBe(result.current.data.length);
     expect([count(result.current.data, 'a'), count(result.current.data, 'b'), count(result.current.data, 'c')]).toEqual([60, 50, 25]);
   });
@@ -179,6 +178,16 @@ describe('useSupabaseProductSearch with mixStores', () => {
     await waitFor(() => expect(result.current.refreshing).toBe(false));
     expect(links(result.current.data)).not.toEqual(before);
     expect([...links(result.current.data)].sort()).toEqual([...before].sort());
+  });
+
+  it('sends one seed with every page of a load, and a new one on refresh', async () => {
+    jest.spyOn(Math, 'random').mockReturnValue(0.25);
+    const { result } = await home();
+    await act(async () => result.current.loadMore());
+    jest.spyOn(Math, 'random').mockReturnValue(0.75);
+    await act(async () => result.current.refresh());
+    await waitFor(() => expect(requests()).toHaveLength(3));
+    expect(requests().map(r => r.seed)).toEqual([2 ** 29, 2 ** 29, 3 * 2 ** 29]);
   });
 
   it('does not read the store list without mixStores', async () => {

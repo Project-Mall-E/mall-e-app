@@ -10,6 +10,9 @@ export const HOME_TABS: { key: HomeTab; label: string }[] = [
 ];
 
 /** `profile` holds the shopping profile and the followed stores. */
+/** "New in" picks at random from this many of each store's newest products. */
+export const NEW_IN_POOL = 200;
+
 export function tabFilters(tab: HomeTab, profile: SearchFilters): SearchFilters {
   if (tab === 'shops') return profile;
   return { ...profile, stores: [], onSale: tab === 'sale' };

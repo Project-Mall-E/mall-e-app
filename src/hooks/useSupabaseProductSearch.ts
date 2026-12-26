@@ -30,10 +30,12 @@ export type SearchOptions = {
   /** Browse even with no query and no filters (Home shows the whole catalogue, not nothing). */
   browseAll?: boolean;
   /**
-   * With no search text, ask each store (every store when none is filtered) for its own newest
-   * products and mix them. A search with text stays one request, best matches first.
+   * With no search text, ask each store (every store when none is filtered) for its own products,
+   * different ones on each load, and mix them. A search with text stays one request, best matches first.
    */
   mixStores?: boolean;
+  /** For a mixed feed: show each store's newest so many products first, in random order. */
+  recentPool?: number;
   /** False turns the search off: no product request, no results. Default true. */
   enabled?: boolean;
   /** False asks for no filter counts, for a screen that shows none right now. Default true. */
@@ -55,7 +57,7 @@ export function useSupabaseProductSearch(
   filters: SearchFilters = EMPTY_FILTERS,
   options: SearchOptions = {}
 ) {
-  const { browseAll = false, mixStores = false, enabled = true, withCounts = true } = options;
+  const { browseAll = false, mixStores = false, recentPool = null, enabled = true, withCounts = true } = options;
   const [data, setData] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -124,7 +126,7 @@ export function useSupabaseProductSearch(
             const selected = JSON.parse(feedKey) as string[];
             const size = rowsPerStore(selected.length);
             const { q: _q, stores: _stores, ...feedFilters } = args;
-            const batch = await fetchStoreBatch(firstPage(selected), feedFilters, size);
+            const batch = await fetchStoreBatch(firstPage(selected, recentPool), feedFilters, size);
             if (myId !== requestIdRef.current) return;
             pagingRef.current = batch.next ? { feed: batch.next, rowsPerStore: size } : null;
             setData(appendSpread([], batch.products));
@@ -160,7 +162,7 @@ export function useSupabaseProductSearch(
     }, trimmed === sentTextRef.current ? 0 : DEBOUNCE_MS);
 
     return () => clearTimeout(handle);
-  }, [trimmed, filterKey, active, feedKey, reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps -- searchKey is trimmed and filterKey
+  }, [trimmed, filterKey, active, feedKey, recentPool, reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps -- searchKey is trimmed and filterKey
 
   const countsKey = JSON.stringify([searchKey, reloadKey, countsAttempt]);
 

@@ -61,7 +61,7 @@ describe('useProducts', () => {
     await view.rerender({ enabled: true, stores: STORES });
     await waitFor(() => expect(view.result.current.loading).toBe(false));
     expect(rpc.mock.calls.map(c => [c[0], c[1].stores, c[1].page_size])).toEqual([
-      ['newest_products_by_store', STORES, 50],
+      ['shuffled_products_by_store', STORES, 50],
     ]);
     expect(view.result.current.products).toHaveLength(DISCOVERY_POOL_SIZE);
 

@@ -67,7 +67,7 @@ beforeEach(async () => {
 });
 afterEach(() => jest.restoreAllMocks());
 
-// A search with text asks `search_catalog`; a browse feed asks `newest_products_by_store`, with no text.
+// A search with text asks `search_catalog`; a browse feed asks `shuffled_products_by_store`, with no text.
 const productCalls = () => rpc.mock.calls.filter(c => c[0] !== "search_catalog_facets");
 const lastArgs = () => productCalls()[productCalls().length - 1][1];
 
@@ -437,13 +437,22 @@ describe("HomeScreen Android Back", () => {
 });
 
 describe("HomeScreen start-up requests", () => {
+  it("picks from the recent pool on New in only", async () => {
+    await render(<HomeScreen />, { wrapper: Providers });
+    await waitFor(() => expect(productCalls().length).toBeGreaterThan(0));
+    expect(lastArgs().recent_pool).toBe(200);
+    await fireEvent.press(tab("On sale"));
+    await waitFor(() => expect(lastArgs().only_on_sale).toBe(true));
+    expect(lastArgs().recent_pool).toBeNull();
+  });
+
   it("sends one product request, no store list and no filter counts until the panel opens", async () => {
     (supabase.from as jest.Mock).mockClear();
     await render(<HomeScreen />, { wrapper: Providers });
     await screen.findByText("Item 1");
     const countCalls = () => rpc.mock.calls.filter(c => c[0] === "search_catalog_facets");
     expect(supabase.from).not.toHaveBeenCalled();
-    expect(productCalls().map(c => c[0])).toEqual(["newest_products_by_store"]);
+    expect(productCalls().map(c => c[0])).toEqual(["shuffled_products_by_store"]);
     expect(countCalls()).toHaveLength(0);
     await fireEvent.press(screen.getByLabelText("Filters"));
     await waitFor(() => expect(countCalls()).toHaveLength(1));

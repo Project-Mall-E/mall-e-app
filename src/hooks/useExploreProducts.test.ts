@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { renderHook, waitFor, act } from '@testing-library/react-native';
 import { useExploreProducts, EXPLORE_STORE_PAGE_SIZE } from './useExploreProducts';
 import { supabase } from '../lib/supabase';
-import { FeedArgs as Args, newestByStore } from '../testUtils/newestByStore';
+import { FeedArgs as Args, shuffledByStore } from '../testUtils/shuffledByStore';
 
 /** `old` has no product in the newest rows of the catalog: every id of `big` is higher. */
 const CATALOG: Record<string, number[]> = {
@@ -11,7 +11,7 @@ const CATALOG: Record<string, number[]> = {
   small: [3, 2, 1],
 };
 
-const answer = (args: Args) => newestByStore(CATALOG, args);
+const answer = (args: Args) => shuffledByStore(CATALOG, args);
 const offline = () => Promise.resolve({ data: null, error: new Error('offline') });
 
 const rpc = supabase.rpc as jest.Mock;
@@ -53,7 +53,7 @@ describe('useExploreProducts', () => {
 
   it('asks for every store in one request and does not read the store list', async () => {
     await load();
-    expect(rpc.mock.calls.map(c => c[0])).toEqual(['newest_products_by_store']);
+    expect(rpc.mock.calls.map(c => c[0])).toEqual(['shuffled_products_by_store']);
     expect(sent()[0]).toMatchObject({ stores: null, cursors: null, page_size: EXPLORE_STORE_PAGE_SIZE });
     expect(supabase.from).not.toHaveBeenCalled();
   });
