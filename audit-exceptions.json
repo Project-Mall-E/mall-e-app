@@ -1,16 +1,1 @@
-[
-  {
-    "id": "GHSA-g3hv-75wg-m249",
-    "package": "minimatch",
-    "severity": "moderate",
-    "reason": "Expo build tools only, with patterns from this repo. The fix is a new major version of minimatch.",
-    "reviewBy": "2027-01-23"
-  },
-  {
-    "id": "GHSA-c859-jr93-m5j4",
-    "package": "minimatch",
-    "severity": "moderate",
-    "reason": "Expo build tools only, with patterns from this repo. The fix is a new major version of minimatch.",
-    "reviewBy": "2027-01-23"
-  }
-]
+[]
