@@ -7,7 +7,7 @@ import {
   FlatList,
   NativeScrollEvent,
   NativeSyntheticEvent,
-  ViewToken,
+  ListViewToken,
   RefreshControl,
   ListRenderItemInfo,
 } from 'react-native';
@@ -263,7 +263,7 @@ const ProductFeed: React.FC<ProductFeedProps> = ({
     AsyncStorage.setItem(SWIPE_HINT_KEY, '1').catch(() => {});
   }, []);
 
-  const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+  const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
     if (viewableItems.length > 0) onScreenStore.set((viewableItems[0].item as Product).item_link);
   }).current;
 

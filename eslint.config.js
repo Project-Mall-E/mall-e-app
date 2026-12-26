@@ -24,6 +24,16 @@ module.exports = defineConfig([
     languageOptions: { globals: { __dirname: "readonly" } },
   },
   {
+    // React Compiler rules that arrived with a newer eslint-plugin-react-hooks. The app does
+    // not use the compiler, and the code predates them.
+    files: ["**/*.{js,jsx,ts,tsx}"],
+    rules: {
+      "react-hooks/refs": "off",
+      "react-hooks/set-state-in-effect": "off",
+      "react-hooks/preserve-manual-memoization": "off",
+    },
+  },
+  {
     plugins: {
       "@typescript-eslint": tseslint,
       react: reactPlugin,

@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   Platform,
   ScrollView,
+  type ScrollViewInstance,
   useWindowDimensions,
   NativeSyntheticEvent,
   NativeScrollEvent,
@@ -61,7 +62,7 @@ export default function ProfileScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { colors } = useTheme();
   const { width: windowWidth } = useWindowDimensions();
-  const pagerRef = useRef<ScrollView>(null);
+  const pagerRef = useRef<ScrollViewInstance>(null);
   const [measuredPagerWidth, setMeasuredPagerWidth] = useState<number | null>(null);
   const pagerWidth = measuredPagerWidth ?? windowWidth;
 
@@ -356,7 +357,7 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
       backgroundColor: colors.surface,
     },
     avatarLoadingOverlay: {
-      ...StyleSheet.absoluteFillObject,
+      ...StyleSheet.absoluteFill,
       borderRadius: 56,
       borderCurve: 'continuous',
       backgroundColor: 'rgba(0,0,0,0.45)',

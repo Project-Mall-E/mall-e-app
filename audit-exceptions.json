@@ -1,19 +1,5 @@
 [
   {
-    "id": "GHSA-mrhx-c7xc-m3w5",
-    "package": "zod",
-    "severity": "high",
-    "reason": "Only the Expo CLI development server uses it. The app does not ship it. The fix is in zod 4, and the Expo CLI asks for zod 3.",
-    "reviewBy": "2027-01-23"
-  },
-  {
-    "id": "GHSA-qxr8-q827-836c",
-    "package": "glob",
-    "severity": "moderate",
-    "reason": "Expo build tools only, with patterns from this repo. The fix is a new major version of glob.",
-    "reviewBy": "2027-01-23"
-  },
-  {
     "id": "GHSA-g3hv-75wg-m249",
     "package": "minimatch",
     "severity": "moderate",

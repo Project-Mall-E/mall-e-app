@@ -212,7 +212,7 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
       overflow: 'hidden',
     },
     imageBackdropWrap: {
-      ...StyleSheet.absoluteFillObject,
+      ...StyleSheet.absoluteFill,
       overflow: 'hidden',
     },
     imageBackdrop: {

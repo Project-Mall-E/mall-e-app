@@ -376,7 +376,7 @@ describe('SettingsScreen', () => {
   });
 
   it('opens the support email draft', async () => {
-    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     await renderScreen();
     await fireEvent.press(screen.getByLabelText('Contact support'));
     expect(open).toHaveBeenCalledWith(`mailto:${SUPPORT_EMAIL}`);

@@ -19,7 +19,7 @@ A React Native mobile shopping app that displays products from multiple clothing
 Before you begin, make sure you have these installed:
 
 ### Required for Everyone:
-- **Node.js** (v20.19.4 or higher; this is what the React Native version in use needs): [Download here](https://nodejs.org/)
+- **Node.js** (22.13 or higher on 22, or 24.3 or higher; this is what the React Native version in use needs): [Download here](https://nodejs.org/)
 - **Git**: [Download here](https://git-scm.com/)
 
 ### For native iOS/Android (Expo Developer Builds):
@@ -180,7 +180,7 @@ cd mall-e-app
 npm ci
 ```
 
-- **First run:** `npm ci` also runs `patch-package` (postinstall) to apply any patches in `patches/`. Commit `package-lock.json` so everyone gets the same versions.
+- **First run:** `npm ci` also runs `patch-package` (postinstall) to apply any patches in `patches/` (there are none today). Commit `package-lock.json` so everyone gets the same versions.
 - See [Dependencies](#dependencies) for full instructions on installing, upgrading, adding, and troubleshooting dependencies.
 
 ### Git hooks (Lefthook)
@@ -277,7 +277,7 @@ cd mall-e-app
 npm ci
 ```
 
-- This runs the `postinstall` script (`patch-package`), which applies patches in the `patches/` folder. No extra step needed.
+- This runs the `postinstall` script (`patch-package`), which applies patches in a `patches/` folder if there is one (there is none today). No extra step needed.
 - `npm ci` installs exactly what `package-lock.json` lists. It fails if the lockfile does not match `package.json`.
 - When you change a dependency, use `npm install` and commit `package.json` and `package-lock.json` together.
 - CI runs `npm run audit:check`. It fails on a new high or critical advisory in the app dependencies. If you cannot fix one, add it to `audit-exceptions.json` with the reason and a date for the next review.

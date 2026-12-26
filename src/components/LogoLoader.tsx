@@ -9,7 +9,7 @@ const LABEL = 'Loading Mall-E';
 /** One squash, hop and landing, with a short rest. */
 export const BOUNCE_MS = 1400;
 /** The bottom middle of the mark, so that a squash stays on the ground. */
-export const PIVOT = [logoWidth('mark', HEIGHT) / 2, HEIGHT, 0];
+export const PIVOT: [number, number, number] = [logoWidth('mark', HEIGHT) / 2, HEIGHT, 0];
 
 /** Points of the bounce: when, how high above the ground, and the width and height scale. */
 const KEYS = [

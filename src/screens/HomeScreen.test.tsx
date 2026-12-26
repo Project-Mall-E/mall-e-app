@@ -353,7 +353,7 @@ describe("HomeScreen empty and error states", () => {
 });
 
 describe("HomeScreen Android Back", () => {
-  const handlers: (() => boolean | null | undefined)[] = [];
+  const handlers: Parameters<typeof BackHandler.addEventListener>[1][] = [];
   beforeEach(() => {
     mockFocused = true;
     handlers.length = 0;
@@ -367,7 +367,7 @@ describe("HomeScreen Android Back", () => {
   const back = async () => {
     let taken = false;
     await act(async () => {
-      taken = handlers[handlers.length - 1]?.() === true;
+      taken = handlers[handlers.length - 1]?.({ type: 'hardwareBackPress', timeStamp: 0 }) === true;
     });
     return taken;
   };

@@ -255,7 +255,7 @@ const ProductGrid: React.FC<ProductGridProps> = ({
       onRefresh={onRefresh}
       ListHeaderComponent={listHeaderWithGap}
       ListFooterComponent={listFooterComponent ?? undefined}
-      ListEmptyComponent={emptyComp}
+      ListEmptyComponent={emptyComp ?? undefined}
       {...(onEndReached != null ? { onEndReached, onEndReachedThreshold: 0.6 } : {})}
       {...scrollProps}
     />

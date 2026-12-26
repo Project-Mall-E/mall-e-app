@@ -55,11 +55,11 @@ const enterEditMode = () => fireEvent(screen.getByText(first.item_name), 'longPr
 const removeButtons = () => screen.queryAllByRole('button', { name: 'Remove from list' });
 
 // Stands in for the Android Back button: the newest listener runs first, and true stops the rest.
-const backHandlers: (() => boolean | null | undefined)[] = [];
+const backHandlers: Parameters<typeof BackHandler.addEventListener>[1][] = [];
 const pressBack = async () => {
   let handled = false;
   await act(async () => {
-    handled = [...backHandlers].reverse().some(handler => handler() === true);
+    handled = [...backHandlers].reverse().some(handler => handler({ type: 'hardwareBackPress', timeStamp: 0 }) === true);
   });
   return handled;
 };
