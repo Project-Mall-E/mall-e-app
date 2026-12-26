@@ -2,7 +2,10 @@
 const DISPLAY_NAMES = new Map([
   ['aloyoga', 'Alo Yoga'],
   ['americaneagle', 'American Eagle'],
+  ['bananarepublic', 'Banana Republic'],
   ['brandymelville', 'Brandy Melville'],
+  ['jcrew', 'J.Crew'],
+  ['oldnavy', 'Old Navy'],
   ['princesspolly', 'Princess Polly'],
 ]);
 

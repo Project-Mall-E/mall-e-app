@@ -14,6 +14,13 @@ describe('formatStoreName', () => {
     expect(formatStoreName('PRINCESSPOLLY')).toBe('Princess Polly');
   });
 
+  it('writes the names that the general rule gets wrong', () => {
+    expect(formatStoreName('JCrew')).toBe('J.Crew');
+    expect(formatStoreName('OldNavy')).toBe('Old Navy');
+    expect(formatStoreName('BananaRepublic')).toBe('Banana Republic');
+    expect(formatStoreName('J.Crew')).toBe('J.Crew');
+  });
+
   it('treats a name that matches an object property as an ordinary name', () => {
     expect(formatStoreName('constructor')).toBe('Constructor');
   });
