@@ -63,7 +63,7 @@
     "@types/react": "~19.3.0",
     "@typescript-eslint/eslint-plugin": "^8.57.0",
     "cspell": "^9.7.0",
-    "eslint": "^9.39.4",
+    "eslint": "^10.17.0",
     "eslint-config-expo": "~58.0.4",
     "eslint-plugin-react": "^7.37.5",
     "jest": "~30.5.2",
