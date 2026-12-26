@@ -101,6 +101,11 @@ describe('tagSearch', () => {
     expect(tagSearch('T-Shirts')).toEqual({ query: 't-shirts', filters: EMPTY_FILTERS });
   });
 
+  it('searches the suit and set types as text', () => {
+    expect(tagSearch('Suits')).toEqual({ query: 'suits', filters: EMPTY_FILTERS });
+    expect(tagSearch('Sets')).toEqual({ query: 'sets', filters: EMPTY_FILTERS });
+  });
+
   it('has nothing for a tag search cannot show', () => {
     for (const tag of ['New Arrivals', 'Trending', 'constructor', '']) expect(tagSearch(tag)).toBeNull();
   });

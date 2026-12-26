@@ -128,8 +128,8 @@ export type TagSearch = { query: string; filters: SearchFilters };
  */
 const TEXT_TAGS = [
   'accessories', 'activewear', 'bags', 'bottoms', 'casual', 'dresses', 'formal', 'jeans', 'kids',
-  'outerwear', 'shoes', 'shorts', 'skirts', 'sleepwear', 'sweaters', 'swimwear', 't-shirts', 'tops',
-  'underwear', 'vacation', 'workwear',
+  'outerwear', 'sets', 'shoes', 'shorts', 'skirts', 'sleepwear', 'suits', 'sweaters', 'swimwear',
+  't-shirts', 'tops', 'underwear', 'vacation', 'workwear',
 ];
 
 const TAG_SEARCHES = new Map<string, TagSearch>([
