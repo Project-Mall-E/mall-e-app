@@ -20,6 +20,8 @@ export type ProductRow = {
   /** Paging position from `search_catalog`; not part of Product. */
   rank?: number | null;
   id?: number | string | null;
+  /** From `shuffled_products_by_store`, for the next page; not part of Product. */
+  pool_floor?: number | string | null;
 };
 
 function parseTags(raw: ProductRow['tags']): ProductTagRow[] {

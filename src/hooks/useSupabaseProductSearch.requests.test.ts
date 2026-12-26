@@ -7,7 +7,7 @@ import { EMPTY_FILTERS, SearchFilters } from '../utils/searchFilters';
 const rpc = supabase.rpc as jest.Mock;
 const from = supabase.from as jest.Mock;
 const calls = (name: string) => rpc.mock.calls.filter(c => c[0] === name).map(c => c[1]);
-const feedCalls = () => calls('newest_products_by_store').length;
+const feedCalls = () => calls('shuffled_products_by_store').length;
 const productCalls = () => calls('search_catalog').length + feedCalls();
 const countCalls = () => calls('search_catalog_facets').length;
 

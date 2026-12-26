@@ -27,7 +27,7 @@ import { useSubscribedStores } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
 import { EMPTY_FILTERS, SearchFilters } from '../utils/searchFilters';
 import { describeFilters } from '../utils/filterChips';
-import { HomeTab, searchPlaceholder, tabFilters } from '../utils/homeTabs';
+import { HomeTab, searchPlaceholder, tabFilters, NEW_IN_POOL } from '../utils/homeTabs';
 import { RootStackParamList, Product } from '../types';
 import {
   collapseProgress,
@@ -82,6 +82,7 @@ const HomeScreen = () => {
   } = useSupabaseProductSearch(searchQuery, filters, {
     browseAll: true,
     mixStores: true,
+    recentPool: tab === 'new' ? NEW_IN_POOL : undefined,
     enabled: !showFollowPrompt,
     withCounts: panelOpen,
   });

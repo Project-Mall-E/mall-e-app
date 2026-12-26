@@ -11,8 +11,8 @@ const { q: _q, stores: _stores, ...BROWSE_FILTERS } = buildFilterArgs('', EMPTY_
 const fetchBatch = (page: FeedPage) => fetchStoreBatch(page, BROWSE_FILTERS, EXPLORE_STORE_PAGE_SIZE);
 
 /**
- * The Explore feed: the newest products of each selected store (every store when none is selected).
- * Each store has its own rows, so a store with no recent products is still in the feed.
+ * The Explore feed: products of each selected store (every store when none is selected), different ones
+ * on each load. Each store has its own rows, so a store with no recent products is still in the feed.
  */
 export const useExploreProducts = (selectedStores: string[]) => {
   const [products, setProducts] = useState<Product[]>([]);

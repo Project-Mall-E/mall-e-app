@@ -1,7 +1,7 @@
 /**
- * A feed of the newest products of each store, mixed. `newest_products_by_store` answers for every
- * store in one request, with one cursor per store. One list of all stores by id would not do: a
- * scrape adds one store's rows as a block, so a page of it usually holds a single store.
+ * A feed of products of each store, mixed. `shuffled_products_by_store` answers for every store in one
+ * request, with one cursor per store. A seed sets the order of each store's products, so every fresh
+ * load shows different ones and the pages of one load stay stable.
  */
 import { Product } from '../types';
 import { supabase } from './supabase';
@@ -19,12 +19,23 @@ export function cursorAfter(rows: ProductRow[]): Cursor | null {
 /** The most rows the database gives for one store. Asking for more would look like the end of a store. */
 const MAX_ROWS_PER_STORE = 100;
 
-/** A page to ask for: its stores (`null` is every store) and the last id shown of each. */
-export type FeedPage = { stores: string[] | null; cursors: Record<string, number> | null };
+/** Where a store's next page starts: the last product shown, and the oldest one of its recent pool. */
+type StoreCursor = { id: number; floor: number };
 
-/** The first page of the selected stores; with none selected, of every store. */
-export function firstPage(stores: string[]): FeedPage {
-  return { stores: stores.length > 0 ? stores : null, cursors: null };
+/** A page to ask for. `stores` is `null` for every store. */
+export type FeedPage = {
+  stores: string[] | null;
+  cursors: Record<string, StoreCursor> | null;
+  /** The same for every page of one load, so no product comes twice. */
+  seed: number;
+  /** If set, the newest so many products of each store come first. */
+  recentPool: number | null;
+};
+
+/** The first page of a new load of the selected stores; with none selected, of every store. */
+export function firstPage(stores: string[], recentPool: number | null = null): FeedPage {
+  const seed = Math.floor(Math.random() * 2 ** 31);
+  return { stores: stores.length > 0 ? stores : null, cursors: null, seed, recentPool };
 }
 
 /** The search arguments without the text and the stores: the feed has no text, and a page names its stores. */
@@ -36,8 +47,10 @@ type FilterArgs = Omit<ReturnType<typeof buildFilterArgs>, 'q' | 'stores'>;
  */
 export async function fetchStoreBatch(page: FeedPage, filters: FilterArgs, rowsPerStore: number) {
   const pageSize = Math.min(rowsPerStore, MAX_ROWS_PER_STORE);
-  const { data, error } = await supabase.rpc('newest_products_by_store', {
+  const { data, error } = await supabase.rpc('shuffled_products_by_store', {
     ...filters,
+    seed: page.seed,
+    recent_pool: page.recentPool,
     stores: page.stores,
     page_size: pageSize,
     cursors: page.cursors,
@@ -45,21 +58,22 @@ export async function fetchStoreBatch(page: FeedPage, filters: FilterArgs, rowsP
   if (error) throw error;
   const rows = (data as ProductRow[] | null) ?? [];
 
-  const found = new Map<string, { count: number; lastId: number }>();
+  const found = new Map<string, { count: number; last: StoreCursor }>();
   for (const row of rows) {
     if (row.store == null || row.id == null) continue;
     const count = (found.get(row.store)?.count ?? 0) + 1;
-    // The rows of a store come newest first, so the last one is where its next page starts.
-    found.set(row.store, { count, lastId: Number(row.id) });
+    // The rows of a store come in order, so the last one is where its next page starts.
+    found.set(row.store, { count, last: { id: Number(row.id), floor: Number(row.pool_floor ?? 0) } });
   }
   // A store with fewer rows than asked for is finished. Leaving it out matters: a store with no
-  // cursor starts again at its newest product.
+  // cursor starts again at its first product.
   const open = [...found].filter(([, store]) => store.count >= pageSize);
   const next: FeedPage | null =
     open.length > 0
       ? {
+          ...page,
           stores: open.map(([name]) => name),
-          cursors: Object.fromEntries(open.map(([name, store]) => [name, store.lastId])),
+          cursors: Object.fromEntries(open.map(([name, store]) => [name, store.last])),
         }
       : null;
 

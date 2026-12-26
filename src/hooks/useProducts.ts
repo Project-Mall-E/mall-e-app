@@ -18,7 +18,7 @@ type Options = {
   stores: string[] | null;
 };
 
-/** The newest products of every store, for the discovery rows on Search. */
+/** Products of every store, different on each load, for the discovery rows on Search. */
 export const useProducts = ({ enabled, stores }: Options) => {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
