@@ -102,14 +102,15 @@ describe('useExploreProducts', () => {
     expect(longestRun(result.current.products)).toBeLessThanOrEqual(2);
   });
 
-  it('gives a different order after a refresh', async () => {
+  it('shows different products after a refresh', async () => {
+    jest.spyOn(Math, 'random').mockReturnValue(0.25);
     const { result } = await load(['big', 'old']);
     const before = result.current.products.map(p => p.item_link);
+    jest.spyOn(Math, 'random').mockReturnValue(0.75);
     await act(async () => result.current.refresh());
     await waitFor(() => expect(result.current.refreshing).toBe(false));
     const after = result.current.products.map(p => p.item_link);
-    expect([...after].sort()).toEqual([...before].sort());
-    expect(after).not.toEqual(before);
+    expect([...after].sort()).not.toEqual([...before].sort());
   });
 
   it('has no next page when every store is finished', async () => {

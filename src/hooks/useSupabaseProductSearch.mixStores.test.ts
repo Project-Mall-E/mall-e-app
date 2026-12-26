@@ -2,7 +2,7 @@ import { renderHook, waitFor, act } from '@testing-library/react-native';
 import { useSupabaseProductSearch } from './useSupabaseProductSearch';
 import { supabase } from '../lib/supabase';
 import { EMPTY_FILTERS, SEARCH_PAGE_SIZE, SearchFilters } from '../utils/searchFilters';
-import { FeedArgs, shuffledByStore } from '../testUtils/shuffledByStore';
+import { FeedArgs, seededOrder, shuffledByStore } from '../testUtils/shuffledByStore';
 
 const ids = (from: number, count: number) => Array.from({ length: count }, (_, i) => from - i);
 
@@ -104,10 +104,13 @@ describe('useSupabaseProductSearch with mixStores', () => {
   it('asks for each next page in one request, without repeats or moved rows, over three pages', async () => {
     const { result } = await home();
     const first = links(result.current.data);
+    const { seed } = requests()[0];
+    /** The last id of a store after `shown` products. */
+    const last = (store: string, shown: number) => seededOrder(CATALOG[store], seed)[shown - 1];
     rpc.mockClear();
     await act(async () => result.current.loadMore());
     expect(requests()).toEqual([
-      expect.objectContaining({ stores: ['a', 'b', 'c'], cursors: { a: at(9981), b: at(481), c: at(81) } }),
+      expect.objectContaining({ stores: ['a', 'b', 'c'], cursors: { a: at(last('a', 20)), b: at(last('b', 20)), c: at(last('c', 20)) } }),
     ]);
     expect(links(result.current.data).slice(0, first.length)).toEqual(first);
     expect(result.current.data).toHaveLength(60 + 20 + 20 + 5);
@@ -115,7 +118,7 @@ describe('useSupabaseProductSearch with mixStores', () => {
     expect(longestRun(result.current.data.slice(0, first.length + 3))).toBeLessThanOrEqual(2);
     rpc.mockClear();
     await act(async () => result.current.loadMore());
-    expect(requests()).toEqual([expect.objectContaining({ stores: ['a', 'b'], cursors: { a: at(9961), b: at(461) } })]);
+    expect(requests()).toEqual([expect.objectContaining({ stores: ['a', 'b'], cursors: { a: at(last('a', 40)), b: at(last('b', 40)) } })]);
     expect(new Set(links(result.current.data)).size).toBe(result.current.data.length);
     expect([count(result.current.data, 'a'), count(result.current.data, 'b'), count(result.current.data, 'c')]).toEqual([60, 50, 25]);
   });
@@ -164,20 +167,21 @@ describe('useSupabaseProductSearch with mixStores', () => {
     expect(result.current.loadingMore).toBe(false);
   });
 
-  it('gives a different order on refresh and keeps the list while it loads', async () => {
+  it('shows different products on refresh and keeps the list while it loads', async () => {
+    jest.spyOn(Math, 'random').mockReturnValue(0.25);
     const { result } = await home();
     const before = links(result.current.data);
     let release: () => void = () => {};
     serve(args => new Promise(done => (release = () => done(answer(args)))));
     rpc.mockClear();
+    jest.spyOn(Math, 'random').mockReturnValue(0.75);
     await act(async () => result.current.refresh());
     expect(result.current.refreshing).toBe(true);
     expect(links(result.current.data)).toEqual(before);
     await waitFor(() => expect(requests()).toHaveLength(1));
     await act(async () => release());
     await waitFor(() => expect(result.current.refreshing).toBe(false));
-    expect(links(result.current.data)).not.toEqual(before);
-    expect([...links(result.current.data)].sort()).toEqual([...before].sort());
+    expect([...links(result.current.data)].sort()).not.toEqual([...before].sort());
   });
 
   it('sends one seed with every page of a load, and a new one on refresh', async () => {

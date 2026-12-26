@@ -18,7 +18,11 @@ const sent = () => rpc.mock.calls.map(c => c[1]);
 
 beforeEach(() => {
   rpc.mockReset().mockImplementation((_name: string, args: FeedArgs) => shuffledByStore(CATALOG, args));
+  // Seed 0: the stand-in gives each store newest first, so the cursors below are known.
+  jest.spyOn(Math, 'random').mockReturnValue(0);
 });
+
+afterEach(() => jest.restoreAllMocks());
 
 describe('fetchStoreBatch', () => {
   it('asks for every store in one request, with no store list and no cursors', async () => {
@@ -41,7 +45,6 @@ describe('fetchStoreBatch', () => {
     await fetchStoreBatch(firstPage([]), FILTERS, 20);
     await fetchStoreBatch(firstPage([]), FILTERS, 20);
     expect(sent().map(args => args.seed)).toEqual([2 ** 29, 3 * 2 ** 29]);
-    jest.restoreAllMocks();
   });
 
   it('sends the same seed and recent pool with every page, and keeps each store\'s pool floor', async () => {
