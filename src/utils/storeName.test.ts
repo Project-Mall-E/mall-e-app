@@ -21,6 +21,22 @@ describe('formatStoreName', () => {
     expect(formatStoreName('J.Crew')).toBe('J.Crew');
   });
 
+  it('writes the joined shoe store names with spaces', () => {
+    expect(formatStoreName('DrMartens')).toBe('Dr. Martens');
+    expect(formatStoreName('DRMARTENS')).toBe('Dr. Martens');
+    expect(formatStoreName('DolceVita')).toBe('Dolce Vita');
+    expect(formatStoreName('DOLCEVITA')).toBe('Dolce Vita');
+    expect(formatStoreName('SteveMadden')).toBe('Steve Madden');
+    expect(formatStoreName('STEVEMADDEN')).toBe('Steve Madden');
+  });
+
+  it('shows the other shoe store names as they are stored', () => {
+    expect(formatStoreName('Puma')).toBe('Puma');
+    expect(formatStoreName('Birkenstock')).toBe('Birkenstock');
+    expect(formatStoreName('On')).toBe('On');
+    expect(formatStoreName('Saucony')).toBe('Saucony');
+  });
+
   it('treats a name that matches an object property as an ordinary name', () => {
     expect(formatStoreName('constructor')).toBe('Constructor');
   });

@@ -4,9 +4,12 @@ const DISPLAY_NAMES = new Map([
   ['americaneagle', 'American Eagle'],
   ['bananarepublic', 'Banana Republic'],
   ['brandymelville', 'Brandy Melville'],
+  ['dolcevita', 'Dolce Vita'],
+  ['drmartens', 'Dr. Martens'],
   ['jcrew', 'J.Crew'],
   ['oldnavy', 'Old Navy'],
   ['princesspolly', 'Princess Polly'],
+  ['stevemadden', 'Steve Madden'],
 ]);
 
 // Readable store name for display. The stored value stays the key for following and filtering.
