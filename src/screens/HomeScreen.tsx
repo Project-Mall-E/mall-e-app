@@ -27,7 +27,7 @@ import { useSubscribedStores } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
 import { EMPTY_FILTERS, SearchFilters } from '../utils/searchFilters';
 import { describeFilters } from '../utils/filterChips';
-import { HomeTab, searchPlaceholder, tabFilters, NEW_IN_POOL } from '../utils/homeTabs';
+import { HomeTab, onlyFollowedStores, searchPlaceholder, tabFilters, NEW_IN_POOL } from '../utils/homeTabs';
 import { RootStackParamList, Product } from '../types';
 import {
   collapseProgress,
@@ -87,7 +87,11 @@ const HomeScreen = () => {
     withCounts: panelOpen,
   });
 
-  const { full: fullHeight, collapsed: collapsedHeight } = headerHeights(isModified);
+  // "New in" starts with the followed stores. That is not a change, but the filter must be seen and removable.
+  const followedOnly = tab === 'new' && onlyFollowedStores(filters.stores, subscribedStores);
+  const showDefaultStores = followedOnly && !isModified;
+  const showFilterRow = isModified || showDefaultStores;
+  const { full: fullHeight, collapsed: collapsedHeight } = headerHeights(showFilterRow);
   // The header keeps its full height and slides up, because the native driver can move a view but
   // cannot resize it. The distance is the same with and without the filter row.
   const slide = collapsedHeight - fullHeight;
@@ -138,9 +142,17 @@ const HomeScreen = () => {
   }, [navigation]);
 
   const filtersText = describeFilters(filters);
-  // Clearing keeps what the tab is about: the followed stores, or sale products.
-  const cleared: SearchFilters = { ...EMPTY_FILTERS, stores: defaults.stores, onSale: defaults.onSale };
+  // Clearing keeps what the tab is about: the followed stores, or sale products. All stores chosen
+  // on "New in" stays chosen.
+  const keptStores = tab === 'new' && filters.stores.length === 0 ? [] : defaults.stores;
+  const cleared: SearchFilters = { ...EMPTY_FILTERS, stores: keptStores, onSale: defaults.onSale };
   const canClear = filtersKey(filters) !== filtersKey(cleared);
+  const showAllStores = followedOnly ? () => setFilters({ ...filters, stores: [] }) : undefined;
+  /** The empty state's buttons: all stores comes first while only the followed stores show. */
+  const emptyActions = (label?: string, action?: () => void) =>
+    showAllStores
+      ? { actionLabel: 'Show all stores', onAction: showAllStores, secondaryLabel: label, onSecondary: action }
+      : { actionLabel: label, onAction: action };
 
   const emptyComponent = showFollowPrompt ? (
     <EmptyState
@@ -163,16 +175,17 @@ const HomeScreen = () => {
       icon="search-outline"
       title={`No products match "${searchQuery.trim()}"`}
       hint={filtersText ? `Searching within ${filtersText}. Check the spelling or clear the filters.` : 'Check the spelling or try a different word.'}
-      actionLabel={canClear ? 'Clear filters' : 'Clear search'}
-      onAction={canClear ? () => setFilters(cleared) : () => setSearchQuery('')}
+      {...emptyActions(
+        canClear ? 'Clear filters' : 'Clear search',
+        canClear ? () => setFilters(cleared) : () => setSearchQuery('')
+      )}
     />
   ) : filtersText ? (
     <EmptyState
       icon="funnel-outline"
       title={`No products match ${filtersText}`}
-      hint={canClear ? 'Try removing a filter.' : 'Check again later.'}
-      actionLabel={canClear ? 'Clear filters' : undefined}
-      onAction={canClear ? () => setFilters(cleared) : undefined}
+      hint={canClear || showAllStores ? 'Try removing a filter.' : 'Check again later.'}
+      {...emptyActions(canClear ? 'Clear filters' : undefined, canClear ? () => setFilters(cleared) : undefined)}
     />
   ) : undefined;
 
@@ -263,7 +276,7 @@ const HomeScreen = () => {
               <SearchBar
                 value={searchQuery}
                 onChangeText={setSearchQuery}
-                placeholder={searchPlaceholder(tab)}
+                placeholder={searchPlaceholder(tab, followedOnly)}
                 autoFocus
               />
             </View>
@@ -294,7 +307,9 @@ const HomeScreen = () => {
         {filtersIcon}
       </Animated.View>
       <HomeTabs selected={tab} onSelect={selectTab} />
-      {isModified ? <HomeFilterChips filters={filters} onChange={setFilters} onReset={reset} /> : null}
+      {showFilterRow ? (
+        <HomeFilterChips filters={filters} onChange={setFilters} onReset={reset} followedOnly={showDefaultStores} />
+      ) : null}
     </Animated.View>
   );
 

@@ -4,7 +4,7 @@ import { Animated, BackHandler, StyleSheet } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import HomeScreen from "./HomeScreen";
 import { headerHeights } from "./homeHeaderMotion";
-import { Providers } from "../testUtils";
+import { Providers, TEST_USER_ID } from "../testUtils";
 import { lightColors } from "../context/ThemeContext";
 import { supabase } from "../lib/supabase";
 
@@ -49,6 +49,12 @@ const row = (n: number, store = "AmericanEagle") => ({
   tags: [],
 });
 
+const follow = (subscribedStores: string[]) =>
+  AsyncStorage.setItem(
+    "@mall_e_user_data",
+    JSON.stringify({ subscribedStores, favorites: [], lists: [], favoritesNewestFirst: true })
+  );
+
 type Mode = { products?: unknown[]; error?: boolean };
 let mode: Mode = {};
 
@@ -58,6 +64,8 @@ beforeEach(async () => {
   mockProfile = null;
   mode = { products: [row(1), row(2)] };
   await AsyncStorage.clear();
+  // No followed stores unless a test follows some, so "New in" has no store filter.
+  await follow([]);
   rpc.mockImplementation((name: string) => {
     if (name === "search_catalog_facets") return Promise.resolve({ data: [], error: null });
     if (mode.error) return Promise.resolve({ data: null, error: new Error("boom") });
@@ -120,10 +128,6 @@ describe("HomeScreen header", () => {
   });
 
   it("hides the logo row when scrolled down, and shows it again on the follow message", async () => {
-    await AsyncStorage.setItem(
-      "@mall_e_user_data",
-      JSON.stringify({ subscribedStores: [], favorites: [], lists: [], favoritesNewestFirst: true })
-    );
     await render(<HomeScreen />, { wrapper: Providers });
     const hidden = () =>
       screen.getByTestId("home-logo-row", { includeHiddenElements: true }).props.accessibilityElementsHidden;
@@ -182,11 +186,13 @@ describe("HomeScreen tabs", () => {
   const profile = { ...mensProfileValues(), price_max: 80, category_preferences: ["jeans"] };
 
   it("sends the filters of each tab", async () => {
+    await follow(["AmericanEagle"]);
     mockProfile = profile;
     await render(<HomeScreen />, { wrapper: Providers });
     await screen.findByText("Item 1");
     const shared = { gender: "mens", category: "jeans", price_max: 80 };
-    expect(lastArgs()).toEqual(expect.objectContaining({ ...shared, stores: null, only_on_sale: null }));
+    await waitFor(() => expect(lastArgs().stores).toEqual(["AmericanEagle"]));
+    expect(lastArgs()).toEqual(expect.objectContaining({ ...shared, only_on_sale: null }));
     await openShops();
     await waitFor(() => expect(lastArgs().stores).toEqual(["AmericanEagle"]));
     expect(lastArgs()).toEqual(expect.objectContaining({ ...shared, only_on_sale: null }));
@@ -196,6 +202,7 @@ describe("HomeScreen tabs", () => {
   });
 
   it("starts a new tab with its own filters", async () => {
+    await follow(["AmericanEagle"]);
     mockProfile = profile;
     await render(<HomeScreen />, { wrapper: Providers });
     await screen.findByText("Item 1");
@@ -211,10 +218,6 @@ describe("HomeScreen tabs", () => {
   });
 
   it("asks to follow a store on Your shops only", async () => {
-    await AsyncStorage.setItem(
-      "@mall_e_user_data",
-      JSON.stringify({ subscribedStores: [], favorites: [], lists: [], favoritesNewestFirst: true })
-    );
     await render(<HomeScreen />, { wrapper: Providers });
     expect(await screen.findByText("Item 1")).toBeTruthy();
     expect(screen.queryByText("Discover stores")).toBeNull();
@@ -321,6 +324,7 @@ describe("HomeScreen empty and error states", () => {
   });
 
   it("keeps the followed stores when it clears filters on Your shops", async () => {
+    await follow(["AmericanEagle"]);
     mockProfile = mensProfile;
     mode = { products: [] };
     await render(<HomeScreen />, { wrapper: Providers });
@@ -349,6 +353,139 @@ describe("HomeScreen empty and error states", () => {
     mode = { products: [row(3)] };
     await fireEvent.press(screen.getByText("Retry"));
     expect(await screen.findByText("Item 3")).toBeTruthy();
+  });
+});
+
+describe("HomeScreen New in with followed stores", () => {
+  const chip = () => screen.getByLabelText("Your shops, tap to show all stores");
+  const followed = ["AmericanEagle", "Gap"];
+  const open = async () => {
+    await follow(followed);
+    await render(<HomeScreen />, { wrapper: Providers });
+    await waitFor(() => expect(lastArgs().stores).toEqual(followed));
+    await screen.findByText("Item 1");
+  };
+  const search = () => fireEvent.press(screen.getByLabelText("Search"));
+
+  it("starts with the followed stores, one removable chip and nothing marked as changed", async () => {
+    await open();
+    expect(lastArgs().recent_pool).toBe(200);
+    expect(chip()).toBeTruthy();
+    expect(screen.queryByLabelText("Reset to my profile")).toBeNull();
+    expect(screen.queryByTestId("home-filter-dot")).toBeNull();
+    await search();
+    expect(screen.getByPlaceholderText("Search your shops")).toBeTruthy();
+  });
+
+  it("shows only the store chip in the default state, even with profile filters", async () => {
+    mockProfile = mensProfile;
+    await open();
+    expect(chip()).toBeTruthy();
+    expect(screen.queryByLabelText("Men's, tap to remove")).toBeNull();
+  });
+
+  it("starts the list below the filter row", async () => {
+    await open();
+    const spacer = StyleSheet.flatten(screen.getByTestId("home-list-spacer").props.style).height;
+    expect(spacer).toBe(headerHeights(true).full);
+  });
+
+  it("shows all stores after one tap on the chip, and Reset brings the followed stores back", async () => {
+    await open();
+    await fireEvent.press(chip());
+    await waitFor(() => expect(lastArgs().stores).toBeNull());
+    expect(screen.queryByLabelText("Your shops, tap to show all stores")).toBeNull();
+    expect(screen.getByTestId("home-filter-dot")).toBeTruthy();
+    await search();
+    expect(screen.getByPlaceholderText("Search all stores")).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("Reset to my profile"));
+    await waitFor(() => expect(lastArgs().stores).toEqual(followed));
+    expect(chip()).toBeTruthy();
+    expect(screen.queryByTestId("home-filter-dot")).toBeNull();
+    // The followed stores are unchanged.
+    const saved = await AsyncStorage.getItem(`@mall_e_user_data:${TEST_USER_ID}`);
+    expect(JSON.parse(saved ?? "{}").subscribedStores).toEqual(followed);
+  });
+
+  it("searches the followed stores, then all stores once the filter is removed", async () => {
+    await open();
+    await search();
+    await fireEvent.changeText(screen.getByPlaceholderText("Search your shops"), "shoes");
+    await waitFor(() => expect(lastArgs().q).toBe("shoes"));
+    expect(lastArgs().stores).toEqual(followed);
+    await fireEvent.press(chip());
+    await waitFor(() => expect(lastArgs().stores).toBeNull());
+    expect(lastArgs().q).toBe("shoes");
+  });
+
+  it("has the followed stores again after a tab change", async () => {
+    await open();
+    await fireEvent.press(chip());
+    await waitFor(() => expect(lastArgs().stores).toBeNull());
+    await fireEvent.press(tab("On sale"));
+    await waitFor(() => expect(lastArgs().only_on_sale).toBe(true));
+    expect(lastArgs().stores).toBeNull();
+    expect(screen.queryByTestId("home-filter-chips")).toBeNull();
+    await fireEvent.press(tab("New in"));
+    await waitFor(() => expect(lastArgs().stores).toEqual(followed));
+    expect(chip()).toBeTruthy();
+  });
+
+  it("offers all stores when the followed stores have nothing, with and without other filters", async () => {
+    mode = { products: [] };
+    await follow(followed);
+    await render(<HomeScreen />, { wrapper: Providers });
+    expect(await screen.findByText("No products match 2 shops")).toBeTruthy();
+    expect(screen.queryByText("Clear filters")).toBeNull();
+    mode = { products: [row(7)] };
+    await fireEvent.press(screen.getByText("Show all stores"));
+    expect(await screen.findByText("Item 7")).toBeTruthy();
+    expect(lastArgs().stores).toBeNull();
+  });
+
+  it("keeps all stores when it clears the other filters after the stores were removed", async () => {
+    mockProfile = mensProfile;
+    mode = { products: [] };
+    await follow(followed);
+    await render(<HomeScreen />, { wrapper: Providers });
+    expect(await screen.findByText("No products match Men's, 2 shops")).toBeTruthy();
+    expect(screen.getByText("Clear filters")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Show all stores"));
+    expect(await screen.findByText("No products match Men's")).toBeTruthy();
+    expect(screen.queryByText("Show all stores")).toBeNull();
+    mode = { products: [row(7)] };
+    await fireEvent.press(screen.getByText("Clear filters"));
+    expect(await screen.findByText("Item 7")).toBeTruthy();
+    expect(lastArgs().gender).toBeNull();
+    expect(lastArgs().stores).toBeNull();
+  });
+
+  it("offers all stores when a search of the followed stores finds nothing", async () => {
+    await open();
+    mode = { products: [] };
+    await search();
+    await fireEvent.changeText(screen.getByPlaceholderText("Search your shops"), "zzz");
+    expect(await screen.findByText('No products match "zzz"')).toBeTruthy();
+    expect(screen.getByText("Clear search")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Show all stores"));
+    await waitFor(() => expect(lastArgs().stores).toBeNull());
+  });
+
+  it("offers no all stores button on Your shops", async () => {
+    mode = { products: [] };
+    await follow(followed);
+    await render(<HomeScreen />, { wrapper: Providers });
+    await openShops();
+    expect(await screen.findByText("No products match 2 shops")).toBeTruthy();
+    expect(screen.queryByText("Show all stores")).toBeNull();
+  });
+
+  it("shows no store filter and no follow message with no followed stores", async () => {
+    await render(<HomeScreen />, { wrapper: Providers });
+    await waitFor(() => expect(lastArgs().stores).toBeNull());
+    await screen.findByText("Item 1");
+    expect(screen.queryByTestId("home-filter-chips")).toBeNull();
+    expect(screen.queryByText("Discover stores")).toBeNull();
   });
 });
 
@@ -447,6 +584,8 @@ describe("HomeScreen start-up requests", () => {
   });
 
   it("sends one product request, no store list and no filter counts until the panel opens", async () => {
+    // The default before the saved stores load, as the app shows this screen only after the load.
+    await follow(["AmericanEagle"]);
     (supabase.from as jest.Mock).mockClear();
     await render(<HomeScreen />, { wrapper: Providers });
     await screen.findByText("Item 1");

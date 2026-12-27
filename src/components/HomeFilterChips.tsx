@@ -11,31 +11,44 @@ type Props = {
   filters: SearchFilters;
   onChange: (next: SearchFilters) => void;
   onReset: () => void;
+  /** Nothing is changed and the followed stores are a default filter: show only their chip, without Reset. */
+  followedOnly?: boolean;
 };
 
-/** Shown when the filters are changed: Reset to my profile, then one chip per active filter (tap to remove). */
-const HomeFilterChips = memo(function HomeFilterChips({ filters, onChange, onReset }: Props) {
+/**
+ * Shown when the filters are changed: Reset to my profile, then one chip per active filter (tap to remove).
+ * With `followedOnly` it is one "Your shops" chip that shows all stores.
+ */
+const HomeFilterChips = memo(function HomeFilterChips({ filters, onChange, onReset, followedOnly = false }: Props) {
   const { colors } = useTheme();
-  const chips = useMemo(() => filterChips(filters), [filters]);
+  const chips = useMemo(() => {
+    const all = filterChips(filters).map(c => ({ ...c, hint: `${c.label}, tap to remove` }));
+    if (!followedOnly) return all;
+    return all
+      .filter(c => c.key === 'stores')
+      .map(c => ({ ...c, label: 'Your shops', hint: 'Your shops, tap to show all stores' }));
+  }, [filters, followedOnly]);
 
   return (
     <View testID="home-filter-chips" style={styles.row}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-        <Pressable
-          onPress={onReset}
-          accessibilityRole="button"
-          accessibilityLabel="Reset to my profile"
-          style={[styles.reset, { borderColor: colors.tabActive }]}
-        >
-          <Ionicons name="refresh" size={16} color={colors.tabActive} />
-          <Text style={[styles.text, { color: colors.tabActive }]}>Reset to my profile</Text>
-        </Pressable>
+        {followedOnly ? null : (
+          <Pressable
+            onPress={onReset}
+            accessibilityRole="button"
+            accessibilityLabel="Reset to my profile"
+            style={[styles.reset, { borderColor: colors.tabActive }]}
+          >
+            <Ionicons name="refresh" size={16} color={colors.tabActive} />
+            <Text style={[styles.text, { color: colors.tabActive }]}>Reset to my profile</Text>
+          </Pressable>
+        )}
         {chips.map(c => (
           <Pressable
             key={c.key}
             onPress={() => onChange(c.without(filters))}
             accessibilityRole="button"
-            accessibilityLabel={`${c.label}, tap to remove`}
+            accessibilityLabel={c.hint}
             style={[styles.chip, { backgroundColor: colors.tabActive }]}
           >
             <Text style={[styles.text, { color: colors.primaryText }]}>{c.label}</Text>
