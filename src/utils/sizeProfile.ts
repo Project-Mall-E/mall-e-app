@@ -216,7 +216,7 @@ const GARMENT_TAGS: Partial<Record<string, Garment>> = {
 
 /** The size fields a product's tags point to. A product with no garment tag can use any. */
 function productGarments(tags: string[]): (field: string) => boolean {
-  const found = new Set(tags.flatMap((t) => GARMENT_TAGS[t.toLowerCase()] ?? []));
+  const found = new Set(tags.flatMap((t) => (Object.hasOwn(GARMENT_TAGS, t.toLowerCase()) ? GARMENT_TAGS[t.toLowerCase()]! : [])));
   if (found.size === 0) return (field) => field !== 'ranges';
   // Toddler and baby hold one "clothing" field for everything that is not a shoe.
   if ([...found].some((g) => g !== 'shoes')) found.add('clothing');

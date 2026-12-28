@@ -112,6 +112,7 @@ describe('labels and garments', () => {
     expect(values(['Womens', 'Jeans'])).toEqual(['L']);
     expect(values(['Womens', 'Shoes'])).toEqual([]);
     expect(values(['Womens'])).toEqual(['M', 'L']);
+    expect(values(['Womens', 'constructor'])).toEqual(['M', 'L']);
     expect(values(['Baby', 'Tops'])).toEqual(['6M']);
   });
 });
