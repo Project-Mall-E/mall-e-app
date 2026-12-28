@@ -2,15 +2,17 @@
 // Skip on any step finishes the setup with the picks so far, so the flow does not come back.
 import React, { useCallback, useEffect, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Text } from '../components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
 import { ErrorBox, PrimaryButton } from '../components/Form';
 import KeyboardView from '../components/KeyboardView';
-import { useSubscribedStores, useUserActions } from '../context/UserContext';
+import { useSubscribedStores, useUserActions, useUserSelector } from '../context/UserContext';
 import { useOnboardingFacets } from '../hooks/useOnboardingFacets';
 import { useShoppingProfile } from '../hooks/useShoppingProfile';
 import { useStores } from '../hooks/useStores';
+import { sizePromptKey } from '../lib/sizePromptKey';
 import { PRICE_BANDS } from '../utils/searchFilters';
 import { cleanSizes, genderColumnFor, knownSections, type Section, type SizePreferences } from '../utils/sizeProfile';
 import { DoneStep, PreferencesStep, SectionsStep, SizesStep, StoresStep } from '../screens/onboarding/OnboardingSteps';
@@ -19,6 +21,7 @@ export default function OnboardingNavigator() {
   const { colors } = useTheme();
   const s = makeStyles(colors);
   const subscribedStores = useSubscribedStores();
+  const accountId = useUserSelector((values) => values.accountId);
   const { toggleStoreSubscription } = useUserActions();
   const { saveShoppingProfile } = useShoppingProfile();
   const { stores, loading, error, refetch } = useStores();
@@ -80,6 +83,12 @@ export default function OnboardingNavigator() {
       subscribedStores.filter((n) => !picked.includes(n)).forEach(toggleStoreSubscription);
       picked.filter((n) => !subscribedStores.includes(n)).forEach(toggleStoreSubscription);
     }
+    // This setup asks for sizes, so Home must not ask again. Written before the save, which opens Home.
+    if (accountId) {
+      await AsyncStorage.setItem(sizePromptKey(accountId), '1').catch((error) => {
+        console.error('Error saving the size message flag:', error);
+      });
+    }
     const band = priceIndex === null ? null : PRICE_BANDS[priceIndex];
     const { error: saveErr } = await saveShoppingProfile({
       genderPreference: genderColumnFor(sections),
@@ -92,7 +101,7 @@ export default function OnboardingNavigator() {
     // On success the profile reload swaps this navigator for the main tabs.
     if (saveErr) setSaveError('Could not save your choices. Check your connection and try again.');
     setSaving(false);
-  }, [saving, picked, subscribedStores, toggleStoreSubscription, priceIndex, saveShoppingProfile, sections, sizes, pickedCategories]);
+  }, [saving, accountId, picked, subscribedStores, toggleStoreSubscription, priceIndex, saveShoppingProfile, sections, sizes, pickedCategories]);
 
   const togglePick = (name: string) =>
     setPicked((prev) => (prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]));

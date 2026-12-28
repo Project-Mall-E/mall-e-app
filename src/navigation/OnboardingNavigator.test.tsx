@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react-
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import OnboardingNavigator from './OnboardingNavigator';
 import { Providers, TEST_USER_ID } from '../testUtils';
+import { sizePromptKey } from '../lib/sizePromptKey';
 
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
@@ -106,6 +107,8 @@ describe('OnboardingNavigator', () => {
     await press('Skip');
     await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
     expect(mockSave.mock.calls[0][0]).toMatchObject({ shoppingFor: ['womens'], sizePreferences: null });
+    // Home does not ask for the sizes that were just skipped.
+    expect(await AsyncStorage.getItem(sizePromptKey(TEST_USER_ID))).toBe('1');
   });
 
   it('Back keeps the sizes, and a removed section loses its own', async () => {
