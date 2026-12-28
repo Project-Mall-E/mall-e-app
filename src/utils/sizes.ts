@@ -1,4 +1,5 @@
 import { ProductSize, SavedSize } from '../types';
+import { RANGE_LABELS } from './sizeProfile';
 
 const SYSTEM_ORDER = [
   'baby', 'toddler', 'kids', 'letter', 'numeric', 'waist', 'shoe-kids', 'shoe-women', 'shoe-men', 'one-size',
@@ -61,14 +62,5 @@ export function isYourSize(size: ProductSize, saved: SavedSize[]): boolean {
   return size.in_stock === true && saved.some(s => s.system === size.system && s.value === size.value);
 }
 
-const RANGE_LABELS = new Map([
-  ['standard', 'Standard'],
-  ['plus', 'Plus'],
-  ['petite', 'Petite'],
-  ['tall', 'Tall'],
-  ['big-tall', 'Big & tall'],
-  ['maternity', 'Maternity'],
-]);
-
 export const sizeRangeLabels = (ranges: string[]): string[] =>
-  ranges.flatMap(range => RANGE_LABELS.get(range) ?? []);
+  ranges.flatMap(range => (Object.hasOwn(RANGE_LABELS, range) ? RANGE_LABELS[range] : []));

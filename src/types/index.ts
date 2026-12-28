@@ -1,4 +1,6 @@
 // src/types/index.ts
+import type { SizePreferences } from '../utils/sizeProfile';
+
 export interface Product {
   store: string;
   item_name: string;
@@ -53,6 +55,9 @@ export interface Profile {
   onboarded_at: string | null;
   /** Gender facet value (`mens`, `womens`). Null means show everything. */
   gender_preference: string | null;
+  /** `womens`, `mens`, `girls`, `boys`, `toddler`, `baby`. Empty or null means no choice. */
+  shopping_for: string[] | null;
+  size_preferences: SizePreferences | null;
   category_preferences: string[] | null;
   price_min: number | null;
   price_max: number | null;

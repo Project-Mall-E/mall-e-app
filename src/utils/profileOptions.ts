@@ -1,4 +1,5 @@
 import { formatFacetValue, PRICE_BANDS } from './searchFilters';
+import { SECTION_LABELS, sizesLabel } from './sizeProfile';
 import type { ShoppingProfileValues } from '../hooks/useShoppingProfile';
 
 export const genderLabel = formatFacetValue;
@@ -23,11 +24,18 @@ export function categoriesLabel(values: string[]): string {
   return `${values.length} categories`;
 }
 
+/** A profile with no section keeps the gender that it saved. */
+function shoppingForLabel({ shoppingFor, genderPreference }: ShoppingProfileValues): string {
+  if (shoppingFor.length > 0) return shoppingFor.map((s) => SECTION_LABELS[s]).join(', ');
+  return genderPreference ? genderLabel(genderPreference) : 'Everything';
+}
+
 /** What each Settings row shows. A user who skipped onboarding sees "Not set". */
 export function profileRowValues(values: ShoppingProfileValues, isOnboarded: boolean) {
-  if (!isOnboarded) return { gender: 'Not set', categories: 'Not set', price: 'Not set' };
+  if (!isOnboarded) return { shoppingFor: 'Not set', sizes: 'Not set', categories: 'Not set', price: 'Not set' };
   return {
-    gender: values.genderPreference ? genderLabel(values.genderPreference) : 'Everything',
+    shoppingFor: shoppingForLabel(values),
+    sizes: sizesLabel(values.sizePreferences, values.shoppingFor),
     categories: categoriesLabel(values.categoryPreferences),
     price: priceLabel(values.priceMin, values.priceMax),
   };

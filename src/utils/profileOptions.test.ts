@@ -15,8 +15,8 @@ describe('profileOptions', () => {
     expect(genderLabel('womens')).toBe("Women's");
   });
   it('shows Not set until onboarded', () => {
-    const v = { genderPreference: 'mens', categoryPreferences: ['a'], priceMin: 1, priceMax: 2 };
-    expect(profileRowValues(v, false)).toEqual({ gender: 'Not set', categories: 'Not set', price: 'Not set' });
-    expect(profileRowValues(v, true).gender).toBe("Men's");
+    const v = { genderPreference: 'mens', shoppingFor: [], sizePreferences: null, categoryPreferences: ['a'], priceMin: 1, priceMax: 2 };
+    expect(profileRowValues(v, false)).toEqual({ shoppingFor: 'Not set', sizes: 'Not set', categories: 'Not set', price: 'Not set' });
+    expect(profileRowValues(v, true).shoppingFor).toBe("Men's");
   });
 });

@@ -8,16 +8,18 @@ import { formatStoreName } from '../utils/storeName';
 import { isYourSize, sizeRangeLabels, sortSizes } from '../utils/sizes';
 import { FEED } from './feedLayout';
 
-type Props = { itemLink: string; store: string };
+type Props = { itemLink: string; store: string; tags?: string[] };
+
+const NO_TAGS: string[] = [];
 
 /**
  * A label line and one row that scrolls sideways. Both keep their height while the sizes load and
  * when there are none, so the content below does not move.
  */
-export default function ProductSizes({ itemLink, store }: Props) {
+export default function ProductSizes({ itemLink, store, tags = NO_TAGS }: Props) {
   const { colors } = useTheme();
   const { loading, sizes, ranges } = useProductSizes(itemLink);
-  const saved = useSavedSizes();
+  const saved = useSavedSizes(tags);
   const rangeText = sizeRangeLabels(ranges).join(', ');
   const storeName = formatStoreName(store) || 'the store';
 

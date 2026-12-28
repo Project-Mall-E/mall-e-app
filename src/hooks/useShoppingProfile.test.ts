@@ -25,12 +25,20 @@ function mockUpdate(result: unknown) {
 beforeEach(() => refreshProfile.mockReset());
 
 describe('buildSearchFilters', () => {
-  const v = { genderPreference: null, categoryPreferences: [] as string[], priceMin: null, priceMax: null };
+  const v = { genderPreference: null, shoppingFor: [], sizePreferences: null, categoryPreferences: [] as string[], priceMin: null, priceMax: null };
   it('sets no gender when the preference is null', () => {
     expect(buildSearchFilters(v, []).gender).toBeNull();
   });
   it('uses one gender', () => {
     expect(buildSearchFilters({ ...v, genderPreference: 'womens' }, []).gender).toBe('womens');
+  });
+  it('uses one section, none for two sections, and kids for child sections', () => {
+    expect(buildSearchFilters({ ...v, shoppingFor: ['mens'] }, []).gender).toBe('mens');
+    expect(buildSearchFilters({ ...v, shoppingFor: ['womens', 'girls'], genderPreference: 'womens' }, []).gender).toBeNull();
+    expect(buildSearchFilters({ ...v, shoppingFor: ['girls', 'baby'] }, []).gender).toBe('kids');
+  });
+  it('keeps the gender of an old profile with no section', () => {
+    expect(buildSearchFilters({ ...v, genderPreference: 'unisex' }, []).gender).toBe('unisex');
   });
   it('handles no stores and several stores', () => {
     expect(buildSearchFilters(v, []).stores).toEqual([]);
@@ -70,7 +78,7 @@ describe('useShoppingProfile', () => {
     const { result } = await renderHook(() => useShoppingProfile());
     let out: { error: Error | null } | undefined;
     await act(async () => {
-      out = await result.current.saveShoppingProfile({ genderPreference: 'womens', categoryPreferences: ['dresses'], priceMin: 10, priceMax: 70 });
+      out = await result.current.saveShoppingProfile({ genderPreference: 'womens', shoppingFor: [], sizePreferences: null, categoryPreferences: ['dresses'], priceMin: 10, priceMax: 70 });
     });
     expect(out?.error).toBeNull();
     expect(supabase.from).toHaveBeenCalledWith('profiles');
@@ -80,6 +88,8 @@ describe('useShoppingProfile', () => {
       category_preferences: ['dresses'],
       price_min: 10,
       price_max: 70,
+      shopping_for: [],
+      size_preferences: null,
     });
     expect(eq).toHaveBeenCalledWith('id', 'u1');
     expect(refreshProfile).toHaveBeenCalledTimes(1);
@@ -91,7 +101,7 @@ describe('useShoppingProfile', () => {
     const { result } = await renderHook(() => useShoppingProfile());
     let out: { error: Error | null } | undefined;
     await act(async () => {
-      out = await result.current.saveShoppingProfile({ genderPreference: null, categoryPreferences: [], priceMin: null, priceMax: null });
+      out = await result.current.saveShoppingProfile({ genderPreference: null, shoppingFor: [], sizePreferences: null, categoryPreferences: [], priceMin: null, priceMax: null });
     });
     expect(out?.error?.message).toBe('denied');
     expect(refreshProfile).not.toHaveBeenCalled();
@@ -103,7 +113,7 @@ describe('useShoppingProfile', () => {
     const { result } = await renderHook(() => useShoppingProfile());
     let out: { error: Error | null } | undefined;
     await act(async () => {
-      out = await result.current.saveShoppingProfile({ genderPreference: null, categoryPreferences: [], priceMin: null, priceMax: null });
+      out = await result.current.saveShoppingProfile({ genderPreference: null, shoppingFor: [], sizePreferences: null, categoryPreferences: [], priceMin: null, priceMax: null });
     });
     expect(out?.error?.message).toBe('Profile not found.');
     expect(refreshProfile).not.toHaveBeenCalled();
@@ -115,7 +125,7 @@ describe('useShoppingProfile', () => {
     const { result } = await renderHook(() => useShoppingProfile());
     let out: { error: Error | null } | undefined;
     await act(async () => {
-      out = await result.current.saveShoppingProfile({ genderPreference: null, categoryPreferences: [], priceMin: null, priceMax: null });
+      out = await result.current.saveShoppingProfile({ genderPreference: null, shoppingFor: [], sizePreferences: null, categoryPreferences: [], priceMin: null, priceMax: null });
     });
     expect(out?.error?.message).toBe('network down');
   });

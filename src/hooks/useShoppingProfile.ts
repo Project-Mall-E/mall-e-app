@@ -3,9 +3,12 @@ import { useAuth } from '../context/AuthContext';
 import { useSubscribedStores } from '../context/UserContext';
 import { supabase } from '../lib/supabase';
 import { EMPTY_FILTERS, type SearchFilters } from '../utils/searchFilters';
+import { genderForSections, knownSections, type Section, type SizePreferences } from '../utils/sizeProfile';
 
 export type ShoppingProfileValues = {
   genderPreference: string | null;
+  shoppingFor: Section[];
+  sizePreferences: SizePreferences | null;
   categoryPreferences: string[];
   priceMin: number | null;
   priceMax: number | null;
@@ -16,8 +19,8 @@ export function buildSearchFilters(values: ShoppingProfileValues, stores: string
   return {
     ...EMPTY_FILTERS,
     stores: [...stores],
-    // Null gender means "show everything", so no gender filter.
-    gender: values.genderPreference,
+    // Null gender means "show everything", so no gender filter. A profile with no section keeps its gender.
+    gender: values.shoppingFor.length > 0 ? genderForSections(values.shoppingFor) : values.genderPreference,
     // SearchFilters holds one category. With several picked, leave it empty so no pick is dropped.
     category: values.categoryPreferences.length === 1 ? values.categoryPreferences[0] : null,
     priceMin: values.priceMin,
@@ -32,6 +35,8 @@ export function useShoppingProfile() {
   const values: ShoppingProfileValues = useMemo(
     () => ({
       genderPreference: profile?.gender_preference ?? null,
+      shoppingFor: knownSections(profile?.shopping_for),
+      sizePreferences: profile?.size_preferences ?? null,
       categoryPreferences: profile?.category_preferences ?? [],
       priceMin: profile?.price_min ?? null,
       priceMax: profile?.price_max ?? null,
@@ -51,6 +56,8 @@ export function useShoppingProfile() {
           .update({
             onboarded_at: new Date().toISOString(),
             gender_preference: next.genderPreference,
+            shopping_for: next.shoppingFor,
+            size_preferences: next.sizePreferences,
             category_preferences: next.categoryPreferences,
             price_min: next.priceMin,
             price_max: next.priceMax,

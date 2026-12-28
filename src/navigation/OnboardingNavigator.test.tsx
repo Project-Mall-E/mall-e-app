@@ -8,7 +8,7 @@ jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
 }));
 const mockSave = jest.fn();
-jest.mock('../hooks/useShoppingProfile', () => ({ useShoppingProfile: () => ({ saveShoppingProfile: mockSave }) }));
+jest.mock('../hooks/useShoppingProfile', () => ({ useShoppingProfile: () => ({ saveShoppingProfile: mockSave, sizePreferences: null }) }));
 jest.mock('../hooks/useStores', () => ({
   useStores: () => ({ stores: ['Nike', 'Zara'], loading: false, error: null, refetch: jest.fn() }),
 }));
@@ -72,6 +72,8 @@ describe('OnboardingNavigator', () => {
     await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
     expect(mockSave).toHaveBeenCalledWith({
       genderPreference: 'womens',
+      shoppingFor: ['womens'],
+      sizePreferences: null,
       categoryPreferences: ['shoes'],
       priceMin: null,
       priceMax: 25,
@@ -83,7 +85,9 @@ describe('OnboardingNavigator', () => {
     await mount();
     await press('Skip');
     await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
-    expect(mockSave).toHaveBeenCalledWith({ genderPreference: null, categoryPreferences: [], priceMin: null, priceMax: null });
+    expect(mockSave).toHaveBeenCalledWith({ genderPreference: null,
+ shoppingFor: [],
+ sizePreferences: null, categoryPreferences: [], priceMin: null, priceMax: null });
   });
 
   it('shows an error and Retry when the save fails, and keeps the picks', async () => {

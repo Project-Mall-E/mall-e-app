@@ -8,7 +8,7 @@ jest.mock('./useShoppingProfile', () => ({
   useShoppingProfile: jest.fn(),
 }));
 
-const values = { genderPreference: 'mens', categoryPreferences: [] as string[], priceMin: null, priceMax: 80 };
+const values = { genderPreference: 'mens', shoppingFor: [], sizePreferences: null, categoryPreferences: [] as string[], priceMin: null, priceMax: 80 };
 
 describe('useProfileFilters', () => {
   it('starts from the profile defaults and is not modified', async () => {

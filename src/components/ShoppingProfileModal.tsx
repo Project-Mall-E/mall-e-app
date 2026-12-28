@@ -7,12 +7,23 @@ import { useTheme } from '../context/ThemeContext';
 import { useShoppingProfile } from '../hooks/useShoppingProfile';
 import { useProfileFacets } from '../hooks/useProfileFacets';
 import { formatFacetValue, PRICE_BANDS } from '../utils/searchFilters';
-import { genderLabel, priceBandIndex, priceLabel } from '../utils/profileOptions';
+import { priceBandIndex, priceLabel } from '../utils/profileOptions';
+import SizeFields from './SizeFields';
+import {
+  cleanSizes,
+  genderColumnFor,
+  knownSections,
+  SECTION_LABELS,
+  SECTIONS,
+  type Section,
+  type SizePreferences,
+} from '../utils/sizeProfile';
 
-export type ShoppingProfileField = 'gender' | 'categories' | 'price';
+export type ShoppingProfileField = 'shoppingFor' | 'sizes' | 'categories' | 'price';
 
 const TITLES: Record<ShoppingProfileField, string> = {
-  gender: 'Gender',
+  shoppingFor: 'Shopping for',
+  sizes: 'Your sizes',
   categories: 'Categories',
   price: 'Price range',
 };
@@ -27,22 +38,24 @@ interface Props {
 export default function ShoppingProfileModal({ visible, field, onClose }: Props) {
   const { colors } = useTheme();
   const profile = useShoppingProfile();
-  const { genders, categories, loading, error: facetError, retry } = useProfileFacets(visible && field === 'categories');
-  const [gender, setGender] = useState<string | null>(null);
+  const { categories, loading, error: facetError, retry } = useProfileFacets(visible && field === 'categories');
+  const [sections, setSections] = useState<Section[]>([]);
+  const [sizes, setSizes] = useState<SizePreferences>({});
   const [picked, setPicked] = useState<string[]>([]);
   // -1 = any price, -2 = keep a saved range that matches no band.
   const [band, setBand] = useState(-1);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const { genderPreference, categoryPreferences, priceMin, priceMax } = profile;
+  const { genderPreference, shoppingFor, sizePreferences, categoryPreferences, priceMin, priceMax } = profile;
   const unmatched = (priceMin !== null || priceMax !== null) && priceBandIndex(priceMin, priceMax) < 0;
   // Ignores a save that finishes after the editor was closed or reopened.
   const session = useRef(0);
   // Each time the dialog opens it starts from the saved values.
   useEffect(() => {
     if (!visible) return;
-    setGender(genderPreference);
+    setSections(shoppingFor);
+    setSizes(sizePreferences ?? {});
     setPicked(categoryPreferences);
     setBand(priceBandIndex(priceMin, priceMax) >= 0 ? priceBandIndex(priceMin, priceMax) : unmatched ? -2 : -1);
     setError(null);
@@ -55,11 +68,21 @@ export default function ShoppingProfileModal({ visible, field, onClose }: Props)
     setError(null);
     const next = {
       genderPreference,
+      shoppingFor,
+      sizePreferences,
       categoryPreferences,
       priceMin,
       priceMax,
     };
-    if (field === 'gender') next.genderPreference = gender;
+    if (field === 'shoppingFor') {
+      next.shoppingFor = knownSections(sections);
+      next.sizePreferences = cleanSizes(sizePreferences ?? {}, next.shoppingFor);
+      // The same sections again keep the old column, which can hold what the sections cannot say.
+      if (next.shoppingFor.length === 0 || next.shoppingFor.join() !== shoppingFor.join()) {
+        next.genderPreference = genderColumnFor(next.shoppingFor);
+      }
+    }
+    if (field === 'sizes') next.sizePreferences = cleanSizes(sizes, shoppingFor);
     if (field === 'categories') next.categoryPreferences = picked;
     if (field === 'price' && band !== -2) {
       next.priceMin = band >= 0 ? PRICE_BANDS[band].min : null;
@@ -70,7 +93,8 @@ export default function ShoppingProfileModal({ visible, field, onClose }: Props)
     if (mine !== session.current) return;
     setSaving(false);
     if (err) {
-      setError(err.message || 'Could not save. Try again.');
+      // The database's own words can repeat the row, so they are not shown.
+      setError('Could not save. Check your connection and try again.');
       return;
     }
     onClose();
@@ -87,15 +111,30 @@ export default function ShoppingProfileModal({ visible, field, onClose }: Props)
   ];
 
   let body: React.ReactNode;
-  if (field === 'gender') {
+  if (field === 'shoppingFor') {
     body = (
       <>
-        {genders.map((g) => (
-          <DialogOption key={g.value} label={genderLabel(g.value)} selected={gender === g.value} onPress={() => setGender(g.value)} />
+        {SECTIONS.map((s) => (
+          <DialogOption
+            key={s}
+            multi
+            label={SECTION_LABELS[s]}
+            selected={sections.includes(s)}
+            onPress={() => setSections((p) => (p.includes(s) ? p.filter((v) => v !== s) : [...p, s]))}
+          />
         ))}
-        <DialogOption label="Show me everything" selected={gender === null} onPress={() => setGender(null)} />
+        <DialogOption label="Show me everything" selected={sections.length === 0} onPress={() => setSections([])} />
       </>
     );
+  } else if (field === 'sizes') {
+    body =
+      shoppingFor.length === 0 ? (
+        <Text style={{ color: colors.textSecondary, fontSize: 16 }}>
+          Choose who you shop for first. Then you can add your sizes.
+        </Text>
+      ) : (
+        <SizeFields sections={shoppingFor} sizes={sizes} onChange={setSizes} />
+      );
   } else if (field === 'categories') {
     body = loading ? (
       <ActivityIndicator style={styles.loading} color={colors.tabActive} accessibilityLabel="Loading categories" />
@@ -132,14 +171,18 @@ export default function ShoppingProfileModal({ visible, field, onClose }: Props)
       title={TITLES[field]}
       onRequestClose={close}
       backdropLabel="Close editor"
-      buttons={[
-        <SecondaryButton key="cancel" label="Cancel" onPress={close} disabled={saving} />,
-        <PrimaryButton key="save" label="Save" onPress={save} loading={saving} />,
-      ]}
+      footer={error ? <ErrorBox message={error} /> : null}
+      buttons={
+        field === 'sizes' && shoppingFor.length === 0
+          ? [<SecondaryButton key="cancel" label="Close" onPress={close} />]
+          : [
+              <SecondaryButton key="cancel" label="Cancel" onPress={close} disabled={saving} />,
+              <PrimaryButton key="save" label="Save" onPress={save} loading={saving} />,
+            ]
+      }
     >
-      {/* The rows sit flush; the dialog's own spacing goes between the list and the error. */}
+      {/* The rows sit flush against each other. */}
       <View>{body}</View>
-      {error ? <ErrorBox message={error} /> : null}
     </Dialog>
   );
 }

@@ -1,8 +1,13 @@
+import { useMemo } from 'react';
+import { useAuth } from '../context/AuthContext';
 import { SavedSize } from '../types';
+import { knownSections, savedSizesFor } from '../utils/sizeProfile';
 
-const NONE: SavedSize[] = [];
-
-/** The sizes in the user's shopping profile. The profile cannot hold sizes yet, so there are none. */
-export function useSavedSizes(): SavedSize[] {
-  return NONE;
+/** The saved sizes of the shopping profile that apply to a product with these tags. */
+export function useSavedSizes(tags: string[]): SavedSize[] {
+  const { profile } = useAuth();
+  return useMemo(
+    () => savedSizesFor(profile?.size_preferences ?? null, knownSections(profile?.shopping_for), tags),
+    [profile, tags],
+  );
 }

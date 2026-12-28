@@ -15,6 +15,8 @@ type MockProfile = {
   last_name: string | null;
   onboarded_at?: string | null;
   gender_preference?: string | null;
+  shopping_for?: string[] | null;
+  size_preferences?: Record<string, Record<string, string[]>> | null;
   category_preferences?: string[] | null;
   price_min?: number | null;
   price_max?: number | null;
@@ -118,7 +120,7 @@ describe('SettingsScreen', () => {
   describe('shopping profile', () => {
     const saved = {
       username: 'sam_shops', first_name: 'Sam', last_name: 'Lee',
-      onboarded_at: '2026-12-01T00:00:00Z', gender_preference: 'mens',
+      onboarded_at: '2026-12-01T00:00:00Z', gender_preference: 'mens', shopping_for: ['mens'],
       category_preferences: ['outerwear'], price_min: null, price_max: 25,
     };
     const mockUpdate = (result: { data?: unknown; error?: unknown } = {}) => {
@@ -133,23 +135,23 @@ describe('SettingsScreen', () => {
       mockProfile = saved;
       await renderScreen();
       expect(screen.getByText('Shopping profile')).toBeTruthy();
-      expect(screen.getByLabelText("Gender, Men's")).toBeTruthy();
+      expect(screen.getByLabelText("Shopping for, Men's")).toBeTruthy();
       expect(screen.getByLabelText('Categories, Outerwear')).toBeTruthy();
       expect(screen.getByLabelText('Price range, Under $25')).toBeTruthy();
       expect(screen.getByLabelText('Followed shops, 2 shops')).toBeTruthy();
     });
 
     it('shows Any price, Everything and All categories for an onboarded user with no picks', async () => {
-      mockProfile = { ...saved, gender_preference: null, category_preferences: [], price_max: null };
+      mockProfile = { ...saved, gender_preference: null, shopping_for: [], category_preferences: [], price_max: null };
       await renderScreen();
-      expect(screen.getByLabelText('Gender, Everything')).toBeTruthy();
+      expect(screen.getByLabelText('Shopping for, Everything')).toBeTruthy();
       expect(screen.getByLabelText('Categories, All categories')).toBeTruthy();
       expect(screen.getByLabelText('Price range, Any price')).toBeTruthy();
     });
 
     it('shows Not set for a user who skipped onboarding', async () => {
       await renderScreen();
-      expect(screen.getByLabelText('Gender, Not set')).toBeTruthy();
+      expect(screen.getByLabelText('Shopping for, Not set')).toBeTruthy();
       expect(screen.getByLabelText('Categories, Not set')).toBeTruthy();
       expect(screen.getByLabelText('Price range, Not set')).toBeTruthy();
     });
@@ -164,7 +166,8 @@ describe('SettingsScreen', () => {
       mockProfile = saved;
       const update = mockUpdate();
       await renderScreen();
-      await fireEvent.press(screen.getByLabelText("Gender, Men's"));
+      await fireEvent.press(screen.getByLabelText("Shopping for, Men's"));
+      await fireEvent.press(screen.getByLabelText("Men's"));
       await fireEvent.press(screen.getByLabelText("Women's"));
       await fireEvent.press(screen.getByLabelText('Save'));
       await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
@@ -206,13 +209,14 @@ describe('SettingsScreen', () => {
       mockProfile = saved;
       mockUpdate({ data: null, error: { message: 'Network down' } });
       await renderScreen();
-      await fireEvent.press(screen.getByLabelText("Gender, Men's"));
+      await fireEvent.press(screen.getByLabelText("Shopping for, Men's"));
+      await fireEvent.press(screen.getByLabelText("Men's"));
       await fireEvent.press(screen.getByLabelText("Women's"));
       await fireEvent.press(screen.getByLabelText('Save'));
-      expect(await screen.findByText('Network down')).toBeTruthy();
+      expect(await screen.findByText('Could not save. Check your connection and try again.')).toBeTruthy();
       expect(mockRefresh).not.toHaveBeenCalled();
       await fireEvent.press(screen.getByLabelText('Cancel'));
-      expect(screen.getByLabelText("Gender, Men's")).toBeTruthy();
+      expect(screen.getByLabelText("Shopping for, Men's")).toBeTruthy();
     });
 
     it('keeps a saved price range that matches no band when it is saved untouched', async () => {
@@ -254,7 +258,8 @@ describe('SettingsScreen', () => {
       );
       (supabase.from as jest.Mock).mockReturnValue({ update: jest.fn().mockReturnValue({ eq: jest.fn().mockReturnValue({ select }) }) });
       await renderScreen();
-      await fireEvent.press(screen.getByLabelText("Gender, Men's"));
+      await fireEvent.press(screen.getByLabelText("Shopping for, Men's"));
+      await fireEvent.press(screen.getByLabelText("Men's"));
       await fireEvent.press(screen.getByLabelText("Women's"));
       await act(async () => {
         fireEvent.press(screen.getByLabelText('Save'));
@@ -271,12 +276,128 @@ describe('SettingsScreen', () => {
     it('lets a user who skipped onboarding set a value', async () => {
       const update = mockUpdate();
       await renderScreen();
-      await fireEvent.press(screen.getByLabelText('Gender, Not set'));
+      await fireEvent.press(screen.getByLabelText('Shopping for, Not set'));
       await fireEvent.press(screen.getByLabelText("Men's"));
       await fireEvent.press(screen.getByLabelText('Save'));
       await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
       expect(update.mock.calls[0][0]).toEqual(expect.objectContaining({ gender_preference: 'mens' }));
       expect(update.mock.calls[0][0].onboarded_at).toBeTruthy();
+    });
+  });
+
+  describe('shopping for and sizes', () => {
+    const two = {
+      username: 'sam_shops', first_name: 'Sam', last_name: 'Lee', onboarded_at: '2026-12-01T00:00:00Z',
+      gender_preference: null, shopping_for: ['womens', 'girls'],
+      size_preferences: { womens: { tops: ['letter:M'] }, girls: { shoes: ['shoe-kids:2'] } },
+    };
+    const mockSave = (error: { message: string } | null = null) => {
+      const select = jest.fn().mockResolvedValue({ data: error ? null : [{ id: 'u1' }], error });
+      const update = jest.fn().mockReturnValue({ eq: jest.fn().mockReturnValue({ select }) });
+      (supabase.from as jest.Mock).mockReturnValue({ update });
+      return update;
+    };
+    const press = (label: string) => fireEvent.press(screen.getByLabelText(label));
+    const sent = async (update: jest.Mock) => {
+      await press('Save');
+      await waitFor(() => expect(update).toHaveBeenCalled());
+      return update.mock.calls[0][0];
+    };
+
+    it('loads both rows from the profile', async () => {
+      mockProfile = two;
+      await renderScreen();
+      expect(screen.getByLabelText("Shopping for, Women's, Girls")).toBeTruthy();
+      expect(screen.getByLabelText("Sizes, Women's: M; Girls: 2")).toBeTruthy();
+    });
+
+    it('keeps an old profile gender on the Shopping for row', async () => {
+      mockProfile = { ...two, gender_preference: 'unisex', shopping_for: null, size_preferences: null };
+      await renderScreen();
+      expect(screen.getByLabelText('Shopping for, Unisex')).toBeTruthy();
+      expect(screen.getByLabelText('Sizes, Not set')).toBeTruthy();
+    });
+
+    it('saves two sections and clears the old gender column', async () => {
+      mockProfile = { ...two, gender_preference: 'womens', shopping_for: ['womens'] };
+      const update = mockSave();
+      await renderScreen();
+      await press("Shopping for, Women's");
+      await press('Girls');
+      expect(await sent(update)).toEqual(
+        expect.objectContaining({ shopping_for: ['womens', 'girls'], gender_preference: null }),
+      );
+    });
+
+    it('writes the old gender column for one section and drops the sizes of the other', async () => {
+      mockProfile = two;
+      const update = mockSave();
+      await renderScreen();
+      await press("Shopping for, Women's, Girls");
+      await press('Girls');
+      expect(await sent(update)).toEqual(
+        expect.objectContaining({
+          shopping_for: ['womens'],
+          gender_preference: 'womens',
+          size_preferences: { womens: { tops: ['letter:M'] } },
+        }),
+      );
+    });
+
+    it('clears Shopping for with Show me everything', async () => {
+      mockProfile = two;
+      const update = mockSave();
+      await renderScreen();
+      await press("Shopping for, Women's, Girls");
+      await press('Show me everything');
+      expect(await sent(update)).toEqual(
+        expect.objectContaining({ shopping_for: [], gender_preference: null, size_preferences: null }),
+      );
+    });
+
+    it('saves several sizes and a size range', async () => {
+      mockProfile = two;
+      const update = mockSave();
+      await renderScreen();
+      await press("Sizes, Women's: M; Girls: 2");
+      await press("Women's Size ranges Plus");
+      await press("Women's Tops 1X");
+      await press('Girls Tops 10');
+      expect((await sent(update)).size_preferences).toEqual({
+        womens: { tops: ['letter:M', 'letter:1X'], ranges: ['plus'] },
+        girls: { shoes: ['shoe-kids:2'], tops: ['kids:10'] },
+      });
+    });
+
+    it('clears all sizes', async () => {
+      mockProfile = two;
+      const update = mockSave();
+      await renderScreen();
+      await press("Sizes, Women's: M; Girls: 2");
+      await press('Clear all sizes');
+      expect((await sent(update)).size_preferences).toBeNull();
+    });
+
+    it('keeps the choice on screen and shows no database text when a save fails', async () => {
+      mockProfile = two;
+      mockSave({ message: 'Failing row contains letter:XL' });
+      await renderScreen();
+      await press("Sizes, Women's: M; Girls: 2");
+      await press("Women's Tops XL");
+      await press('Save');
+      expect(await screen.findByText('Could not save. Check your connection and try again.')).toBeTruthy();
+      expect(screen.queryByText(/Failing row/)).toBeNull();
+      expect(screen.getByLabelText("Women's Tops XL").props.accessibilityState.checked).toBe(true);
+      expect(mockRefresh).not.toHaveBeenCalled();
+    });
+
+    it('asks for a section before sizes', async () => {
+      mockProfile = { ...two, shopping_for: [], size_preferences: null };
+      await renderScreen();
+      await press('Sizes, Not set');
+      expect(screen.getByText(/Choose who you shop for first/)).toBeTruthy();
+      expect(screen.queryByLabelText('Save')).toBeNull();
+      await press('Close');
     });
   });
 

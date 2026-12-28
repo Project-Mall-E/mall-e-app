@@ -18,6 +18,8 @@ type DialogProps = {
   /** With a label, a press beside the card closes the dialog. */
   backdropLabel?: string;
   children?: ReactNode;
+  /** Stays in view under a long body, for example an error. */
+  footer?: ReactNode;
   /** Buttons under the body; they sit side by side and share the width. */
   buttons?: ReactElement<{ fill?: boolean }>[];
 };
@@ -27,7 +29,7 @@ type DialogProps = {
  * up, needs keyboardShouldPersistTaps="handled". Without it, the first press on a dialog button only
  * closes the keyboard.
  */
-export function Dialog({ visible, title, onRequestClose, onShow, backdropLabel, children, buttons }: DialogProps) {
+export function Dialog({ visible, title, onRequestClose, onShow, backdropLabel, children, footer, buttons }: DialogProps) {
   const { colors } = useTheme();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onRequestClose} onShow={onShow}>
@@ -47,6 +49,7 @@ export function Dialog({ visible, title, onRequestClose, onShow, backdropLabel, 
           <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} keyboardShouldPersistTaps="handled">
             {children}
           </ScrollView>
+          {footer ? <View style={styles.footer}>{footer}</View> : null}
           {buttons?.length ? (
             <View style={styles.buttons}>
               {buttons.map((button) => (
@@ -134,6 +137,7 @@ const styles = StyleSheet.create({
   cardTitle: { paddingHorizontal: 20, marginBottom: 12 },
   body: { flexGrow: 0, flexShrink: 1 },
   bodyContent: { paddingHorizontal: 20, gap: 12 },
+  footer: { paddingHorizontal: 20, paddingTop: 12 },
   buttons: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, paddingTop: 20 },
   button: { flex: 1 },
   sheetBackdrop: { flex: 1, backgroundColor: BACKDROP, justifyContent: 'flex-end' },

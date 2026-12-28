@@ -162,7 +162,7 @@ const ProductDetailScreen = () => {
           <Text style={[s.itemName, { color: colors.text }]}>{product.item_name}</Text>
           <ProductPrice product={product} color={colors.text} secondaryColor={colors.textSecondary} />
 
-          <ProductSizes itemLink={product.item_link} store={product.store} />
+          <ProductSizes itemLink={product.item_link} store={product.store} tags={product.tags} />
 
           <Pressable style={s.shopButton} onPress={handleOpenLink} accessibilityRole="link">
             <Text style={s.shopButtonText}>Shop now</Text>

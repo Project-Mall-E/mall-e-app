@@ -12,6 +12,7 @@ import { useOnboardingFacets } from '../hooks/useOnboardingFacets';
 import { useShoppingProfile } from '../hooks/useShoppingProfile';
 import { useStores } from '../hooks/useStores';
 import { PRICE_BANDS } from '../utils/searchFilters';
+import { sectionsForGender } from '../utils/sizeProfile';
 import { DoneStep, GenderStep, PreferencesStep, StoresStep } from '../screens/onboarding/OnboardingSteps';
 
 const LAST_STEP = 3;
@@ -21,7 +22,7 @@ export default function OnboardingNavigator() {
   const s = makeStyles(colors);
   const subscribedStores = useSubscribedStores();
   const { toggleStoreSubscription } = useUserActions();
-  const { saveShoppingProfile } = useShoppingProfile();
+  const { saveShoppingProfile, sizePreferences } = useShoppingProfile();
   const { stores, loading, error, refetch } = useStores();
   const { genders, categories } = useOnboardingFacets();
 
@@ -62,6 +63,8 @@ export default function OnboardingNavigator() {
     const band = priceIndex === null ? null : PRICE_BANDS[priceIndex];
     const { error: saveErr } = await saveShoppingProfile({
       genderPreference: gender,
+      shoppingFor: sectionsForGender(gender),
+      sizePreferences,
       categoryPreferences: pickedCategories,
       priceMin: band?.min ?? null,
       priceMax: band?.max ?? null,
@@ -69,7 +72,7 @@ export default function OnboardingNavigator() {
     // On success the profile reload swaps this navigator for the main tabs.
     if (saveErr) setSaveError('Could not save your choices. Check your connection and try again.');
     setSaving(false);
-  }, [saving, picked, subscribedStores, toggleStoreSubscription, priceIndex, saveShoppingProfile, gender, pickedCategories]);
+  }, [saving, picked, subscribedStores, toggleStoreSubscription, priceIndex, saveShoppingProfile, gender, pickedCategories, sizePreferences]);
 
   const togglePick = (name: string) =>
     setPicked((prev) => (prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]));

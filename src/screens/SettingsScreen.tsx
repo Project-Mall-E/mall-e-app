@@ -62,7 +62,7 @@ export default function SettingsScreen() {
   const shopping = useShoppingProfile();
   const rows = profileRowValues(shopping, shopping.isOnboarded);
   const [profileField, setProfileField] = useState<ShoppingProfileField | null>(null);
-  const lastProfileField = useRef<ShoppingProfileField>("gender");
+  const lastProfileField = useRef<ShoppingProfileField>("shoppingFor");
   if (profileField) lastProfileField.current = profileField;
   const [editField, setEditField] = useState<ProfileField | null>(null);
   // Keeps the field while the dialog fades out.
@@ -189,11 +189,18 @@ export default function SettingsScreen() {
 
       <SettingsSection title="Shopping profile">
         <SettingsRow
-          icon="male-female-outline"
-          label="Gender"
-          value={rows.gender}
+          icon="people-outline"
+          label="Shopping for"
+          value={rows.shoppingFor}
           chevron
-          onPress={() => setProfileField("gender")}
+          onPress={() => setProfileField("shoppingFor")}
+        />
+        <SettingsRow
+          icon="resize-outline"
+          label="Sizes"
+          value={rows.sizes}
+          chevron
+          onPress={() => setProfileField("sizes")}
         />
         <SettingsRow
           icon="shirt-outline"
