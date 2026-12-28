@@ -2,13 +2,16 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react-native';
 import SearchFilterBar from './SearchFilterBar';
 import { Providers } from '../testUtils';
-import { EMPTY_FILTERS, SearchFacets } from '../utils/searchFilters';
+import { EMPTY_FACETS, EMPTY_FILTERS, SearchFacets } from '../utils/searchFilters';
 
 const facets: SearchFacets = {
   store: [{ value: 'zara', count: 12 }, { value: 'gap', count: 4 }],
   gender: [{ value: 'womens', count: 9 }],
   category: [{ value: 'tops', count: 5 }],
   colour: [{ value: 'red', count: 3 }, { value: 'blue', count: 0 }],
+  size_range: [{ value: 'petite', count: 2 }],
+  size: [{ value: 'letter:l', count: 8 }, { value: 'letter:s', count: 1 }],
+  kids_section: [{ value: 'girls', count: 3 }],
   onSale: 6,
 };
 
@@ -91,7 +94,7 @@ describe('SearchFilterBar chips', () => {
 });
 
 describe('SearchFilterBar while the counts are not there', () => {
-  const none: SearchFacets = { store: [], gender: [], category: [], colour: [], onSale: 0 };
+  const none: SearchFacets = EMPTY_FACETS;
   const renderWithout = (props: { facetsLoading?: boolean; facetsError?: boolean; onRetryFacets?: () => void }) =>
     render(<SearchFilterBar filters={EMPTY_FILTERS} facets={none} onChange={jest.fn()} {...props} />, { wrapper: Providers });
 
@@ -118,5 +121,44 @@ describe('SearchFilterBar while the counts are not there', () => {
     await renderWithout({});
     await fireEvent.press(screen.getByLabelText('Color filter'));
     expect(screen.getByText('No options for this search.')).toBeTruthy();
+  });
+});
+
+describe('SearchFilterBar sizes', () => {
+  it('shows the ranges first, then the sizes in order, and takes several', async () => {
+    const onChange = await renderBar({ ...EMPTY_FILTERS, sizes: ['letter:s'] });
+    await fireEvent.press(screen.getByLabelText('Size filter'));
+    const names = screen.getAllByText(/^(Petite|S|L) \(\d+\)$/).map(n => n.props.children);
+    expect(names).toEqual(['Petite (2)', 'S (1)', 'L (8)']);
+    await fireEvent.press(screen.getByText('L (8)'));
+    expect(onChange).toHaveBeenCalledWith({ ...EMPTY_FILTERS, sizes: ['letter:s', 'letter:l'] });
+  });
+
+  it('leaves out a range that the gender does not fit', async () => {
+    await renderBar({ ...EMPTY_FILTERS, gender: 'kids' });
+    await fireEvent.press(screen.getByLabelText('Size filter'));
+    expect(screen.queryByText('Petite (2)')).toBeNull();
+  });
+
+  it('offers the four kids sections only with the gender Kids', async () => {
+    const onChange = await renderBar({ ...EMPTY_FILTERS, gender: 'kids' });
+    await fireEvent.press(screen.getByLabelText('Gender filter'));
+    for (const name of ['Girls (3)', 'Boys (0)', 'Toddler (0)', 'Baby (0)']) expect(screen.getByText(name)).toBeTruthy();
+    await fireEvent.press(screen.getByText('Girls (3)'));
+    expect(onChange).toHaveBeenCalledWith({ ...EMPTY_FILTERS, gender: 'kids', kidsSections: ['girls'] });
+  });
+
+  it('shows no kids sections for another gender', async () => {
+    await renderBar({ ...EMPTY_FILTERS, gender: 'womens' });
+    await fireEvent.press(screen.getByLabelText('Gender filter'));
+    expect(screen.queryByTestId('search-filter-kids')).toBeNull();
+  });
+
+  it('says that products with no size are hidden and includes them in one tap', async () => {
+    const chosen = { ...EMPTY_FILTERS, sizes: ['letter:l'] };
+    const onChange = await renderBar(chosen);
+    expect(screen.getByText('Products with no size information are hidden.')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Include products with no size information'));
+    expect(onChange).toHaveBeenCalledWith({ ...chosen, includeUnknownSizes: true });
   });
 });

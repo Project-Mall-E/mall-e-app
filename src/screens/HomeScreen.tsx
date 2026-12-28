@@ -26,7 +26,9 @@ import { useProfileFilters, filtersKey } from '../hooks/useProfileFilters';
 import { useSubscribedStores } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
 import { EMPTY_FILTERS, SearchFilters } from '../utils/searchFilters';
-import { describeFilters } from '../utils/filterChips';
+import { describeFilters, describeSizes } from '../utils/filterChips';
+import SizeNotice from '../components/SizeNotice';
+import { hasSizeFilter, withoutSizes } from '../utils/sizeFilters';
 import { HomeTab, onlyFollowedStores, searchPlaceholder, tabFilters, NEW_IN_POOL } from '../utils/homeTabs';
 import { RootStackParamList, Product } from '../types';
 import {
@@ -170,6 +172,17 @@ const HomeScreen = () => {
       actionLabel="Retry"
       onAction={retry}
     />
+  ) : hasSizeFilter(filters) ? (
+    <EmptyState
+      icon="resize-outline"
+      title={
+        queryActive
+          ? `No products match "${searchQuery.trim()}" in ${describeSizes(filters)}`
+          : `No products match ${describeSizes(filters)}`
+      }
+      hint="Try another size, or remove the size filter."
+      {...emptyActions('Remove size filter', () => setFilters(withoutSizes(filters)))}
+    />
   ) : queryActive ? (
     <EmptyState
       icon="search-outline"
@@ -232,7 +245,12 @@ const HomeScreen = () => {
   // list so the first rows start below them. The panel's height is measured because it grows with
   // an option row and with the font size.
   const topCover = fullHeight + (panelOpen ? panelHeight : 0);
-  const listHeaderSpacer = <View testID="home-list-spacer" style={{ height: topCover }} />;
+  const listHeaderSpacer = (
+    <>
+      <View testID="home-list-spacer" style={{ height: topCover }} />
+      {showFollowPrompt ? null : <SizeNotice filters={filters} onChange={setFilters} flush />}
+    </>
+  );
 
   const filtersIcon = (
     <Pressable

@@ -241,6 +241,7 @@ export function useSupabaseProductSearch(
         page_size: SEARCH_PAGE_SIZE,
         cursor_rank: paging.cursor.rank,
         cursor_id: paging.cursor.id,
+        ...(args.match_mode ? { cursor_match: paging.cursor.match } : {}),
       });
       if (myId !== requestIdRef.current) return;
       if (rpcError) throw rpcError;

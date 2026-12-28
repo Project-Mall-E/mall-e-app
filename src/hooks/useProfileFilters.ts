@@ -1,10 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useShoppingProfile } from './useShoppingProfile';
 import type { SearchFilters } from '../utils/searchFilters';
+import { fitSizeFilters } from '../utils/sizeFilters';
 
 /** Order-free key, so the same stores in another order count as the same filters. */
 export function filtersKey(f: SearchFilters): string {
-  return JSON.stringify({ ...f, stores: [...f.stores].sort(), colours: [...f.colours].sort() });
+  return JSON.stringify({
+    ...f,
+    stores: [...f.stores].sort(),
+    colours: [...f.colours].sort(),
+    sizes: [...f.sizes].sort(),
+    sizeRanges: [...f.sizeRanges].sort(),
+    kidsSections: [...f.kidsSections].sort(),
+  });
 }
 
 /**
@@ -31,7 +39,10 @@ export function useProfileFilters(toBase?: (profile: SearchFilters) => SearchFil
 
   // Changes that land back on the defaults are dropped, so the filters keep following the profile and the followed stores.
   const setFilters = useCallback(
-    (next: SearchFilters) => setChanged(filtersKey(next) === filtersKey(defaults) ? null : next),
+    (next: SearchFilters) => {
+      const fitted = fitSizeFilters(next);
+      setChanged(filtersKey(fitted) === filtersKey(defaults) ? null : fitted);
+    },
     [defaults]
   );
   const reset = useCallback(() => setChanged(null), []);

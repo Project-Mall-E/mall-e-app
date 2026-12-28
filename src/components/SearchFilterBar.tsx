@@ -5,6 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { formatStoreName } from '../utils/storeName';
 import { filterChips } from '../utils/filterChips';
+import SizeNotice from './SizeNotice';
+import { KIDS_SECTIONS, fittingRanges, rangeLabel, sizeOptionLabel, sizeOptionsFor } from '../utils/sizeFilters';
 import {
   SearchFilters,
   SearchFacets,
@@ -16,12 +18,13 @@ import {
   formatFacetValue,
 } from '../utils/searchFilters';
 
-export type FilterGroup = 'store' | 'gender' | 'category' | 'colour' | 'price';
+export type FilterGroup = 'store' | 'gender' | 'category' | 'size' | 'colour' | 'price';
 
 const GROUPS: { key: FilterGroup; label: string }[] = [
   { key: 'store', label: 'Store' },
   { key: 'gender', label: 'Gender' },
   { key: 'category', label: 'Category' },
+  { key: 'size', label: 'Size' },
   { key: 'colour', label: 'Color' },
   { key: 'price', label: 'Price' },
 ];
@@ -56,16 +59,18 @@ const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChang
   const open = openGroup === undefined ? ownOpen : openGroup;
   const setOpen = onOpenGroupChange ?? setOwnOpen;
 
-  const { store, gender, category, colour, onSale } = facets;
+  const { store, gender, category, colour, size, size_range: sizeRange, onSale } = facets;
   // With no counts at all yet, a zero would read as "no products".
-  const noCounts = facetsError || (facetsLoading && onSale === 0 && [store, gender, category, colour].every(l => l.length === 0));
+  const noCounts = facetsError || (facetsLoading && onSale === 0 && [store, gender, category, colour, size, sizeRange].every(l => l.length === 0));
 
   const selectedCount = (g: FilterGroup): number => {
     switch (g) {
       case 'store':
         return filters.stores.length;
       case 'gender':
-        return filters.gender ? 1 : 0;
+        return (filters.gender ? 1 : 0) + filters.kidsSections.length;
+      case 'size':
+        return filters.sizes.length + filters.sizeRanges.length;
       case 'category':
         return filters.category ? 1 : 0;
       case 'colour':
@@ -132,6 +137,28 @@ const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChang
         return optionPills(facets.category, filters.category ? [filters.category] : [], formatFacetValue, v =>
           onChange({ ...filters, category: filters.category === v ? null : v })
         );
+      case 'size': {
+        const sizes = sizeOptionsFor(filters, facets.size);
+        const listed = sizes.map(o => o.value);
+        // The counts can still be the ones of the last gender while the new ones load.
+        const fit = fittingRanges(filters.gender, filters.kidsSections);
+        const counted = fit ? facets.size_range.filter(o => fit.includes(o.value)) : facets.size_range;
+        const ranges = withSelected(counted, filters.sizeRanges).map(o => ({ ...o, value: `range:${o.value}` }));
+        return [...ranges, ...sizes].map(o => {
+          const isRange = o.value.startsWith('range:');
+          const value = isRange ? o.value.slice('range:'.length) : o.value;
+          const list = isRange ? filters.sizeRanges : filters.sizes;
+          const name = isRange ? rangeLabel(value) : sizeOptionLabel(value, listed);
+          const selected = list.includes(value);
+          return pill(
+            o.value,
+            noCounts ? name : `${name} (${o.count})`,
+            selected,
+            () => onChange({ ...filters, [isRange ? 'sizeRanges' : 'sizes']: toggle(list, value) }),
+            { disabled: o.count === 0 && !selected, a11yLabel: noCounts ? name : `${name}, ${o.count} products` }
+          );
+        });
+      }
       case 'colour':
         return optionPills(facets.colour, filters.colours, formatFacetValue, v =>
           onChange({ ...filters, colours: toggle(filters.colours, v) })
@@ -154,7 +181,15 @@ const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChang
 
   const options = renderOptions();
   const facetGroup = open !== null && open !== 'price' ? open : null;
-  const waiting = facetsLoading && facetGroup !== null && facets[facetGroup].length === 0;
+  const waiting =
+    facetsLoading &&
+    facetGroup !== null &&
+    facets[facetGroup].length === 0 &&
+    (facetGroup !== 'size' || facets.size_range.length === 0);
+  const sectionOptions =
+    open === 'gender' && filters.gender === 'kids'
+      ? KIDS_SECTIONS.map(value => ({ value, count: facets.kids_section.find(o => o.value === value)?.count ?? 0 }))
+      : null;
   const noOptions = facetGroup !== null && (options?.length ?? 0) === 0;
 
   return (
@@ -242,6 +277,19 @@ const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChang
           {options}
         </ScrollView>
       ) : null}
+      {sectionOptions && !waiting ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.row}
+          testID="search-filter-kids"
+        >
+          {optionPills(sectionOptions, filters.kidsSections, formatFacetValue, v =>
+            onChange({ ...filters, kidsSections: toggle(filters.kidsSections, v) })
+          )}
+        </ScrollView>
+      ) : null}
+      {hideChips ? null : <SizeNotice filters={filters} onChange={onChange} />}
     </View>
   );
 });

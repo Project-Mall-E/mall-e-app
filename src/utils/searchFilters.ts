@@ -1,4 +1,5 @@
 /** Filter state for the search screen and the arguments of the `search_catalog` RPCs. */
+import { hasSizeFilter, sizesArgument } from './sizeFilters';
 
 export type SearchFilters = {
   stores: string[];
@@ -8,6 +9,13 @@ export type SearchFilters = {
   priceMin: number | null;
   priceMax: number | null;
   onSale: boolean;
+  sizeRanges: string[];
+  /** "system:value", for example "letter:m". */
+  sizes: string[];
+  /** Only with the gender Kids: girls, boys, toddler, baby. */
+  kidsSections: string[];
+  /** Also show products with no size information. */
+  includeUnknownSizes: boolean;
 };
 
 export const EMPTY_FILTERS: SearchFilters = {
@@ -18,6 +26,10 @@ export const EMPTY_FILTERS: SearchFilters = {
   priceMin: null,
   priceMax: null,
   onSale: false,
+  sizeRanges: [],
+  sizes: [],
+  kidsSections: [],
+  includeUnknownSizes: false,
 };
 
 export const SEARCH_PAGE_SIZE = 40;
@@ -30,7 +42,9 @@ export function hasActiveFilters(f: SearchFilters): boolean {
     f.colours.length > 0 ||
     f.priceMin !== null ||
     f.priceMax !== null ||
-    f.onSale
+    f.onSale ||
+    f.kidsSections.length > 0 ||
+    hasSizeFilter(f)
   );
 }
 
@@ -41,21 +55,31 @@ export function countActiveFilters(f: SearchFilters): number {
     (f.gender !== null ? 1 : 0) +
     (f.category !== null ? 1 : 0) +
     (f.priceMin !== null || f.priceMax !== null ? 1 : 0) +
-    (f.onSale ? 1 : 0)
+    (f.onSale ? 1 : 0) +
+    f.kidsSections.length +
+    f.sizes.length +
+    f.sizeRanges.length
   );
 }
 
 /** Same filters and query for the page RPC and the facet-count RPC. */
 export function buildFilterArgs(q: string, f: SearchFilters) {
+  const sections = f.gender === 'kids' ? f.kidsSections : [];
   return {
     q,
     stores: f.stores.length > 0 ? f.stores : null,
-    gender: f.gender,
+    // The server adds `gender` to the sections, and "kids" means every child.
+    gender: sections.length > 0 ? null : f.gender,
     category: f.category,
     colours: f.colours.length > 0 ? f.colours : null,
     price_min: f.priceMin,
     price_max: f.priceMax,
     only_on_sale: f.onSale ? true : null,
+    // Sent only when chosen, so a search without them is the same request as before.
+    ...(sections.length > 0 ? { kids_sections: sections } : {}),
+    ...(f.sizeRanges.length > 0 ? { size_ranges: f.sizeRanges } : {}),
+    ...(f.sizes.length > 0 ? { sizes: sizesArgument(f) } : {}),
+    ...(f.includeUnknownSizes && hasSizeFilter(f) ? { match_mode: 'prefer' as const } : {}),
   };
 }
 
@@ -66,16 +90,23 @@ export type SearchFacets = {
   gender: FacetOption[];
   category: FacetOption[];
   colour: FacetOption[];
+  size_range: FacetOption[];
+  size: FacetOption[];
+  kids_section: FacetOption[];
   /** Products on sale for the current query and filters (0 when none). */
   onSale: number;
 };
 
-export const EMPTY_FACETS: SearchFacets = { store: [], gender: [], category: [], colour: [], onSale: 0 };
+const noFacets = (): SearchFacets => ({
+  store: [], gender: [], category: [], colour: [], size_range: [], size: [], kids_section: [], onSale: 0,
+});
+
+export const EMPTY_FACETS: SearchFacets = noFacets();
 
 type FacetRow = { facet?: unknown; value?: unknown; n?: unknown };
 
 export function parseFacets(rows: unknown): SearchFacets {
-  const out: SearchFacets = { store: [], gender: [], category: [], colour: [], onSale: 0 };
+  const out = noFacets();
   if (!Array.isArray(rows)) return out;
   for (const row of rows as FacetRow[]) {
     const count = Number(row?.n);
@@ -86,6 +117,9 @@ export function parseFacets(rows: unknown): SearchFacets {
       case 'gender':
       case 'category':
       case 'colour':
+      case 'size_range':
+      case 'size':
+      case 'kids_section':
         if (value) out[row.facet].push({ value, count });
         break;
       case 'on_sale':
