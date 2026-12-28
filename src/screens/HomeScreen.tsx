@@ -248,7 +248,7 @@ const HomeScreen = () => {
   const listHeaderSpacer = (
     <>
       <View testID="home-list-spacer" style={{ height: topCover }} />
-      {showFollowPrompt ? null : <SizeNotice filters={filters} onChange={setFilters} />}
+      {showFollowPrompt ? null : <SizeNotice filters={filters} onChange={setFilters} flush />}
     </>
   );
 
