@@ -23,6 +23,7 @@ import AddToListSheet from '../components/AddToListSheet';
 import StoreFollowButton from '../components/StoreFollowButton';
 import ProductPrice from '../components/ProductPrice';
 import HeartButton from '../components/HeartButton';
+import ProductSizes from '../components/ProductSizes';
 import ProductPhoto from '../components/ProductPhoto';
 import { FEED } from '../components/feedLayout';
 import { RootStackParamList } from '../types';
@@ -160,6 +161,8 @@ const ProductDetailScreen = () => {
           <StoreFollowButton store={product.store} color={colors.textSecondary} />
           <Text style={[s.itemName, { color: colors.text }]}>{product.item_name}</Text>
           <ProductPrice product={product} color={colors.text} secondaryColor={colors.textSecondary} />
+
+          <ProductSizes itemLink={product.item_link} store={product.store} />
 
           <Pressable style={s.shopButton} onPress={handleOpenLink} accessibilityRole="link">
             <Text style={s.shopButtonText}>Shop now</Text>

@@ -12,6 +12,26 @@ jest.mock('@react-navigation/native', () => ({
 }));
 jest.mock('../components/AddToListSheet', () => () => null);
 
+type SizeRead = { data: unknown; error: { message: string } | null };
+const mockRead = jest.fn<Promise<SizeRead>, [string, string]>();
+jest.mock('../lib/supabase', () => ({
+  supabase: {
+    from: (table: string) => ({
+      select: (columns: string) => ({
+        eq: (_column: string, link: string) => ({ maybeSingle: () => mockRead(`${table}:${columns}`, link) }),
+      }),
+    }),
+  },
+}));
+
+const mockSavedSizes = jest.fn((): { system: string; value: string }[] => []);
+jest.mock('../hooks/useSavedSizes', () => ({ useSavedSizes: () => mockSavedSizes() }));
+
+const size = (label: string, value: string, in_stock: boolean | null) =>
+  ({ label, system: 'letter', value, in_stock });
+const found = (sizes: unknown[], size_ranges: string[] = []): SizeRead =>
+  ({ data: { sizes, size_ranges }, error: null });
+
 const metrics = {
   frame: { x: 0, y: 0, width: 360, height: 800 },
   insets: { top: 24, left: 0, right: 0, bottom: 0 },
@@ -28,7 +48,79 @@ const renderScreen = () =>
 
 describe('ProductDetailScreen', () => {
   // Linking comes mocked by the preset, so its calls carry over unless cleared.
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockRead.mockResolvedValue({ data: null, error: null });
+    mockSavedSizes.mockReturnValue([]);
+  });
+
+  const spokenSizes = () => screen.getAllByLabelText(/^Size /).map(node => node.props.accessibilityLabel);
+
+  it('reads the sizes of this product and shows them in order with its ranges', async () => {
+    mockRead.mockResolvedValue(found(
+      [size('Large', 'L', true), size('XS', 'XS', null), size('Medium', 'M', false)],
+      ['plus', 'tall'],
+    ));
+    await renderScreen();
+    expect(await screen.findByText('Sizes: Plus, Tall')).toBeTruthy();
+    expect(spokenSizes()).toEqual(['Size XS', 'Size Medium, sold out', 'Size Large']);
+    expect(mockRead.mock.calls).toEqual([['products:sizes, size_ranges', mockProduct.item_link]]);
+    expect(screen.queryByText(/See sizes at/)).toBeNull();
+    expect(screen.queryByText(/Your size/)).toBeNull();
+  });
+
+  it('marks a saved size that is in stock, and not one that is sold out or not known', async () => {
+    mockSavedSizes.mockReturnValue([
+      { system: 'letter', value: 'S' },
+      { system: 'letter', value: 'M' },
+      { system: 'letter', value: 'L' },
+    ]);
+    mockRead.mockResolvedValue(found([size('S', 'S', true), size('M', 'M', false), size('L', 'L', null)]));
+    await renderScreen();
+    expect(await screen.findByText('S · Your size')).toBeTruthy();
+    expect(spokenSizes()).toEqual(['Size S, your size', 'Size M, sold out', 'Size L']);
+    expect(screen.getAllByText(/Your size/)).toHaveLength(1);
+  });
+
+  it.each([
+    ['no size data', found([])],
+    ['a product that is not in the catalog', { data: null, error: null }],
+    ['a failed request', { data: null, error: { message: 'offline' } }],
+  ])('names the store for %s, without saying a size is not available', async (_case, result) => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    mockRead.mockResolvedValue(result);
+    await renderScreen();
+    expect(await screen.findByText('See sizes at Store1')).toBeTruthy();
+    expect(screen.queryAllByLabelText(/^Size /)).toEqual([]);
+    expect(screen.queryByText(/sold out|unavailable|not available/i)).toBeNull();
+  });
+
+  it('survives a request that throws', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    mockRead.mockRejectedValue(new Error('network'));
+    await renderScreen();
+    await waitFor(() => expect(warn).toHaveBeenCalledWith('Could not read the sizes:', 'network'));
+    expect(screen.getByText('See sizes at Store1')).toBeTruthy();
+  });
+
+  it('shows the page while the sizes load', async () => {
+    mockRead.mockReturnValue(new Promise(() => {}));
+    await renderScreen();
+    expect(screen.getByText('Shop now')).toBeTruthy();
+    expect(screen.getByText('Sizes')).toBeTruthy();
+    expect(screen.queryByText('See sizes at Store1')).toBeNull();
+  });
+
+  it('opens a product that was saved before sizes were added', async () => {
+    const stored = { ...mockProduct };
+    delete (mockProduct as Partial<typeof mockProduct>).item_image_links;
+    delete (mockProduct as Partial<typeof mockProduct>).original_price;
+    delete (mockProduct as Partial<typeof mockProduct>).on_sale;
+    await renderScreen();
+    expect(await screen.findByText('See sizes at Store1')).toBeTruthy();
+    expect(screen.getByText(stored.item_name)).toBeTruthy();
+    Object.assign(mockProduct, stored);
+  });
 
   it('loads two gallery photos at first and one more after a sideways swipe', async () => {
     const stored = mockProduct.item_image_links;

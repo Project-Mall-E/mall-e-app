@@ -79,3 +79,19 @@ export type BottomTabParamList = {
   Search: { tag?: string } | undefined;
   Profile: undefined;
 };
+/** One size of a product, as `products.sizes` stores it. */
+export interface ProductSize {
+  /** The store's own words. */
+  label: string;
+  /** Null when the label is not known. */
+  system: string | null;
+  value: string | null;
+  /** Null when the store does not say. */
+  in_stock: boolean | null;
+}
+
+/** A size that the user saved in the shopping profile. */
+export interface SavedSize {
+  system: string;
+  value: string;
+}

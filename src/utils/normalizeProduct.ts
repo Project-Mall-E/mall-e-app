@@ -1,4 +1,4 @@
-import { Product } from '../types';
+import { Product, ProductSize } from '../types';
 import { formatAmount, isWasNowText } from './priceDisplay';
 
 export type ProductTagRow = { id: number; name: string };
@@ -79,4 +79,22 @@ export function normalizeProduct(row: ProductRow): Product | null {
     ...(row.color_name?.trim() ? { color_name: row.color_name.trim() } : {}),
     ...(row.style_group_id?.trim() ? { style_group_id: row.style_group_id.trim() } : {}),
   };
+}
+
+const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value.trim() : null);
+
+/** Reads the `sizes` column. An entry without a label is left out. */
+export function normalizeSizes(raw: unknown): ProductSize[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((entry: unknown) => {
+    const size = (entry ?? {}) as Record<string, unknown>;
+    const label = text(size.label);
+    if (!label) return [];
+    return [{
+      label,
+      system: text(size.system),
+      value: text(size.value),
+      in_stock: typeof size.in_stock === 'boolean' ? size.in_stock : null,
+    }];
+  });
 }
