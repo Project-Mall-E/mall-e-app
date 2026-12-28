@@ -3,6 +3,7 @@ import {
   genderColumnFor,
   genderForSections,
   knownSections,
+  optionLabel,
   savedSizesFor,
   sectionFields,
   sectionsForGender,
@@ -95,5 +96,22 @@ describe('sizes', () => {
     expect(savedSizesFor(prefs, [...chosen], ['Mens'])).toEqual([]);
     expect(savedSizesFor(prefs, [...chosen], [])).toHaveLength(3);
     expect(savedSizesFor(prefs, ['girls'], [])).toEqual([{ system: 'kids', value: '10' }]);
+  });
+});
+
+describe('labels and garments', () => {
+  it('tells a waist from a size with the same number', () => {
+    expect(optionLabel('bottoms', 'waist:24')).toBe('Waist 24');
+    expect(optionLabel('bottoms', 'numeric:24')).toBe('24');
+  });
+
+  it('keeps the sizes of one garment off another', () => {
+    const prefs = { womens: { tops: ['letter:M'], bottoms: ['letter:L'] }, baby: { clothing: ['baby:6M'] } };
+    const values = (tags: string[]) => savedSizesFor(prefs, ['womens', 'baby'], tags).map((s) => s.value);
+    expect(values(['Womens', 'Sweaters'])).toEqual(['M']);
+    expect(values(['Womens', 'Jeans'])).toEqual(['L']);
+    expect(values(['Womens', 'Shoes'])).toEqual([]);
+    expect(values(['Womens'])).toEqual(['M', 'L']);
+    expect(values(['Baby', 'Tops'])).toEqual(['6M']);
   });
 });

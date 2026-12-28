@@ -41,6 +41,7 @@ export default function ShoppingProfileModal({ visible, field, onClose }: Props)
   const { categories, loading, error: facetError, retry } = useProfileFacets(visible && field === 'categories');
   const [sections, setSections] = useState<Section[]>([]);
   const [sizes, setSizes] = useState<SizePreferences>({});
+  const [everything, setEverything] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   // -1 = any price, -2 = keep a saved range that matches no band.
   const [band, setBand] = useState(-1);
@@ -56,6 +57,7 @@ export default function ShoppingProfileModal({ visible, field, onClose }: Props)
     if (!visible) return;
     setSections(shoppingFor);
     setSizes(sizePreferences ?? {});
+    setEverything(false);
     setPicked(categoryPreferences);
     setBand(priceBandIndex(priceMin, priceMax) >= 0 ? priceBandIndex(priceMin, priceMax) : unmatched ? -2 : -1);
     setError(null);
@@ -78,7 +80,8 @@ export default function ShoppingProfileModal({ visible, field, onClose }: Props)
       next.shoppingFor = knownSections(sections);
       next.sizePreferences = cleanSizes(sizePreferences ?? {}, next.shoppingFor);
       // The same sections again keep the old column, which can hold what the sections cannot say.
-      if (next.shoppingFor.length === 0 || next.shoppingFor.join() !== shoppingFor.join()) {
+      const asked = everything && next.shoppingFor.length === 0;
+      if (asked || next.shoppingFor.join() !== shoppingFor.join()) {
         next.genderPreference = genderColumnFor(next.shoppingFor);
       }
     }
@@ -123,7 +126,14 @@ export default function ShoppingProfileModal({ visible, field, onClose }: Props)
             onPress={() => setSections((p) => (p.includes(s) ? p.filter((v) => v !== s) : [...p, s]))}
           />
         ))}
-        <DialogOption label="Show me everything" selected={sections.length === 0} onPress={() => setSections([])} />
+        <DialogOption
+          label="Show me everything"
+          selected={sections.length === 0}
+          onPress={() => {
+            setSections([]);
+            setEverything(true);
+          }}
+        />
       </>
     );
   } else if (field === 'sizes') {

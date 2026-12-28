@@ -39,7 +39,8 @@ SQL
 psql_ < "$sup/migrations/20261228180000_profiles_shopping_for_and_sizes.sql"
 psql_ < "$sup/tests/shopping_for_and_sizes.sql" >/dev/null
 # A second run changes nothing and does not fail.
-psql_ < "$sup/migrations/20261228180000_profiles_shopping_for_and_sizes.sql" 2>&1 | grep -v NOTICE || true
+out=$(psql_ < "$sup/migrations/20261228180000_profiles_shopping_for_and_sizes.sql" 2>&1) || { echo "$out" >&2; exit 1; }
+grep -v NOTICE <<<"$out" || true
 
 psql_ < "$sup/rollbacks/20261228180000_profiles_shopping_for_and_sizes.down.sql"
 left=$(psql_ -t -A -c "SELECT (SELECT count(*) FROM information_schema.columns WHERE table_name = 'profiles' AND column_name IN ('shopping_for', 'size_preferences'))

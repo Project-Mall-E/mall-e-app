@@ -318,6 +318,18 @@ describe('SettingsScreen', () => {
       expect(screen.getByLabelText('Sizes, Not set')).toBeTruthy();
     });
 
+    it('keeps an old gender on an unchanged save and clears it on Show me everything', async () => {
+      mockProfile = { ...two, gender_preference: 'unisex', shopping_for: null, size_preferences: null };
+      const update = mockSave();
+      await renderScreen();
+      await press('Shopping for, Unisex');
+      expect((await sent(update)).gender_preference).toBe('unisex');
+      update.mockClear();
+      await press('Shopping for, Unisex');
+      await press('Show me everything');
+      expect((await sent(update)).gender_preference).toBeNull();
+    });
+
     it('saves two sections and clears the old gender column', async () => {
       mockProfile = { ...two, gender_preference: 'womens', shopping_for: ['womens'] };
       const update = mockSave();

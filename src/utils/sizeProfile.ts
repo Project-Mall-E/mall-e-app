@@ -124,7 +124,10 @@ export function sizeOptions(section: Section, field: SizeField, sizes: SectionSi
 }
 
 export function optionLabel(field: SizeField, option: string): string {
-  return field === 'ranges' ? (RANGE_LABELS[option] ?? option) : option.slice(option.indexOf(':') + 1);
+  if (field === 'ranges') return RANGE_LABELS[option] ?? option;
+  const value = option.slice(option.indexOf(':') + 1);
+  // Women's bottoms offers both a size 24 and a waist of 24 inches.
+  return option.startsWith('waist:') ? `Waist ${value}` : value;
 }
 
 export function toggleSize(
@@ -198,12 +201,35 @@ function productSections(tags: string[]): readonly Section[] {
   return found.length > 0 ? found : SECTIONS;
 }
 
+const GARMENT_TAGS: Partial<Record<string, Garment>> = {
+  tops: 'tops',
+  't-shirts': 'tops',
+  sweaters: 'tops',
+  outerwear: 'tops',
+  bottoms: 'bottoms',
+  jeans: 'bottoms',
+  shorts: 'bottoms',
+  skirts: 'bottoms',
+  dresses: 'dresses',
+  shoes: 'shoes',
+};
+
+/** The size fields a product's tags point to. A product with no garment tag can use any. */
+function productGarments(tags: string[]): (field: string) => boolean {
+  const found = new Set(tags.flatMap((t) => GARMENT_TAGS[t.toLowerCase()] ?? []));
+  if (found.size === 0) return (field) => field !== 'ranges';
+  // Toddler and baby hold one "clothing" field for everything that is not a shoe.
+  if ([...found].some((g) => g !== 'shoes')) found.add('clothing');
+  return (field) => found.has(field as Garment);
+}
+
 /** The saved sizes that apply to a product with these tags. */
 export function savedSizesFor(prefs: SizePreferences | null, shoppingFor: Section[], tags: string[]) {
   const sections = productSections(tags).filter((s) => shoppingFor.includes(s));
+  const applies = productGarments(tags);
   return sections.flatMap((section) =>
     Object.entries(prefs?.[section] ?? {})
-      .filter(([field]) => field !== 'ranges')
+      .filter(([field]) => applies(field))
       .flatMap(([, values]) =>
         values.map((v) => ({ system: v.slice(0, v.indexOf(':')), value: v.slice(v.indexOf(':') + 1) })),
       ),
