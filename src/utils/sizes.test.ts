@@ -24,9 +24,10 @@ describe('sortSizes', () => {
   it('keeps the store labels, places joined letters and leaves unknown labels last', () => {
     const sizes = [
       ...of(null, [['Fits small', null], ['M/L', null], ['6W', null], ['XS/S', null]]),
-      ...of('letter', [['Large', 'L'], ['Small', 'S']]),
+      ...of('letter', [['Large', 'L'], ['Custom', 'Custom'], ['Small', 'S']]),
+      ...of('numeric', [['4', '4']]),
     ];
-    expect(sortSizes(sizes).map(s => s.label)).toEqual(['XS/S', 'Small', 'M/L', 'Large', 'Fits small', '6W']);
+    expect(sortSizes(sizes).map(s => s.label)).toEqual(['XS/S', 'Small', 'M/L', 'Large', '4', 'Fits small', '6W', 'Custom']);
   });
 });
 
@@ -40,7 +41,7 @@ describe('isYourSize', () => {
 });
 
 it('labels the size ranges', () => {
-  expect(sizeRangeLabels(['standard', 'plus', 'petite', 'tall', 'big-tall', 'maternity', 'new']))
+  expect(sizeRangeLabels(['standard', 'plus', 'petite', 'tall', 'big-tall', 'maternity', 'new', 'constructor']))
     .toEqual(['Standard', 'Plus', 'Petite', 'Tall', 'Big & tall', 'Maternity']);
 });
 

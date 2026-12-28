@@ -111,6 +111,19 @@ describe('ProductDetailScreen', () => {
     expect(screen.queryByText('See sizes at Store1')).toBeNull();
   });
 
+  it('does not show the last product\'s sizes while the next one loads', async () => {
+    mockRead.mockResolvedValue(found([size('S', 'S', true)], ['plus']));
+    const view = await renderScreen();
+    expect(await screen.findByText('Sizes: Plus')).toBeTruthy();
+    const stored = mockProduct.item_link;
+    mockProduct.item_link = 'https://example.test/item/next';
+    mockRead.mockReturnValue(new Promise(() => {}));
+    await view.rerender(<ProductDetailScreen />);
+    mockProduct.item_link = stored;
+    expect(screen.queryByText('Sizes: Plus')).toBeNull();
+    expect(screen.queryAllByLabelText(/^Size /)).toEqual([]);
+  });
+
   it('opens a product that was saved before sizes were added', async () => {
     const stored = { ...mockProduct };
     delete (mockProduct as Partial<typeof mockProduct>).item_image_links;

@@ -19,22 +19,28 @@ function letterRank(value: string): number | null {
   return null;
 }
 
-function valueRank(system: string, value: string): number {
-  if (system === 'letter') return letterRank(value) ?? Number.MAX_SAFE_INTEGER;
+/** Null for a value that has no place in its system. */
+function valueRank(system: string, value: string): number | null {
+  if (system === 'letter') return letterRank(value);
+  if (system === 'one-size') return 0;
   if (value === 'NB' || value === '00') return -1;
   if (system === 'waist') {
     const [waist, length = '0'] = value.split('x');
-    return Number(waist) * 1000 + Number(length);
+    const inches = Number(waist) * 1000 + Number(length);
+    return Number.isNaN(inches) ? null : inches;
   }
   // Plus numbers ("14W") and youth shoes ("3Y") come after the whole run below them.
   const after = value.endsWith('W') || value.endsWith('Y') ? 1000 : 0;
   const n = parseFloat(value);
-  return Number.isNaN(n) ? Number.MAX_SAFE_INTEGER : n + after;
+  return Number.isNaN(n) ? null : n + after;
 }
 
 function sortKey(size: ProductSize): [number, number] {
   const system = size.system ? SYSTEM_ORDER.indexOf(size.system) : -1;
-  if (system >= 0 && size.value) return [system, valueRank(size.system as string, size.value)];
+  if (size.system && system >= 0 && size.value) {
+    const rank = valueRank(size.system, size.value);
+    if (rank !== null) return [system, rank];
+  }
   // A joined letter size such as "XS/S" has no system. It goes by its first part.
   const first = letterRank(size.label.split('/')[0].trim().toUpperCase());
   if (first !== null) return [SYSTEM_ORDER.indexOf('letter'), first + 0.5];
@@ -55,14 +61,14 @@ export function isYourSize(size: ProductSize, saved: SavedSize[]): boolean {
   return size.in_stock === true && saved.some(s => s.system === size.system && s.value === size.value);
 }
 
-const RANGE_LABELS: Record<string, string> = {
-  standard: 'Standard',
-  plus: 'Plus',
-  petite: 'Petite',
-  tall: 'Tall',
-  'big-tall': 'Big & tall',
-  maternity: 'Maternity',
-};
+const RANGE_LABELS = new Map([
+  ['standard', 'Standard'],
+  ['plus', 'Plus'],
+  ['petite', 'Petite'],
+  ['tall', 'Tall'],
+  ['big-tall', 'Big & tall'],
+  ['maternity', 'Maternity'],
+]);
 
 export const sizeRangeLabels = (ranges: string[]): string[] =>
-  ranges.map(range => RANGE_LABELS[range]).filter(Boolean);
+  ranges.flatMap(range => RANGE_LABELS.get(range) ?? []);

@@ -43,5 +43,8 @@ export function useProductSizes(itemLink: string): ProductSizes {
     };
   }, [itemLink]);
 
-  return { loading: read.link !== itemLink, sizes: read.sizes, ranges: read.ranges };
+  // Another product's sizes are never shown while this one's are read.
+  return read.link === itemLink
+    ? { loading: false, sizes: read.sizes, ranges: read.ranges }
+    : { loading: true, ...NOTHING };
 }
