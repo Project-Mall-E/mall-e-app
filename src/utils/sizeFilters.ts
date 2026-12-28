@@ -35,7 +35,8 @@ export function sizeSystems({ gender, category, kidsSections }: Scope): string[]
   return category === 'tops' || category === 'dresses' ? systems.filter(s => s !== 'waist') : systems;
 }
 
-function fittingRanges(gender: string | null, kidsSections: string[]): string[] | null {
+/** Null when every range fits. */
+export function fittingRanges(gender: string | null, kidsSections: string[]): string[] | null {
   if (gender === 'womens') return ['standard', 'plus', 'petite', 'tall', 'maternity'];
   if (gender === 'mens') return ['standard', 'big-tall', 'tall'];
   if (gender === 'kids') {

@@ -6,7 +6,7 @@ import { useTheme } from '../context/ThemeContext';
 import { formatStoreName } from '../utils/storeName';
 import { filterChips } from '../utils/filterChips';
 import SizeNotice from './SizeNotice';
-import { KIDS_SECTIONS, rangeLabel, sizeOptionLabel, sizeOptionsFor } from '../utils/sizeFilters';
+import { KIDS_SECTIONS, fittingRanges, rangeLabel, sizeOptionLabel, sizeOptionsFor } from '../utils/sizeFilters';
 import {
   SearchFilters,
   SearchFacets,
@@ -140,7 +140,10 @@ const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChang
       case 'size': {
         const sizes = sizeOptionsFor(filters, facets.size);
         const listed = sizes.map(o => o.value);
-        const ranges = withSelected(facets.size_range, filters.sizeRanges).map(o => ({ ...o, value: `range:${o.value}` }));
+        // The counts can still be the ones of the last gender while the new ones load.
+        const fit = fittingRanges(filters.gender, filters.kidsSections);
+        const counted = fit ? facets.size_range.filter(o => fit.includes(o.value)) : facets.size_range;
+        const ranges = withSelected(counted, filters.sizeRanges).map(o => ({ ...o, value: `range:${o.value}` }));
         return [...ranges, ...sizes].map(o => {
           const isRange = o.value.startsWith('range:');
           const value = isRange ? o.value.slice('range:'.length) : o.value;

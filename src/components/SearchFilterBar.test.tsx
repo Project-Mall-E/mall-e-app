@@ -134,6 +134,12 @@ describe('SearchFilterBar sizes', () => {
     expect(onChange).toHaveBeenCalledWith({ ...EMPTY_FILTERS, sizes: ['letter:s', 'letter:l'] });
   });
 
+  it('leaves out a range that the gender does not fit', async () => {
+    await renderBar({ ...EMPTY_FILTERS, gender: 'kids' });
+    await fireEvent.press(screen.getByLabelText('Size filter'));
+    expect(screen.queryByText('Petite (2)')).toBeNull();
+  });
+
   it('offers the four kids sections only with the gender Kids', async () => {
     const onChange = await renderBar({ ...EMPTY_FILTERS, gender: 'kids' });
     await fireEvent.press(screen.getByLabelText('Gender filter'));
