@@ -597,3 +597,23 @@ describe("HomeScreen start-up requests", () => {
     await waitFor(() => expect(countCalls()).toHaveLength(1));
   });
 });
+
+describe("HomeScreen size filter", () => {
+  it("chooses a size, says what is hidden, and clears it from the empty state", async () => {
+    rpc.mockImplementation((name: string) =>
+      Promise.resolve({
+        data: name === "search_catalog_facets" ? [{ facet: "size", value: "letter:m", n: 2 }] : [],
+        error: null,
+      }),
+    );
+    await render(<HomeScreen />, { wrapper: Providers });
+    await fireEvent.press(screen.getByLabelText("Filters"));
+    await fireEvent.press(screen.getByLabelText("Size filter"));
+    await fireEvent.press(await screen.findByText("M (2)"));
+    expect(await screen.findByText("No products match size M")).toBeTruthy();
+    expect(screen.getByText("Products with no size information are hidden.")).toBeTruthy();
+    expect(lastArgs()).toMatchObject({ sizes: [{ sizes: ["letter:m"] }] });
+    await fireEvent.press(screen.getByText("Remove size filter"));
+    await waitFor(() => expect(lastArgs()).not.toHaveProperty("sizes"));
+  });
+});

@@ -9,18 +9,20 @@ import { spreadByStore } from '../utils/discoveryFeed';
 import { normalizeProduct, ProductRow } from '../utils/normalizeProduct';
 import { buildFilterArgs } from '../utils/searchFilters';
 
-export type Cursor = { rank: number; id: number };
+export type Cursor = { rank: number; id: number; match: number };
 
 export function cursorAfter(rows: ProductRow[]): Cursor | null {
   const last = rows[rows.length - 1];
-  return last && last.rank != null && last.id != null ? { rank: Number(last.rank), id: Number(last.id) } : null;
+  return last && last.rank != null && last.id != null
+    ? { rank: Number(last.rank), id: Number(last.id), match: Number(last.match_level ?? 0) }
+    : null;
 }
 
 /** The most rows the database gives for one store. Asking for more would look like the end of a store. */
 const MAX_ROWS_PER_STORE = 100;
 
 /** Where a store's next page starts: the last product shown, and the oldest one of its recent pool. */
-type StoreCursor = { id: number; floor: number };
+type StoreCursor = { id: number; floor: number; match?: number };
 
 /** A page to ask for. `stores` is `null` for every store. */
 export type FeedPage = {
@@ -63,7 +65,9 @@ export async function fetchStoreBatch(page: FeedPage, filters: FilterArgs, rowsP
     if (row.store == null || row.id == null) continue;
     const count = (found.get(row.store)?.count ?? 0) + 1;
     // The rows of a store come in order, so the last one is where its next page starts.
-    found.set(row.store, { count, last: { id: Number(row.id), floor: Number(row.pool_floor ?? 0) } });
+    // With "prefer", products with no size information come last, so a page needs the level too.
+    const match = filters.match_mode ? { match: Number(row.match_level ?? 0) } : {};
+    found.set(row.store, { count, last: { id: Number(row.id), floor: Number(row.pool_floor ?? 0), ...match } });
   }
   // A store with fewer rows than asked for is finished. Leaving it out matters: a store with no
   // cursor starts again at its first product.

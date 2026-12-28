@@ -34,7 +34,7 @@ describe('searchFilters', () => {
       only_on_sale: null,
     });
     expect(
-      buildFilterArgs('', { stores: ['zara'], gender: 'womens', category: 'tops', colours: ['red'], priceMin: 10, priceMax: 20, onSale: true })
+      buildFilterArgs('', { ...EMPTY_FILTERS, stores: ['zara'], gender: 'womens', category: 'tops', colours: ['red'], priceMin: 10, priceMax: 20, onSale: true })
     ).toEqual({
       q: '',
       stores: ['zara'],
@@ -63,6 +63,9 @@ describe('searchFilters', () => {
       gender: [{ value: 'womens', count: 7 }],
       category: [{ value: 'tops', count: 3 }],
       colour: [{ value: 'red', count: 2 }],
+      size_range: [],
+      size: [],
+      kids_section: [],
       onSale: 4,
     });
     expect(parseFacets(null).onSale).toBe(0);

@@ -22,6 +22,8 @@ export type ProductRow = {
   id?: number | string | null;
   /** From `shuffled_products_by_store`, for the next page; not part of Product. */
   pool_floor?: number | string | null;
+  /** With the search mode "prefer": 0 known to match, 1 no size information. */
+  match_level?: number | string | null;
 };
 
 function parseTags(raw: ProductRow['tags']): ProductTagRow[] {

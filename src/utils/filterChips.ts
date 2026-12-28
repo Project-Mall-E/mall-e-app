@@ -1,5 +1,6 @@
 import { SearchFilters, PRICE_BANDS, formatFacetValue } from './searchFilters';
 import { formatStoreName } from './storeName';
+import { rangeLabel, sizeChipLabel } from './sizeFilters';
 
 export type FilterChip = {
   key: string;
@@ -16,7 +17,7 @@ function priceLabel(min: number | null, max: number | null): string {
   return `Under $${max}`;
 }
 
-/** One chip per active filter, in the order the user cares about: gender, stores, category, price, colours, sale. */
+/** One chip per active filter, in the order the user cares about: gender, sizes, stores, category, price, colours, sale. */
 export function filterChips(f: SearchFilters): FilterChip[] {
   const chips: FilterChip[] = [];
   if (f.gender) {
@@ -24,6 +25,27 @@ export function filterChips(f: SearchFilters): FilterChip[] {
       key: 'gender',
       label: formatFacetValue(f.gender),
       without: x => ({ ...x, gender: null }),
+    });
+  }
+  for (const section of f.kidsSections) {
+    chips.push({
+      key: `kids:${section}`,
+      label: formatFacetValue(section),
+      without: x => ({ ...x, kidsSections: x.kidsSections.filter(v => v !== section) }),
+    });
+  }
+  for (const range of f.sizeRanges) {
+    chips.push({
+      key: `range:${range}`,
+      label: rangeLabel(range),
+      without: x => ({ ...x, sizeRanges: x.sizeRanges.filter(v => v !== range) }),
+    });
+  }
+  for (const size of f.sizes) {
+    chips.push({
+      key: `size:${size}`,
+      label: sizeChipLabel(size),
+      without: x => ({ ...x, sizes: x.sizes.filter(v => v !== size) }),
     });
   }
   if (f.stores.length > 0) {
@@ -52,6 +74,13 @@ export function filterChips(f: SearchFilters): FilterChip[] {
   }
   if (f.onSale) chips.push({ key: 'onSale', label: 'On sale', without: x => ({ ...x, onSale: false }) });
   return chips;
+}
+
+/** "size M, size L" for a message about the size filter. */
+export function describeSizes(f: SearchFilters): string {
+  return [...f.sizeRanges.map(r => `${rangeLabel(r)} sizes`), ...f.sizes.map(sizeChipLabel)]
+    .map(label => label.replace(/^Size /, 'size ').replace(/^Waist /, 'waist ').replace(/^One size$/, 'one size'))
+    .join(', ');
 }
 
 /** "Men's, 3 shops" for the empty state. */

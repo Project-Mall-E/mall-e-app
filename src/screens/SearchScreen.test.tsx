@@ -316,3 +316,45 @@ describe("SearchScreen discovery loading", () => {
     expect(discoveryCalls()).toHaveLength(0);
   });
 });
+
+describe("SearchScreen size filter", () => {
+  const counts = [
+    { facet: "size", value: "shoe-women:8", n: 3 },
+    { facet: "category", value: "shoes", n: 3 },
+    { facet: "gender", value: "mens", n: 1 },
+  ];
+  const lastSearch = () =>
+    rpc.mock.calls.filter(c => c[0] === "shuffled_products_by_store" || c[0] === "search_catalog").slice(-1)[0][1];
+
+  const chooseShoeSize = async () => {
+    await render(<SearchScreen />, { wrapper: Providers });
+    await fireEvent.press(screen.getByLabelText("Category filter"));
+    await fireEvent.press(await screen.findByText("Shoes (3)"));
+    await fireEvent.press(screen.getByLabelText("Size filter"));
+    await fireEvent.press(await screen.findByText("8 (3)"));
+  };
+
+  beforeEach(() => {
+    mockProfile = { gender_preference: "womens" };
+    rpc.mockImplementation((name: string) =>
+      Promise.resolve({ data: name === "search_catalog_facets" ? counts : products, error: null }),
+    );
+  });
+
+  it("names the size in the empty state and removes only the size filter", async () => {
+    products = [];
+    await chooseShoeSize();
+    expect(await screen.findByText("No products match Women's shoe 8")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Remove size filter"));
+    await waitFor(() => expect(lastSearch()).not.toHaveProperty("sizes"));
+    expect(lastSearch()).toMatchObject({ gender: "womens", category: "shoes" });
+  });
+
+  it("drops the shoe size when the category is removed", async () => {
+    await chooseShoeSize();
+    await waitFor(() => expect(lastSearch()).toHaveProperty("sizes"));
+    await fireEvent.press(screen.getByLabelText("Shoes, tap to remove"));
+    await waitFor(() => expect(lastSearch()).not.toHaveProperty("sizes"));
+    expect(screen.queryByTestId("size-notice")).toBeNull();
+  });
+});

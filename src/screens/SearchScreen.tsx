@@ -28,6 +28,8 @@ import DiscoverySection from '../components/DiscoverySection';
 import ProductGrid from '../components/ProductGrid';
 import SearchFilterBar from '../components/SearchFilterBar';
 import { EMPTY_FILTERS, hasActiveFilters, tagSearch } from '../utils/searchFilters';
+import { describeSizes } from '../utils/filterChips';
+import { hasSizeFilter, withoutSizes } from '../utils/sizeFilters';
 import {
   applyTagFilter,
   shufflePick,
@@ -246,6 +248,21 @@ const SearchScreen = () => {
       ? () => setFilters(EMPTY_FILTERS)
       : () => setSearchQuery('');
 
+  // Filters do not apply to store names, so this is only for an empty product list.
+  const sizeEmptyState = hasSizeFilter(filters) && effectiveFilter !== 'stores' ? (
+    <EmptyState
+      icon="resize-outline"
+      title={
+        hasQueryText
+          ? `No results for "${searchQuery.trim()}" in ${describeSizes(filters)}`
+          : `No products match ${describeSizes(filters)}`
+      }
+      hint="Try another size, or remove the size filter."
+      actionLabel="Remove size filter"
+      onAction={() => setFilters(withoutSizes(filters))}
+    />
+  ) : null;
+
   const errorState = (title: string) => (
     <EmptyState
       icon="cloud-offline-outline"
@@ -266,6 +283,7 @@ const SearchScreen = () => {
     }
 
     if (!hasResults) {
+      if (sizeEmptyState) return sizeEmptyState;
       return (
         <EmptyState
           icon="search-outline"
@@ -306,7 +324,7 @@ const SearchScreen = () => {
             listHeaderComponent={listHeader}
             emptyMessage={productEmptyMessage}
             emptyComponent={
-              searchError ? errorState('Search could not load') : null
+              searchError ? errorState('Search could not load') : sizeEmptyState
             }
             onEndReached={loadMoreResults}
             listFooterComponent={
