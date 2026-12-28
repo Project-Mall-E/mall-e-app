@@ -28,6 +28,7 @@ import { useTheme } from '../context/ThemeContext';
 import { EMPTY_FILTERS, SearchFilters } from '../utils/searchFilters';
 import { describeFilters, describeSizes } from '../utils/filterChips';
 import SizeNotice from '../components/SizeNotice';
+import SizePrompt from '../components/SizePrompt';
 import { hasSizeFilter, withoutSizes } from '../utils/sizeFilters';
 import { HomeTab, onlyFollowedStores, searchPlaceholder, tabFilters, NEW_IN_POOL } from '../utils/homeTabs';
 import { RootStackParamList, Product } from '../types';
@@ -248,6 +249,7 @@ const HomeScreen = () => {
   const listHeaderSpacer = (
     <>
       <View testID="home-list-spacer" style={{ height: topCover }} />
+      <SizePrompt />
       {showFollowPrompt ? null : <SizeNotice filters={filters} onChange={setFilters} flush />}
     </>
   );

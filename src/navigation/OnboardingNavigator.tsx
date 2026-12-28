@@ -1,4 +1,4 @@
-// First-run setup: gender, shops, optional categories and price, then a closing screen.
+// First-run setup: who the user shops for, sizes (when a section is picked), shops, optional categories and price, then a closing screen.
 // Skip on any step finishes the setup with the picks so far, so the flow does not come back.
 import React, { useCallback, useEffect, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
@@ -12,22 +12,22 @@ import { useOnboardingFacets } from '../hooks/useOnboardingFacets';
 import { useShoppingProfile } from '../hooks/useShoppingProfile';
 import { useStores } from '../hooks/useStores';
 import { PRICE_BANDS } from '../utils/searchFilters';
-import { sectionsForGender } from '../utils/sizeProfile';
-import { DoneStep, GenderStep, PreferencesStep, StoresStep } from '../screens/onboarding/OnboardingSteps';
-
-const LAST_STEP = 3;
+import { cleanSizes, genderColumnFor, knownSections, type Section, type SizePreferences } from '../utils/sizeProfile';
+import { DoneStep, PreferencesStep, SectionsStep, SizesStep, StoresStep } from '../screens/onboarding/OnboardingSteps';
 
 export default function OnboardingNavigator() {
   const { colors } = useTheme();
   const s = makeStyles(colors);
   const subscribedStores = useSubscribedStores();
   const { toggleStoreSubscription } = useUserActions();
-  const { saveShoppingProfile, sizePreferences } = useShoppingProfile();
+  const { saveShoppingProfile } = useShoppingProfile();
   const { stores, loading, error, refetch } = useStores();
-  const { genders, categories } = useOnboardingFacets();
+  const { categories } = useOnboardingFacets();
 
   const [step, setStep] = useState(0);
-  const [gender, setGender] = useState<string | null>(null);
+  // No section means "Show me everything".
+  const [sections, setSections] = useState<Section[]>([]);
+  const [sizes, setSizes] = useState<SizePreferences>({});
   // Starts empty on purpose: the picks replace the default store.
   const [picked, setPicked] = useState<string[]>([]);
   const [query, setQuery] = useState('');
@@ -35,6 +35,26 @@ export default function OnboardingNavigator() {
   const [priceIndex, setPriceIndex] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+
+  // The size step only exists with a section. The sections can only change on the first step, so the index stays true.
+  const steps = ['sections', ...(sections.length > 0 ? ['sizes'] : []), 'stores', 'preferences', 'done'];
+  const current = steps[step];
+  const isLast = step === steps.length - 1;
+  const next = () => setStep((n) => n + 1);
+
+  const toggleSection = (section: Section) => {
+    const removed = sections.includes(section);
+    setSections(knownSections(removed ? sections.filter((s) => s !== section) : [...sections, section]));
+    if (removed) setSizes(({ [section]: _dropped, ...rest }) => rest);
+  };
+  const showEverything = () => {
+    setSections([]);
+    setSizes({});
+  };
+  const skipSizes = () => {
+    setSizes({});
+    next();
+  };
 
   const back = useCallback(() => {
     setSaveError(null);
@@ -62,9 +82,9 @@ export default function OnboardingNavigator() {
     }
     const band = priceIndex === null ? null : PRICE_BANDS[priceIndex];
     const { error: saveErr } = await saveShoppingProfile({
-      genderPreference: gender,
-      shoppingFor: sectionsForGender(gender),
-      sizePreferences,
+      genderPreference: genderColumnFor(sections),
+      shoppingFor: sections,
+      sizePreferences: cleanSizes(sizes, sections),
       categoryPreferences: pickedCategories,
       priceMin: band?.min ?? null,
       priceMax: band?.max ?? null,
@@ -72,15 +92,14 @@ export default function OnboardingNavigator() {
     // On success the profile reload swaps this navigator for the main tabs.
     if (saveErr) setSaveError('Could not save your choices. Check your connection and try again.');
     setSaving(false);
-  }, [saving, picked, subscribedStores, toggleStoreSubscription, priceIndex, saveShoppingProfile, gender, pickedCategories, sizePreferences]);
+  }, [saving, picked, subscribedStores, toggleStoreSubscription, priceIndex, saveShoppingProfile, sections, sizes, pickedCategories]);
 
   const togglePick = (name: string) =>
     setPicked((prev) => (prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]));
   const toggleCategory = (value: string) =>
     setPickedCategories((prev) => (prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]));
 
-  const canContinue = step !== 1 || picked.length > 0;
-  const isLast = step === LAST_STEP;
+  const canContinue = current !== 'stores' || picked.length > 0;
 
   return (
     <KeyboardView style={s.screen}>
@@ -93,17 +112,28 @@ export default function OnboardingNavigator() {
               </Pressable>
             ) : null}
           </View>
-          <Text style={s.progress}>{`Step ${step + 1} of ${LAST_STEP + 1}`}</Text>
+          <Text style={s.progress}>{`Step ${step + 1} of ${steps.length}`}</Text>
           <View style={[s.side, s.sideEnd]}>
-            <Pressable onPress={finish} disabled={saving} style={s.topButton} accessibilityRole="button" accessibilityLabel="Skip" hitSlop={8}>
-              <Text style={s.link}>Skip</Text>
+            {/* On the size step, Skip leaves out only the sizes. Elsewhere it ends the setup. */}
+            <Pressable
+              onPress={current === 'sizes' ? skipSizes : finish}
+              disabled={saving}
+              style={s.topButton}
+              accessibilityRole="button"
+              accessibilityLabel={current === 'sizes' ? 'Skip sizes' : 'Skip'}
+              hitSlop={8}
+            >
+              <Text style={s.link}>{current === 'sizes' ? 'Skip sizes' : 'Skip'}</Text>
             </Pressable>
           </View>
         </View>
 
         <View style={s.content} pointerEvents={saving ? 'none' : 'auto'}>
-          {step === 0 ? <GenderStep genders={genders} value={gender} onChange={setGender} /> : null}
-          {step === 1 ? (
+          {current === 'sections' ? (
+            <SectionsStep value={sections} onToggle={toggleSection} onEverything={showEverything} />
+          ) : null}
+          {current === 'sizes' ? <SizesStep sections={sections} sizes={sizes} onChange={setSizes} /> : null}
+          {current === 'stores' ? (
             <StoresStep
               stores={stores}
               loading={loading}
@@ -115,7 +145,7 @@ export default function OnboardingNavigator() {
               onToggle={togglePick}
             />
           ) : null}
-          {step === 2 ? (
+          {current === 'preferences' ? (
             <PreferencesStep
               categories={categories}
               pickedCategories={pickedCategories}
@@ -124,14 +154,14 @@ export default function OnboardingNavigator() {
               onPrice={setPriceIndex}
             />
           ) : null}
-          {step === 3 ? <DoneStep /> : null}
+          {current === 'done' ? <DoneStep /> : null}
         </View>
 
         <View style={s.footer}>
           {saveError ? <ErrorBox message={saveError} onRetry={finish} retryDisabled={saving} /> : null}
           <PrimaryButton
             label={isLast ? 'Finish' : 'Continue'}
-            onPress={isLast ? finish : () => setStep((n) => n + 1)}
+            onPress={isLast ? finish : next}
             disabled={!canContinue}
             loading={saving}
             loadingLabel="Saving"

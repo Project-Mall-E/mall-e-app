@@ -13,6 +13,7 @@ import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Product, List, UserData } from '../types';
 import { seenStoresKey } from '../lib/seenStoresKey';
+import { sizePromptKey } from '../lib/sizePromptKey';
 
 export type AccountDataStatus = 'loading' | 'ready' | 'error';
 
@@ -293,6 +294,9 @@ export const UserProvider = ({ userId, children }: UserProviderProps) => {
         if (userId === null) return;
         AsyncStorage.removeItem(seenStoresKey(userId)).catch((error) => {
           console.error('Error removing seen stores:', error);
+        });
+        AsyncStorage.removeItem(sizePromptKey(userId)).catch((error) => {
+          console.error('Error removing the size message flag:', error);
         });
         removeSharedData(userId).catch((error) => {
           console.error('Error removing shared user data:', error);

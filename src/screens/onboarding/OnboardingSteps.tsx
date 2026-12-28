@@ -1,17 +1,17 @@
-// The four step bodies of the onboarding flow. State and saving live in OnboardingNavigator.
+// The step bodies of the onboarding flow. State and saving live in OnboardingNavigator.
 import React, { useMemo } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../../components/AppText';
 import SearchBar from '../../components/SearchBar';
 import EmptyState from '../../components/EmptyState';
+import SizeFields from '../../components/SizeFields';
 import { useTheme } from '../../context/ThemeContext';
 import { groupStoresByLetter, storeMatchesQuery } from '../../utils/groupStoresByLetter';
 import { formatFacetValue, PRICE_BANDS, type FacetOption } from '../../utils/searchFilters';
+import { SECTION_LABELS, SECTIONS, type Section, type SizePreferences } from '../../utils/sizeProfile';
 
 type Colors = ReturnType<typeof useTheme>['colors'];
-
-export const genderLabel = formatFacetValue;
 
 const CHECK_SIZE = 18;
 const CHECK_GAP = 6;
@@ -50,27 +50,55 @@ function Option({ label, selected, onPress, multi, chip = multi }: OptionProps) 
   );
 }
 
-export function GenderStep({
-  genders,
+export function SectionsStep({
   value,
-  onChange,
+  onToggle,
+  onEverything,
 }: {
-  genders: FacetOption[];
-  value: string | null;
-  onChange: (next: string | null) => void;
+  value: Section[];
+  onToggle: (section: Section) => void;
+  onEverything: () => void;
 }) {
   const { s } = useStyles();
   return (
-    <View style={s.body}>
+    <ScrollView style={s.grow} contentContainerStyle={s.body}>
       <Text style={s.title}>What do you shop for?</Text>
-      <Text style={s.hint}>We use this to fill your Home page.</Text>
+      <Text style={s.hint}>Pick one or more. We use this to fill your Home page.</Text>
       <View style={s.options}>
-        {genders.map((g) => (
-          <Option key={g.value} label={genderLabel(g.value)} selected={value === g.value} onPress={() => onChange(g.value)} />
+        {SECTIONS.map((section) => (
+          <Option
+            key={section}
+            multi
+            chip={false}
+            label={SECTION_LABELS[section]}
+            selected={value.includes(section)}
+            onPress={() => onToggle(section)}
+          />
         ))}
-        <Option label="Show me everything" selected={value === null} onPress={() => onChange(null)} />
+        <Option label="Show me everything" selected={value.length === 0} onPress={onEverything} />
       </View>
-    </View>
+    </ScrollView>
+  );
+}
+
+export function SizesStep({
+  sections,
+  sizes,
+  onChange,
+}: {
+  sections: Section[];
+  sizes: SizePreferences;
+  onChange: (next: SizePreferences) => void;
+}) {
+  const { s } = useStyles();
+  return (
+    <ScrollView style={s.grow} contentContainerStyle={s.body}>
+      <Text style={s.title}>What are your sizes?</Text>
+      <Text style={s.hint}>We point out your sizes on each product. This step is optional.</Text>
+      <View style={s.sizes}>
+        <SizeFields sections={sections} sizes={sizes} onChange={onChange} />
+      </View>
+    </ScrollView>
   );
 }
 
@@ -233,6 +261,7 @@ function makeStyles(colors: Colors) {
     hint: { color: colors.textSecondary, fontSize: 15, lineHeight: 21 },
     group: { color: colors.text, fontSize: 16, fontWeight: '600', marginTop: 16 },
     options: { gap: 12, marginTop: 16 },
+    sizes: { marginTop: 8 },
     wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 8 },
     option: {
       minHeight: 52,
