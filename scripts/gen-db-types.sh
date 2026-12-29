@@ -10,7 +10,9 @@ out="$root/src/types/database.ts"
 cli="supabase@3.8.0"
 
 [[ -f $sup/README.md ]] || { echo "No supabase/README.md in ${sup%/supabase}. Give the path to a scripts checkout." >&2; exit 1; }
-mapfile -t order < <(sed -nE 's/^[0-9]+\. `((schemas|migrations)\/[^`]+\.sql)`$/\1/p' "$sup/README.md")
+# No mapfile: the Bash of macOS (3.2) does not have it.
+order=()
+while IFS= read -r f; do order+=("$f"); done < <(sed -nE 's/^[0-9]+\. `((schemas|migrations)\/[^`]+\.sql)`$/\1/p' "$sup/README.md")
 [[ ${#order[@]} -gt 0 ]] || { echo "No build order found in $sup/README.md." >&2; exit 1; }
 
 name="gen-db-types-$$"
@@ -19,7 +21,13 @@ tmp="$work/database.ts"
 trap 'docker rm -f -v "$name" >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
 docker run -d --name "$name" -e POSTGRES_PASSWORD=x -p 127.0.0.1::5432 postgres:17-alpine >/dev/null
 # -h: the server that runs during initdb listens on the socket only.
-until docker exec "$name" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; do sleep 1; done
+wait_until=$((SECONDS + 60))
+until docker exec "$name" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; do
+  if (( SECONDS >= wait_until )); then
+    echo "The database did not start:" >&2; docker logs --tail 20 "$name" >&2; exit 1
+  fi
+  sleep 1
+done
 psql_() { docker exec -i "$name" psql -U postgres -v ON_ERROR_STOP=1 -q "$@"; }
 apply() { local log; log="$(psql_ -1 < "$1" 2>&1)" || { echo "FAILED: $1" >&2; echo "$log" >&2; exit 1; }; }
 
