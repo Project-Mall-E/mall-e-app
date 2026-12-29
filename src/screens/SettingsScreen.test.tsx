@@ -91,6 +91,12 @@ const answer = async (name: string) => {
 };
 
 describe('SettingsScreen', () => {
+  // The first render loads the React Native modules, which takes many seconds on a busy
+  // machine with a cold cache. Pay that here, so it does not count against the first test.
+  beforeAll(async () => {
+    await (await renderScreen()).unmount();
+  }, 120_000);
+
   it('shows the sections and the read-only email', async () => {
     await renderScreen();
     expect(screen.getByText('Account')).toBeTruthy();
@@ -253,8 +259,11 @@ describe('SettingsScreen', () => {
 
     it('cannot be closed while a save is running', async () => {
       mockProfile = saved;
+      let finishSave = () => {};
       const select = jest.fn().mockReturnValue(
-        new Promise((r) => setTimeout(() => r({ data: [{ id: 'u1' }], error: null }), 150)),
+        new Promise((resolve) => {
+          finishSave = () => resolve({ data: [{ id: 'u1' }], error: null });
+        }),
       );
       (supabase.from as jest.Mock).mockReturnValue({ update: jest.fn().mockReturnValue({ eq: jest.fn().mockReturnValue({ select }) }) });
       await renderScreen();
@@ -269,6 +278,9 @@ describe('SettingsScreen', () => {
         fireEvent.press(screen.getByLabelText('Cancel'));
       });
       expect(screen.getByLabelText('Close editor')).toBeTruthy();
+      await act(async () => {
+        finishSave();
+      });
       await waitFor(() => expect(screen.queryByLabelText('Close editor')).toBeNull());
       expect(mockRefresh).toHaveBeenCalledTimes(1);
     });
