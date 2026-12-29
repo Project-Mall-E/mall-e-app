@@ -1,12 +1,12 @@
 ---
-description: React Native and Expo best practices (lists, animations, UI, state). Follow .agents/react-native-skills/AGENTS.md for full rules and examples.
+description: React Native and Expo best practices (lists, animations, UI, state). Follow .agents/skills/react-native-skills/AGENTS.md for full rules and examples.
 globs: ["**/*.tsx", "**/*.jsx", "**/app.json", "**/app.config.*"]
 alwaysApply: false
 ---
 
 # React Native Best Practices
 
-When writing or refactoring React Native/Expo code in this project, follow the guidelines in **.agents/react-native-skills/AGENTS.md**. Use **.agents/react-native-skills/SKILL.md** as a quick reference. For detailed incorrect/correct examples and explanations, read the full AGENTS.md.
+When writing or refactoring React Native/Expo code in this project, follow the guidelines in **.agents/skills/react-native-skills/AGENTS.md**. Use **.agents/skills/react-native-skills/SKILL.md** as a quick reference. For detailed incorrect/correct examples and explanations, read the full guide.
 
 ## Priority summary
 

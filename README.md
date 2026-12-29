@@ -75,7 +75,7 @@ The app uses **Supabase** for authentication (email/password) and for storing us
 
 - **Sign up**: Users enter email, password, username, first name, and last name. A confirmation email is sent (if enabled in Supabase). After they open the link (which deep-links back into the app), they are signed in and a row is created in the `profiles` table via a database trigger.
 - **Sign in**: Email and password; on success the app shows the main tabs (Home, Explore, Search, Profile).
-- **Session**: Stored in AsyncStorage and restored on app launch. Deep links from confirmation emails are handled so tapping the link opens the app and completes sign-in.
+- **Session**: Stored encrypted on the device and restored on app launch (see [`src/lib/sessionStorage.ts`](src/lib/sessionStorage.ts)). Deep links from confirmation emails are handled so tapping the link opens the app and completes sign-in.
 - **Profile**: Stored in Supabase `profiles` with RLS so users can only read/update their own row. The Profile tab lets users edit username, first name, last name and sign out.
 
 Supabase dashboard setup (Auth providers, redirect URLs, `profiles` table, RLS, trigger) is required for this to work; see the project’s Supabase auth flow plan for the full phased setup.
@@ -169,13 +169,9 @@ git clone https://github.com/Project-Mall-E/mall-e-app.git
 
 # Navigate to project root
 cd mall-e-app
-
-# If you also need the scripts (they might be separate):
-cd ..
-git clone https://github.com/Project-Mall-E/scripts.git
 ```
 
-**Note:** The actual structure depends on how the repos are organized. Adjust paths accordingly.
+The scraper and the database definition are in a separate repository, [Project-Mall-E/scripts](https://github.com/Project-Mall-E/scripts). You do not need it to run the app against an existing Supabase project.
 
 ### Step 2: Install App Dependencies
 
@@ -189,7 +185,7 @@ npm ci
 
 ### Git hooks (Lefthook)
 
-Pre-commit hooks run checks before each commit so broken code is not committed. They use **TypeScript** (typecheck), **ESLint**, **cspell** (spelling), **CodeRabbit** (AI review) and the **tests**. All of these tools are installed as dev dependencies when you run `npm install`, so the hooks never prompt to install packages.
+Pre-commit hooks run checks before each commit so broken code is not committed. They use **TypeScript** (typecheck), **ESLint**, **cspell** (spelling), **CodeRabbit** (AI review) and the **tests**. All of these tools are installed as dev dependencies when you run `npm install`, except the CodeRabbit CLI. The hook skips that review if the CLI is not installed or not signed in.
 
 **Installation (all platforms):** No extra steps. When you run `npm install` in `mall-e-app` (Step 2 above), the `prepare` script automatically runs `lefthook install` and installs the Git hooks. This works the same on Linux, Mac, and Windows.
 
@@ -341,7 +337,7 @@ npm install --save-dev <package-name>
 
 - This happens when `react` and the React version used by React Native get out of sync.
 - Fix: run `npx expo install --fix` to align versions.
-- If the error persists, ensure `package.json` does not use a newer React than Expo supports (e.g. this SDK pins React to 19.2.0). Do not use a loose range like `^19.1.0` for `react`/`react-dom` if it pulls in a different minor version.
+- If the error persists, ensure `package.json` does not use a newer React than Expo supports. Keep `react` and `react-dom` at the exact version in [`package.json`](package.json), not a range.
 
 **Peer dependency conflicts or “npm install” fails:**
 
@@ -390,14 +386,19 @@ npx expo start --clear
 - Verify your Supabase `products` and `stores` tables contain rows.
 - Restart Metro after any `.env` changes: `npm start -- --clear`.
 
-### Search tab shows no product hits (RPC missing)
+### Feeds or search show an error (database function missing)
 
-**Symptom:** Search always shows “No products found” or a search error for signed-in users.
+**Symptom:** A signed-in user sees an error on Home, Explore or Search.
 
-**Fix:**
-- Make sure the `public.search_products` function exists in your Supabase project. Its SQL is not in `supabase/migrations/`, so ask the team for the current definition and apply it with the Supabase CLI or the SQL editor.
-- Grant `EXECUTE` on `search_products` to `authenticated`.
-- Search includes a row if **any** query word matches (substring on name, descriptions, store, tags, plus per-word English FTS on `search_vector`). Results are ordered by **how many words matched** (all words first), then **full-query FTS rank**, then **single-word rows in query order** (e.g. for `white jeans`, “white-only” before “jeans-only”), then overlap score.
+The app calls these database functions:
+
+- `shuffled_products_by_store` for the product feeds
+- `search_catalog` for search results
+- `search_catalog_facets` for filter choices
+
+It also calls the `delete-account` [edge function](supabase/functions/README.md).
+
+**Fix:** Make sure your Supabase project has the database that [Project-Mall-E/scripts](https://github.com/Project-Mall-E/scripts/tree/main/supabase) defines. Its README says how to build it.
 
 ### npm install fails
 
@@ -493,7 +494,7 @@ Test files sit next to the code as `*.test.ts(x)`. The same command runs in the 
 
 ### Quick Feature Test Checklist:
 
-- [ ] **Home Screen**: Shows products from subscribed stores (a new user starts subscribed to AmericanEagle)
+- [ ] **Home Screen**: Shows products from subscribed stores (the setup after sign-up asks which stores)
 - [ ] **Explore tab**: Scroll the full-screen feed; use the filter button to pick stores
 - [ ] **Search tab**: Type to search; see store and product results; subscribe to stores from results
 - [ ] **Tap product**: Opens Product Detail screen
@@ -518,7 +519,6 @@ Test files sit next to the code as `*.test.ts(x)`. The same command runs in the 
 - [ ] Backend API for real-time product updates
 - [ ] Cloud sync for favorites and lists
 - [ ] Push notifications for price drops
-- [ ] Filter by price, size, color
 - [ ] Share products with friends
 
 ---

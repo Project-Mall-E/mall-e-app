@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Sync React Native agent skills from vercel-labs/agent-skills into .agents/react-native-skills.
+# Sync React Native agent skills from vercel-labs/agent-skills into .agents/skills/react-native-skills.
 # Run from repo root: ./scripts/sync-react-native-skills.sh [ref]
 # Ref defaults to 'main'. Use a tag or commit SHA to pin.
 set -e
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-TARGET_DIR="$REPO_ROOT/.agents/react-native-skills"
+TARGET_DIR="$REPO_ROOT/.agents/skills/react-native-skills"
 REF="${1:-main}"
 UPSTREAM_REPO="https://github.com/vercel-labs/agent-skills.git"
 TMP_DIR=$(mktemp -d)
@@ -28,7 +28,7 @@ if [[ ! -d "$SRC" ]]; then
   exit 1
 fi
 
-mkdir -p "$REPO_ROOT/.agents"
+mkdir -p "$(dirname "$TARGET_DIR")"
 rm -rf "$TARGET_DIR"
 cp -R "$SRC" "$TARGET_DIR"
 
