@@ -10,7 +10,7 @@ import React, {
 } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
-import { AUTH_REDIRECT_URL } from '../lib/authRedirect';
+import { AUTH_REDIRECT_URL, setSessionFromUrl } from '../lib/authRedirect';
 import type { Profile } from '../types';
 
 export interface SignUpParams {
@@ -34,9 +34,28 @@ interface AuthContextType {
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
+  /** Emails a sign-in link. No error for an unknown address, so the app does not say who has an account. */
+  sendMagicLink: (email: string) => Promise<{ error: Error | null }>;
+  /** Completes a sign-in from a link that opened the app. */
+  openAuthLink: (url: string) => Promise<void>;
+  /** True after an email link opened the app but did not sign the user in. */
+  linkFailed: boolean;
+  clearLinkError: () => void;
 }
 
 export type ProfileStatus = 'loading' | 'ready' | 'error';
+
+const SEND_LINK_OFFLINE = 'Could not send the link. Check your connection and try again.';
+const SEND_LINK_FAILED = 'Could not send the link. Try again later, or sign in with your password.';
+const SEND_LINK_TOO_SOON = 'Please wait a moment before you ask for another link.';
+
+function sendLinkError(error: { name?: string; code?: string; status?: number }): Error | null {
+  // The server's answer for an address with no account, because a link never creates one.
+  if (error.code === 'otp_disabled') return null;
+  if (error.status === 429) return new Error(SEND_LINK_TOO_SOON);
+  if (error.name === 'AuthRetryableFetchError') return new Error(SEND_LINK_OFFLINE);
+  return new Error(SEND_LINK_FAILED);
+}
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -60,6 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [profileStatus, setProfileStatus] = useState<ProfileStatus>('loading');
+  const [linkFailed, setLinkFailed] = useState(false);
   // The user whose profile is already loaded, so a token refresh does not show the loading screen again.
   const loadedFor = useRef<string | null>(null);
   // Counts profile loads, so a slow older load cannot overwrite the result of a newer one.
@@ -133,6 +153,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s);
+      // A failed link no longer matters once the user is in, and must not greet them after sign-out.
+      if (s || event === 'SIGNED_OUT') setLinkFailed(false);
       activeUserId.current = s?.user?.id ?? null;
       setUser(s?.user ?? null);
       if (s?.user?.id) {
@@ -199,6 +221,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     []
   );
 
+  const sendMagicLink = useCallback(async (email: string): Promise<{ error: Error | null }> => {
+    try {
+      const { error } = await supabase.auth.signInWithOtp({
+        email,
+        options: { shouldCreateUser: false, emailRedirectTo: AUTH_REDIRECT_URL },
+      });
+      return { error: error ? sendLinkError(error) : null };
+    } catch {
+      return { error: new Error(SEND_LINK_FAILED) };
+    }
+  }, []);
+
+  const openAuthLink = useCallback(async (url: string) => {
+    setLinkFailed(false);
+    const signedIn = await setSessionFromUrl(url);
+    // Other links on the app scheme are not sign-in links, so they fail silently.
+    if (!signedIn && url.startsWith(AUTH_REDIRECT_URL)) setLinkFailed(true);
+  }, []);
+
+  const clearLinkError = useCallback(() => setLinkFailed(false), []);
+
   const signOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
@@ -224,8 +267,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signIn,
       signOut,
       refreshProfile,
+      sendMagicLink,
+      openAuthLink,
+      linkFailed,
+      clearLinkError,
     }),
-    [session, user, profile, loading, profileStatus, retryProfile, signUp, signIn, signOut, refreshProfile]
+    [
+      session,
+      user,
+      profile,
+      loading,
+      profileStatus,
+      retryProfile,
+      signUp,
+      signIn,
+      signOut,
+      refreshProfile,
+      sendMagicLink,
+      openAuthLink,
+      linkFailed,
+      clearLinkError,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

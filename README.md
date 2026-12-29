@@ -5,7 +5,7 @@ A React Native mobile shopping app that displays products from multiple clothing
 
 ## Features
 
-- **Authentication**: Email/password sign-up and sign-in via Supabase; email confirmation; profile (username, first name, last name) stored in a secure `profiles` table
+- **Authentication**: Email/password sign-up and sign-in via Supabase; sign-in with an emailed link; email confirmation; profile (username, first name, last name) stored in a secure `profiles` table
 - **Home Screen**: View products from stores you're subscribed to
 - **Explore Screen**: Discover products in a full-screen feed, one product per page. A filter button lets you pick stores
 - **Search Tab**: Search across **stores** and **products**; subscribe to stores from results
@@ -79,6 +79,10 @@ The app uses **Supabase** for authentication (email/password) and for storing us
 - **Profile**: Stored in Supabase `profiles` with RLS so users can only read/update their own row. The Profile tab lets users edit username, first name, last name and sign out.
 
 Supabase dashboard setup (Auth providers, redirect URLs, `profiles` table, RLS, trigger) is required for this to work; see the project’s Supabase auth flow plan for the full phased setup.
+
+### Sign-in links
+
+Sign in also offers an emailed link (`signInWithOtp`, no new accounts). The link works only on the phone that asked for it (PKCE). The **Magic Link** email template in the dashboard (Authentication, email templates) must contain `{{ .ConfirmationURL }}`, and the redirect URL below must be allowed.
 
 ### Supabase Auth settings
 

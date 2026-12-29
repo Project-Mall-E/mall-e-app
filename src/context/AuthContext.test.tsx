@@ -135,3 +135,74 @@ describe('profile load', () => {
     expect(result.current.profile?.username).toBe('name-u1');
   });
 });
+
+describe('sign-in links', () => {
+  const otp = () => supabase.auth.signInWithOtp as jest.Mock;
+  const exchange = () => supabase.auth.exchangeCodeForSession as jest.Mock;
+  const CALLBACK = 'com.celestialdragonfly.malle://auth/callback';
+
+  beforeEach(() => {
+    supabase.auth.signInWithOtp = jest.fn().mockResolvedValue({ error: null });
+    supabase.auth.exchangeCodeForSession = jest.fn().mockResolvedValue({ error: null });
+  });
+
+  it('asks for a link that returns to the app and creates no account', async () => {
+    const { result } = await start();
+    await expect(result.current.sendMagicLink('sam@example.com')).resolves.toEqual({ error: null });
+    expect(otp()).toHaveBeenCalledWith({
+      email: 'sam@example.com',
+      options: { shouldCreateUser: false, emailRedirectTo: CALLBACK },
+    });
+  });
+
+  it.each([
+    ['an address with no account', { code: 'otp_disabled', status: 422 }, null],
+    ['too many requests', { code: 'over_email_send_rate_limit', status: 429 }, 'Please wait a moment before you ask for another link.'],
+    ['no network', { name: 'AuthRetryableFetchError', status: 0 }, 'Could not send the link. Check your connection and try again.'],
+    ['a server refusal', { code: 'email_address_not_authorized', status: 400 }, 'Could not send the link. Try again later, or sign in with your password.'],
+  ])('answers %s', async (_name, error, message) => {
+    otp().mockResolvedValue({ error });
+    const { result } = await start();
+    const answer = await result.current.sendMagicLink('sam@example.com');
+    expect(answer.error?.message ?? null).toBe(message);
+  });
+
+  it.each([
+    ['an expired link', `${CALLBACK}?error=access_denied&error_code=otp_expired`, null],
+    ['a link asked for on another phone', `${CALLBACK}?code=abc`, { message: 'code verifier missing' }],
+  ])('reports %s', async (_name, url, error) => {
+    exchange().mockResolvedValue({ error });
+    const { result } = await start();
+    await emit('INITIAL_SESSION', null);
+    await act(() => result.current.openAuthLink(url));
+    expect(result.current.linkFailed).toBe(true);
+    await act(async () => result.current.clearLinkError());
+    expect(result.current.linkFailed).toBe(false);
+  });
+
+  it('keeps the report when the start event comes after the link', async () => {
+    const { result } = await start();
+    await act(() => result.current.openAuthLink(`${CALLBACK}?error=access_denied`));
+    await emit('INITIAL_SESSION', null);
+    expect(result.current.linkFailed).toBe(true);
+  });
+
+  it('says nothing for a link that works or one that is not a sign-in link', async () => {
+    const { result } = await start();
+    await act(() => result.current.openAuthLink(`${CALLBACK}?code=good`));
+    expect(exchange()).toHaveBeenCalledWith('good');
+    expect(result.current.linkFailed).toBe(false);
+    await act(() => result.current.openAuthLink('com.celestialdragonfly.malle://expo-development-client/?url=x'));
+    expect(result.current.linkFailed).toBe(false);
+  });
+
+  it.each([
+    ['a sign-in', 'SIGNED_IN', sessionFor('u1')],
+    ['a sign-out', 'SIGNED_OUT', null],
+  ] as const)('forgets the failed link after %s', async (_name, event, session) => {
+    const { result } = await start();
+    await act(() => result.current.openAuthLink(`${CALLBACK}?error=access_denied`));
+    await emit(event, session);
+    expect(result.current.linkFailed).toBe(false);
+  });
+});

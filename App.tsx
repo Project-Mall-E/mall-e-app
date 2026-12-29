@@ -12,28 +12,33 @@ import { StatusBar } from 'expo-status-bar';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { UserProvider } from './src/context/UserContext';
 import RootNavigator from './src/navigation/RootNavigator';
-import { isAuthDeepLink, setSessionFromUrl } from './src/lib/authRedirect';
+import { isAuthDeepLink } from './src/lib/authRedirect';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { ThemedToast } from './src/components/ThemedToast';
 import { FontGate } from './src/components/FontGate';
 import { navigationFonts } from './src/theme/typography';
 
-function useAuthDeepLink() {
+/** Hands links that open the app to the auth state. */
+function AuthDeepLinks() {
+  const { openAuthLink } = useAuth();
+
   useEffect(() => {
     const handleUrl = (event: { url: string }) => {
       if (isAuthDeepLink(event.url)) {
-        setSessionFromUrl(event.url);
+        openAuthLink(event.url);
       }
     };
 
     const subscription = Linking.addEventListener('url', handleUrl);
     Linking.getInitialURL().then(url => {
       if (isAuthDeepLink(url)) {
-        setSessionFromUrl(url);
+        openAuthLink(url);
       }
     });
     return () => subscription.remove();
-  }, []);
+  }, [openAuthLink]);
+
+  return null;
 }
 
 function ThemedNavigation() {
@@ -71,12 +76,11 @@ function AccountUserProvider({ children }: { children: ReactNode }) {
 }
 
 export default function App() {
-  useAuthDeepLink();
-
   return (
     <SafeAreaProvider>
       <ThemeProvider>
         <AuthProvider>
+          <AuthDeepLinks />
           <AccountUserProvider>
             <FontGate>
               <ThemedNavigation />

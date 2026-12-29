@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from './AppText';
 import Logo from './Logo';
 import KeyboardView, { useKeyboardOpen } from './KeyboardView';
-import { ErrorBox, PrimaryButton } from './Form';
+import { ErrorBox, PrimaryButton, SecondaryButton } from './Form';
 import { useTheme } from '../context/ThemeContext';
 
 /** Large enough for the highlights in the letters to show. */
@@ -22,17 +22,21 @@ type Props = {
   buttonLabel: string;
   onSubmit: () => void;
   loading?: boolean;
+  /** A second way to do the same thing, under the main button. */
+  secondary?: { label: string; onPress: () => void };
+  /** Blocks every button and the link while another action runs. */
+  disabled?: boolean;
   link?: { question: string; action: string; onPress: () => void };
 };
 
-export default function AuthLayout({ title, subtitle, children, error, buttonLabel, onSubmit, loading, link }: Props) {
+export default function AuthLayout({ title, subtitle, children, error, buttonLabel, onSubmit, loading, secondary, disabled, link }: Props) {
   const { colors } = useTheme();
   const keyboardOpen = useKeyboardOpen();
   const accountLink = link ? (
     <Pressable
       style={({ pressed }) => [styles.link, pressed && styles.pressed]}
       onPress={link.onPress}
-      disabled={loading}
+      disabled={loading || disabled}
       accessibilityRole="link"
     >
       <Text style={[styles.linkText, { color: colors.textSecondary }]}>
@@ -64,8 +68,10 @@ export default function AuthLayout({ title, subtitle, children, error, buttonLab
 
         <View style={styles.footer}>
           {error ? <ErrorBox message={error} /> : null}
-          <PrimaryButton label={buttonLabel} onPress={onSubmit} loading={loading} />
-          {/* Other ways to sign in go here, under the main button. */}
+          <PrimaryButton label={buttonLabel} onPress={onSubmit} loading={loading} disabled={disabled} />
+          {secondary ? (
+            <SecondaryButton label={secondary.label} onPress={secondary.onPress} disabled={loading || disabled} />
+          ) : null}
           {keyboardOpen ? null : accountLink}
         </View>
       </SafeAreaView>

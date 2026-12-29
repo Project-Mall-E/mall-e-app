@@ -5,7 +5,17 @@ import { ThemeProvider } from '../context/ThemeContext';
 
 const mockSignIn = jest.fn();
 const mockNavigate = jest.fn();
-jest.mock('../context/AuthContext', () => ({ useAuth: () => ({ signIn: mockSignIn }) }));
+const mockSendLink = jest.fn();
+const mockClearLinkError = jest.fn();
+let mockLinkFailed = false;
+jest.mock('../context/AuthContext', () => ({
+  useAuth: () => ({
+    signIn: mockSignIn,
+    sendMagicLink: mockSendLink,
+    linkFailed: mockLinkFailed,
+    clearLinkError: mockClearLinkError,
+  }),
+}));
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }) }));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
@@ -14,6 +24,8 @@ jest.mock('react-native-safe-area-context', () => ({
 beforeEach(async () => {
   jest.clearAllMocks();
   mockSignIn.mockResolvedValue({ error: null });
+  mockSendLink.mockResolvedValue({ error: null });
+  mockLinkFailed = false;
   await render(
     <ThemeProvider>
       <SignInScreen />
@@ -92,5 +104,60 @@ describe('SignInScreen', () => {
   it('goes to sign up', async () => {
     await fireEvent.press(screen.getByText('Sign up'));
     expect(mockNavigate).toHaveBeenCalledWith('SignUp');
+  });
+
+  const askForLink = async (email: string) => {
+    await fireEvent.changeText(screen.getByPlaceholderText('Email'), email);
+    await fireEvent.press(screen.getByText('Email me a sign-in link'));
+  };
+
+  it('emails a link without a password, says so, and goes back', async () => {
+    await askForLink('  sam@mail.org ');
+    expect(mockSendLink).toHaveBeenCalledWith('sam@mail.org');
+    expect(screen.getByText('Check your email')).toBeTruthy();
+    expect(screen.getByText(/sam@mail\.org.*Open the link on this phone/)).toBeTruthy();
+    await fireEvent.press(screen.getByText('Back to Sign in'));
+    expect(screen.getByPlaceholderText('Password')).toBeTruthy();
+  });
+
+  it('checks the email before it asks for a link', async () => {
+    await askForLink('sam');
+    expect(screen.getByText('Please enter a valid email address.')).toBeTruthy();
+    expect(mockSendLink).not.toHaveBeenCalled();
+  });
+
+  it('shows why a link could not be sent', async () => {
+    mockSendLink.mockResolvedValue({ error: new Error('Could not send the link.') });
+    await askForLink('sam@mail.org');
+    expect(screen.getByText('Could not send the link.')).toBeTruthy();
+    expect(screen.queryByText('Check your email')).toBeNull();
+  });
+
+  it('blocks a second request while the link is sending', async () => {
+    let resolve: (v: { error: null }) => void = () => {};
+    mockSendLink.mockReturnValue(new Promise((r) => (resolve = r)));
+    await fireEvent.changeText(screen.getByPlaceholderText('Email'), 'sam@mail.org');
+    void fireEvent.press(screen.getByText('Email me a sign-in link'));
+    await waitFor(() => expect(screen.getByText('Sending link…')).toBeTruthy());
+    await fireEvent.press(screen.getByText('Sending link…'));
+    await fireEvent.press(screen.getByText('Sign in'));
+    expect(mockSendLink).toHaveBeenCalledTimes(1);
+    expect(mockSignIn).not.toHaveBeenCalled();
+    resolve({ error: null });
+    await waitFor(() => expect(screen.getByText('Check your email')).toBeTruthy());
+  });
+});
+
+describe('SignInScreen after a link that failed', () => {
+  it('explains it, keeps password sign-in, and clears on typing', async () => {
+    mockLinkFailed = true;
+    // Typing renders the screen again, which picks up the failed link.
+    await fireEvent.changeText(screen.getByPlaceholderText('Email'), 'sam@mail.org');
+    await fireEvent.press(screen.getByLabelText('Show password'));
+    expect(screen.getByText(/That email link did not sign you in/)).toBeTruthy();
+    expect(screen.getByPlaceholderText('Password')).toBeTruthy();
+    mockClearLinkError.mockClear();
+    await fireEvent.changeText(screen.getByPlaceholderText('Password'), 'x');
+    expect(mockClearLinkError).toHaveBeenCalled();
   });
 });

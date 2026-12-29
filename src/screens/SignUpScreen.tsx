@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
@@ -15,7 +15,7 @@ const MAX_NAME_LENGTH = 100;
 
 export default function SignUpScreen() {
   const navigation = useNavigation<NavigationProp>();
-  const { signUp } = useAuth();
+  const { signUp, linkFailed } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
@@ -24,6 +24,11 @@ export default function SignUpScreen() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
+
+  // Sign in is where a failed email link is explained and where the password goes.
+  useEffect(() => {
+    if (linkFailed) navigation.popTo('SignIn');
+  }, [linkFailed, navigation]);
 
   // An error describes the last try, so it goes once the user changes a field or leaves.
   const clearingError = (setValue: (value: string) => void) => (value: string) => {

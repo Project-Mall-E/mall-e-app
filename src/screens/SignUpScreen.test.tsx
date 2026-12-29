@@ -4,8 +4,10 @@ import SignUpScreen from './SignUpScreen';
 import { ThemeProvider } from '../context/ThemeContext';
 
 const mockSignUp = jest.fn();
-jest.mock('../context/AuthContext', () => ({ useAuth: () => ({ signUp: mockSignUp }) }));
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn() }) }));
+const mockPopTo = jest.fn();
+let mockLinkFailed = false;
+jest.mock('../context/AuthContext', () => ({ useAuth: () => ({ signUp: mockSignUp, linkFailed: mockLinkFailed }) }));
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn(), popTo: mockPopTo }) }));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -91,5 +93,15 @@ describe('SignUpScreen username check', () => {
     await fill('sam@gmail.com');
     expect(screen.getByText('Username cannot contain hidden characters or some emoji.')).toBeTruthy();
     expect(mockSignUp).not.toHaveBeenCalled();
+  });
+});
+
+describe('SignUpScreen after a link that failed', () => {
+  it('returns to Sign in, where the message is', async () => {
+    expect(mockPopTo).not.toHaveBeenCalled();
+    mockLinkFailed = true;
+    await fireEvent.changeText(screen.getByPlaceholderText('Email'), 'sam@mail.org');
+    expect(mockPopTo).toHaveBeenCalledWith('SignIn');
+    mockLinkFailed = false;
   });
 });
