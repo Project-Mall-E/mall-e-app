@@ -6,7 +6,6 @@
  * links and sessions cannot travel in it.
  */
 import type * as SentryModule from '@sentry/react-native';
-import type { ErrorEvent, Exception } from '@sentry/react-native';
 import { Platform } from 'react-native';
 
 /** Reports for each app launch, so that a lost connection does not make a flood. */
@@ -16,6 +15,9 @@ const MAX_STORED_REPORTS = 10;
 
 /** Only these errors come from the code itself, so their message does not quote user data. */
 const TYPES_WITH_SAFE_MESSAGE = new Set(['TypeError', 'ReferenceError']);
+
+type ErrorEvent = SentryModule.ErrorEvent;
+type Exception = SentryModule.Exception;
 
 let sentry: typeof SentryModule | null = null;
 let sent = new Set<string>();
