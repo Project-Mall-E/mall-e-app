@@ -17,7 +17,7 @@ const MIN_SIGN_IN_PASSWORD_LENGTH = 6;
 const LINK_FAILURE_MESSAGES: Record<LinkFailure, string> = {
   expired: 'That email link has expired or was already used.',
   other_phone:
-    'This phone could not finish the sign-in from that link. It may have been asked for on another phone, or already used. Your email address may be confirmed now, so try your password.',
+    'This phone could not finish the sign-in from that link. It may have been asked for on another phone, or already used. Your email address may be confirmed already.',
   offline: 'The app could not reach the server to finish the sign-in. Check your connection.',
   invalid: 'That email link is not valid.',
 };
