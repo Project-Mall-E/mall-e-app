@@ -31,6 +31,10 @@ export const useExploreProducts = (selectedStores: string[], fit: ProfileFit | n
   const [reloadKey, setReloadKey] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
+  /** The last next page failed: the end of the list does not ask for it again, only a retry does. */
+  const moreFailedRef = useRef(false);
   /** The store selection of the last load that finished. */
   const [settledKey, setSettledKey] = useState<string | null>(null);
   /** The next page, or `null` when there is none. */
@@ -52,6 +56,8 @@ export const useExploreProducts = (selectedStores: string[], fit: ProfileFit | n
     const generation = ++generationRef.current;
     busyRef.current = true;
     setLoading(true);
+    setLoadingMore(false);
+    setMoreFailed(false);
     // A filter picked while a refresh is pending is a new list, not part of the refresh.
     if (refreshRef.current) {
       refreshSelectionRef.current ??= selection;
@@ -59,6 +65,7 @@ export const useExploreProducts = (selectedStores: string[], fit: ProfileFit | n
     }
     // A pull to refresh keeps the list on screen; a new filter must not show the old stores.
     if (!refreshRef.current) {
+      moreFailedRef.current = false;
       nextRef.current = null;
       setHasMore(false);
       setProducts([]);
@@ -77,6 +84,9 @@ export const useExploreProducts = (selectedStores: string[], fit: ProfileFit | n
       // A failed refresh leaves the list and its paging as they were,
       // unless it also cleared the filter: then they belong to other stores.
       const keep = refreshRef.current && !batch && loadedSelectionRef.current === selection;
+      // A list that stays also keeps the page it could not load, so its message comes back.
+      if (keep) setMoreFailed(moreFailedRef.current);
+      else moreFailedRef.current = false;
       if (!keep) {
         loadedSelectionRef.current = selection;
         nextRef.current = batch?.next ?? null;
@@ -91,11 +101,12 @@ export const useExploreProducts = (selectedStores: string[], fit: ProfileFit | n
     })();
   }, [selection, reloadKey]);
 
-  const loadMore = useCallback(async () => {
+  const fetchNext = useCallback(async () => {
     const page = nextRef.current;
     if (busyRef.current || !hasMore || !page) return;
     const generation = generationRef.current;
     busyRef.current = true;
+    setLoadingMore(true);
     try {
       const [, filters] = JSON.parse(loadedSelectionRef.current) as [string[], ReturnType<typeof browseFilters>];
       const batch = await fetchBatch(page, filters);
@@ -103,14 +114,22 @@ export const useExploreProducts = (selectedStores: string[], fit: ProfileFit | n
       nextRef.current = batch.next;
       setProducts(prev => appendSpread(prev, batch.products));
       setHasMore(batch.next !== null);
+      moreFailedRef.current = false;
+      setMoreFailed(false);
     } catch (e) {
       if (generation !== generationRef.current) return;
       console.error('Error loading the next Explore page:', e);
-      // Keep what is on screen; a refresh starts again.
-      setHasMore(false);
+      moreFailedRef.current = true;
+      setMoreFailed(true);
     }
     busyRef.current = false;
+    setLoadingMore(false);
   }, [hasMore]);
+
+  /** Appends the next page. After a failed one it does nothing: see `retryMore`. */
+  const loadMore = useCallback(async () => {
+    if (!moreFailedRef.current) await fetchNext();
+  }, [fetchNext]);
 
   const refresh = useCallback(() => {
     refreshRef.current = true;
@@ -126,8 +145,14 @@ export const useExploreProducts = (selectedStores: string[], fit: ProfileFit | n
     /** The request for the last first page failed. With an empty list, this is why it is empty. */
     failed,
     refreshing,
+    /** The server has more products, whether or not the last request for them worked. */
     hasMore,
     loadMore,
+    loadingMore,
+    /** The request for the next page failed. The products on screen stay. */
+    moreFailed,
+    /** Asks for the page that failed again. */
+    retryMore: fetchNext,
     refresh,
   };
 };

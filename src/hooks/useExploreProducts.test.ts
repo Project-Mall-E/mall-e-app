@@ -91,8 +91,87 @@ describe('useExploreProducts', () => {
       await result.current.loadMore();
     });
     expect(result.current.products.map(p => p.item_link)).toEqual(before);
-    expect(result.current.hasMore).toBe(false);
+    // The server still has more: a failed page is not the end of the feed.
+    expect(result.current.hasMore).toBe(true);
+    expect(result.current.moreFailed).toBe(true);
     expect(result.current.failed).toBe(false);
+  });
+
+  it('does not repeat a failed page when the end is reached again', async () => {
+    const { result } = await load();
+    rpc.mockImplementation(offline);
+    await act(async () => result.current.loadMore());
+    rpc.mockClear();
+    await act(async () => result.current.loadMore());
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('asks for the same page again on retry and appends it with nothing missing or twice', async () => {
+    jest.spyOn(Math, 'random').mockReturnValue(0.25);
+    const whole = await load(['old']);
+    await act(async () => whole.result.current.loadMore());
+    const expected = whole.result.current.products.map(p => p.item_link);
+
+    const { result } = await load(['old']);
+    rpc.mockClear();
+    rpc.mockImplementation(offline);
+    await act(async () => result.current.loadMore());
+    rpc.mockImplementation((_name: string, args: Args) => answer(args));
+    await act(async () => result.current.retryMore());
+    expect(sent()[1]).toEqual(sent()[0]);
+    expect(result.current.products.map(p => p.item_link)).toEqual(expected);
+    expect(result.current.moreFailed).toBe(false);
+    expect(result.current.hasMore).toBe(false);
+  });
+
+  it('keeps the message while a retry runs and after it fails', async () => {
+    const { result } = await load(['old']);
+    rpc.mockImplementation(offline);
+    await act(async () => result.current.loadMore());
+    let release: () => void = () => {};
+    rpc.mockClear();
+    rpc.mockImplementation(() => new Promise(done => (release = () => done({ data: null, error: new Error('offline') }))));
+    await act(async () => {
+      void result.current.retryMore();
+      void result.current.retryMore();
+    });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(result.current.moreFailed).toBe(true);
+    expect(result.current.loadingMore).toBe(true);
+    await act(async () => release());
+    expect(result.current.moreFailed).toBe(true);
+    expect(result.current.loadingMore).toBe(false);
+  });
+
+  it('drops the message and a late retry answer when the stores change', async () => {
+    const view = await load(['big']);
+    rpc.mockImplementation(offline);
+    await act(async () => view.result.current.loadMore());
+    let release: () => void = () => {};
+    rpc.mockImplementation((_name: string, args: Args) => answer(args));
+    rpc.mockImplementationOnce((_name: string, args: Args) => new Promise(done => (release = () => done(answer(args)))));
+    await act(async () => {
+      void view.result.current.retryMore();
+    });
+    await view.rerender(['small']);
+    await waitFor(() => expect(view.result.current.loading).toBe(false));
+    await act(async () => release());
+    expect(view.result.current.moreFailed).toBe(false);
+    expect(view.result.current.loadingMore).toBe(false);
+    expect(view.result.current.products).toHaveLength(3);
+  });
+
+  it('drops the message on refresh, and brings it back when the refresh gets no answer', async () => {
+    const { result } = await load(['old']);
+    rpc.mockImplementation(offline);
+    await act(async () => result.current.loadMore());
+    await act(async () => result.current.refresh());
+    await waitFor(() => expect(result.current.refreshing).toBe(false));
+    expect(result.current.moreFailed).toBe(true);
+    rpc.mockImplementation((_name: string, args: Args) => answer(args));
+    await act(async () => result.current.refresh());
+    await waitFor(() => expect(result.current.refreshing).toBe(false));
+    expect(result.current.moreFailed).toBe(false);
   });
 
   it('mixes several selected stores and never shows more than two in a row while others are left', async () => {

@@ -38,6 +38,8 @@ interface ProductFeedProps {
   refreshing?: boolean;
   /** Called a few pages before the last product. */
   onEndReached?: () => void;
+  /** A page of its own after the last product. */
+  lastPage?: React.ReactElement | null;
 }
 
 const ProductTagPill = memo(function ProductTagPill({
@@ -234,6 +236,7 @@ const ProductFeed: React.FC<ProductFeedProps> = ({
   onRefresh,
   refreshing,
   onEndReached,
+  lastPage,
 }) => {
   const { dark, colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -336,6 +339,9 @@ const ProductFeed: React.FC<ProductFeedProps> = ({
           refreshControl={refreshControl}
           onEndReached={onEndReached}
           onEndReachedThreshold={3}
+          ListFooterComponent={
+            lastPage ? <View style={[styles.lastPage, { height: slideH }]}>{lastPage}</View> : undefined
+          }
           onScrollBeginDrag={dismissHint}
         />
       ) : null}
@@ -373,6 +379,7 @@ const TEXT_SHADOW = {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   slide: { position: 'relative' },
+  lastPage: { justifyContent: 'center' },
   imageContainer: { flex: 1, position: 'relative' },
   productImage: { width: '100%', height: '100%' },
   gradient: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '70%' },

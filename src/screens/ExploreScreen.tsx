@@ -11,6 +11,7 @@ import ProductFeed from '../components/ProductFeed';
 import FilterModal from '../components/FilterModal';
 import LogoLoader from '../components/LogoLoader';
 import EmptyState from '../components/EmptyState';
+import NextPageError from '../components/NextPageError';
 import FewMatchesNotice from '../components/FewMatchesNotice';
 import { useExploreProducts } from '../hooks/useExploreProducts';
 import { useShoppingProfile } from '../hooks/useShoppingProfile';
@@ -44,7 +45,8 @@ const ExploreScreen = () => {
     if (!savedFit || !showAll) return savedFit;
     return fitHasSizes(savedFit) ? { ...savedFit, allSizes: true } : null;
   }, [savedFit, showAll]);
-  const { products, loading, failed, refreshing, loadMore, refresh } = useExploreProducts(selectedStores, fit);
+  const { products, loading, failed, refreshing, loadMore, loadingMore, moreFailed, retryMore, refresh } =
+    useExploreProducts(selectedStores, fit);
   const fewKnown = loading ? null : fewMatches({ ...EMPTY_FILTERS, fit }, products);
   const profileLabel = !savedFit
     ? null
@@ -180,6 +182,7 @@ const ExploreScreen = () => {
             onRefresh={handleRefresh}
             refreshing={refreshing}
             onEndReached={loadMore}
+            lastPage={moreFailed ? <NextPageError onRetry={retryMore} retrying={loadingMore} /> : null}
           />
         )}
       </View>

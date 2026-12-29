@@ -400,3 +400,26 @@ describe("SearchScreen with saved sizes", () => {
     expect(screen.getByRole("button", { name: "Show all sizes" })).toBeTruthy();
   });
 });
+
+describe("SearchScreen when the next page fails", () => {
+  it("keeps the results, ends them with a message, and appends the page on Retry", async () => {
+    let offline = false;
+    rpc.mockImplementation((name: string, args: { cursor_id?: number }) => {
+      if (name !== "search_catalog") return Promise.resolve({ data: [], error: null });
+      if (offline) return Promise.resolve({ data: null, error: new Error("offline") });
+      const data = args.cursor_id ? [row(999)] : Array.from({ length: SEARCH_PAGE_SIZE }, (_, i) => row(i + 1));
+      return Promise.resolve({ data, error: null });
+    });
+    await render(<SearchScreen />, { wrapper: Providers });
+    await fireEvent.changeText(screen.getByPlaceholderText("Search all stores"), "jacket");
+    const [first] = await screen.findAllByLabelText(/Item \d+/);
+    offline = true;
+    await fireEvent(first, "endReached");
+    expect(await screen.findByText(/Could not load more products/)).toBeTruthy();
+    expect(screen.getAllByLabelText(/Item \d+/).length).toBeGreaterThan(0);
+    offline = false;
+    await fireEvent.press(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.queryByTestId("next-page-error")).toBeNull());
+    expect(productCalls()[productCalls().length - 1][1].cursor_id).toBe(SEARCH_PAGE_SIZE);
+  });
+});

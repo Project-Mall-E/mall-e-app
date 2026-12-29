@@ -7,6 +7,7 @@ import { headerHeights } from "./homeHeaderMotion";
 import { Providers, TEST_USER_ID } from "../testUtils";
 import { lightColors } from "../context/ThemeContext";
 import { supabase } from "../lib/supabase";
+import type { FeedRow } from "../utils/feedRows";
 
 const mockNavigate = jest.fn();
 let mockFocused = true;
@@ -687,5 +688,35 @@ describe("HomeScreen with saved sizes", () => {
     mode = { products: [] };
     await render(<HomeScreen />, { wrapper: Providers });
     expect(await screen.findByText("No products match your sizes")).toBeTruthy();
+  });
+});
+
+describe("HomeScreen when the next page fails", () => {
+  it("shows every loaded product and a message, and clears it when Retry works", async () => {
+    // A full page of one store, so that there is a next one. 22 products end two into a group.
+    const rows = Array.from({ length: 22 }, (_, i) => row(i + 1));
+    let offline = false;
+    rpc.mockImplementation((name: string, args: { cursors?: object | null }) => {
+      if (name === "search_catalog_facets") return Promise.resolve({ data: [], error: null });
+      if (offline) return Promise.resolve({ data: null, error: new Error("offline") });
+      return Promise.resolve({ data: args.cursors ? [row(999)] : rows, error: null });
+    });
+    await render(<HomeScreen />, { wrapper: Providers });
+    const [list] = await screen.findAllByLabelText(/Item \d+, Price/);
+    /** The products in the rows of the feed, drawn or not. */
+    const inFeed = () => {
+      const [feed] = screen.container.queryAll(node => Array.isArray(node.props.data));
+      return (feed.props.data as FeedRow[]).flatMap(r =>
+        r.type === "full" ? [r.product] : r.type === "pair" ? r.products : [r.large, ...r.small]
+      );
+    };
+    expect(inFeed()).toHaveLength(20);
+    offline = true;
+    await fireEvent(list, "endReached");
+    expect(await screen.findByText(/Could not load more products/)).toBeTruthy();
+    expect(inFeed()).toHaveLength(22);
+    offline = false;
+    await fireEvent.press(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.queryByTestId("next-page-error")).toBeNull());
   });
 });

@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import HomeFeed from '../components/HomeFeed';
 import Logo, { logoWidth } from '../components/Logo';
 import EmptyState from '../components/EmptyState';
+import NextPageError from '../components/NextPageError';
 import HomeFilterChips from '../components/HomeFilterChips';
 import HomeTabs from '../components/HomeTabs';
 import SearchFilterBar, { FilterGroup } from '../components/SearchFilterBar';
@@ -79,6 +80,8 @@ const HomeScreen = () => {
     loadMore,
     loadingMore,
     hasMore,
+    moreFailed,
+    retryMore,
     error,
     facets,
     facetsLoading,
@@ -361,7 +364,8 @@ const HomeScreen = () => {
       <HomeFeed
         key={tab}
         loading={loading}
-        hasMore={hasMore}
+        // After a failed page no more products are on their way, so none are held back.
+        hasMore={moreFailed ? false : hasMore}
         refreshing={refreshing}
         onRefresh={refresh}
         products={products}
@@ -372,7 +376,11 @@ const HomeScreen = () => {
         refreshOffset={topCover}
         onEndReached={loadMore}
         listFooterComponent={
-          loadingMore ? <ActivityIndicator style={styles.pageSpinner} color={colors.tabActive} accessibilityLabel="Loading more" /> : null
+          moreFailed ? (
+            <NextPageError onRetry={retryMore} retrying={loadingMore} />
+          ) : loadingMore ? (
+            <ActivityIndicator style={styles.pageSpinner} color={colors.tabActive} accessibilityLabel="Loading more" />
+          ) : null
         }
       />
 

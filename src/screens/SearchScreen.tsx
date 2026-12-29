@@ -24,6 +24,7 @@ import StoreRow from '../components/StoreRow';
 import UnderlineTabs from '../components/UnderlineTabs';
 import { FEED } from '../components/feedLayout';
 import EmptyState from '../components/EmptyState';
+import NextPageError from '../components/NextPageError';
 import DiscoverySection from '../components/DiscoverySection';
 import ProductGrid from '../components/ProductGrid';
 import SearchFilterBar from '../components/SearchFilterBar';
@@ -125,6 +126,8 @@ const SearchScreen = () => {
     loading: searchLoading,
     loadingMore: searchLoadingMore,
     loadMore: loadMoreResults,
+    moreFailed: searchMoreFailed,
+    retryMore: retryMoreResults,
     error: searchError,
     retry: retrySearch,
     facets,
@@ -345,7 +348,9 @@ const SearchScreen = () => {
             }
             onEndReached={loadMoreResults}
             listFooterComponent={
-              searchLoadingMore ? (
+              searchMoreFailed ? (
+                <NextPageError onRetry={retryMoreResults} retrying={searchLoadingMore} />
+              ) : searchLoadingMore ? (
                 <ActivityIndicator style={styles.pageSpinner} color={colors.tabActive} accessibilityLabel="Loading more" />
               ) : null
             }

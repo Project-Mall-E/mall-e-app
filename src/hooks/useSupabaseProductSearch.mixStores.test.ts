@@ -163,8 +163,26 @@ describe('useSupabaseProductSearch with mixStores', () => {
     await act(async () => result.current.loadMore());
     expect(links(result.current.data)).toEqual(before);
     expect(result.current.error).toBeNull();
-    expect(result.current.hasMore).toBe(false);
+    expect(result.current.hasMore).toBe(true);
+    expect(result.current.moreFailed).toBe(true);
     expect(result.current.loadingMore).toBe(false);
+  });
+
+  it('retries the same page of a mixed feed and appends it once', async () => {
+    const { result } = await home();
+    const before = links(result.current.data);
+    serve(offline);
+    rpc.mockClear();
+    await act(async () => result.current.loadMore());
+    await act(async () => result.current.loadMore());
+    expect(requests()).toHaveLength(1);
+    serve();
+    await act(async () => result.current.retryMore());
+    expect(requests()[1]).toEqual(requests()[0]);
+    expect(result.current.moreFailed).toBe(false);
+    expect(links(result.current.data).slice(0, before.length)).toEqual(before);
+    expect(result.current.data.length).toBeGreaterThan(before.length);
+    expect(new Set(links(result.current.data)).size).toBe(result.current.data.length);
   });
 
   it('shows different products on refresh and keeps the list while it loads', async () => {

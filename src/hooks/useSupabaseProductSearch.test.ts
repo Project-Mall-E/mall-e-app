@@ -150,6 +150,63 @@ describe('useSupabaseProductSearch', () => {
     expect(rpc.mock.calls.length - before).toBe(1);
   });
 
+  const failedSecondPage = async () => {
+    mockRpc([page(1, SEARCH_PAGE_SIZE), new Error('boom') as unknown as unknown[], page(SEARCH_PAGE_SIZE + 1, 5)]);
+    const view = await renderHook(({ q }: { q: string }) => useSupabaseProductSearch(q, EMPTY_FILTERS), {
+      initialProps: { q: 'dress' },
+    });
+    await waitFor(() => expect(view.result.current.loading).toBe(false));
+    await act(async () => view.result.current.loadMore());
+    return view;
+  };
+  const productCalls = () => rpc.mock.calls.filter(c => c[0] === 'search_catalog');
+
+  it('keeps the list after a failed page and does not ask again on its own', async () => {
+    const { result } = await failedSecondPage();
+    expect(result.current.moreFailed).toBe(true);
+    expect(result.current.hasMore).toBe(true);
+    expect(result.current.error).toBeNull();
+    expect(result.current.data).toHaveLength(SEARCH_PAGE_SIZE);
+    await act(async () => result.current.loadMore());
+    expect(productCalls()).toHaveLength(2);
+  });
+
+  it('asks for the same page on retry and appends it', async () => {
+    const { result } = await failedSecondPage();
+    await act(async () => result.current.retryMore());
+    expect(productCalls()[2][1]).toEqual(productCalls()[1][1]);
+    expect(result.current.moreFailed).toBe(false);
+    expect(result.current.data.map(p => p.item_name)).toEqual(page(1, SEARCH_PAGE_SIZE + 5).map(r => r.item_name));
+  });
+
+  it('keeps the message when the retry fails too', async () => {
+    const { result } = await failedSecondPage();
+    mockRpc([new Error('still') as unknown as unknown[]]);
+    await act(async () => result.current.retryMore());
+    expect(result.current.moreFailed).toBe(true);
+    expect(result.current.loadingMore).toBe(false);
+    expect(result.current.data).toHaveLength(SEARCH_PAGE_SIZE);
+  });
+
+  it('drops the message and a late retry answer on a new search', async () => {
+    const view = await failedSecondPage();
+    let release: () => void = () => {};
+    rpc.mockImplementation((name: string, args: { q: string }) => {
+      if (name === 'search_catalog_facets') return Promise.resolve({ data: [], error: null });
+      if (args.q === 'dress') return new Promise(done => (release = () => done({ data: page(200, 3), error: null })));
+      return Promise.resolve({ data: page(70, 1), error: null });
+    });
+    await act(async () => {
+      void view.result.current.retryMore();
+    });
+    await view.rerender({ q: 'skirt' });
+    expect(view.result.current.moreFailed).toBe(false);
+    await act(async () => release());
+    await waitFor(() => expect(view.result.current.data.map(p => p.item_name)).toEqual(['Item 70']));
+    expect(view.result.current.moreFailed).toBe(false);
+    expect(view.result.current.loadingMore).toBe(false);
+  });
+
   it('shows an error and no products when the RPC fails', async () => {
     mockRpc([new Error('boom') as unknown as unknown[]]);
     const { result } = await renderHook(() => useSupabaseProductSearch('dress', EMPTY_FILTERS));

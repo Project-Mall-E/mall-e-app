@@ -67,6 +67,9 @@ export function useSupabaseProductSearch(
   const refreshRef = useRef<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<Error | null>(null);
+  const [moreFailed, setMoreFailed] = useState(false);
+  /** The last next page failed: the end of the list does not ask for it again, only a retry does. */
+  const moreFailedRef = useRef(false);
   /** The last answer to a counts request, and which request it answers. */
   const [counts, setCounts] = useState({ key: '', facets: EMPTY_FACETS, failed: false });
   const [countsAttempt, setCountsAttempt] = useState(0);
@@ -98,6 +101,8 @@ export function useSupabaseProductSearch(
     pagingRef.current = null;
     setLoadingMore(false);
     setError(null);
+    moreFailedRef.current = false;
+    setMoreFailed(false);
 
     if (!active) {
       argsRef.current = null;
@@ -217,8 +222,7 @@ export function useSupabaseProductSearch(
   /** Retry after an error: runs the search again with the loading skeleton. */
   const retry = reload;
 
-  /** Appends the next page of the current search. Ignored while a page loads or when there is none. */
-  const loadMore = useCallback(async () => {
+  const fetchNext = useCallback(async () => {
     const paging = pagingRef.current;
     const args = argsRef.current;
     if (!hasMore || loading || moreBusyRef.current || !paging || !args) return;
@@ -233,6 +237,8 @@ export function useSupabaseProductSearch(
         pagingRef.current = batch.next ? { feed: batch.next, rowsPerStore: paging.rowsPerStore } : null;
         setData(prev => appendSpread(prev, batch.products));
         setHasMore(batch.next !== null);
+        moreFailedRef.current = false;
+        setMoreFailed(false);
         return;
       }
 
@@ -252,11 +258,13 @@ export function useSupabaseProductSearch(
       const products = list.map(normalizeProduct).filter((p): p is Product => p !== null);
       setData(prev => [...prev, ...products]);
       setHasMore(list.length === SEARCH_PAGE_SIZE && cursor !== null);
+      moreFailedRef.current = false;
+      setMoreFailed(false);
     } catch (e) {
       if (myId !== requestIdRef.current) return;
-      // Keep what is on screen; stop asking for more until the search changes.
       console.error('search_catalog page failed:', e);
-      setHasMore(false);
+      moreFailedRef.current = true;
+      setMoreFailed(true);
     } finally {
       if (myId === requestIdRef.current) {
         moreBusyRef.current = false;
@@ -265,6 +273,14 @@ export function useSupabaseProductSearch(
     }
   }, [hasMore, loading]);
 
+  /**
+   * Appends the next page of the current search. Ignored while a page loads, when there is none, and
+   * after a page failed (see `retryMore`).
+   */
+  const loadMore = useCallback(async () => {
+    if (!moreFailedRef.current) await fetchNext();
+  }, [fetchNext]);
+
   return {
     data,
     loading,
@@ -272,8 +288,13 @@ export function useSupabaseProductSearch(
     refresh,
     retry,
     loadingMore,
+    /** The server has more products, whether or not the last request for them worked. */
     hasMore,
     loadMore,
+    /** The request for the next page failed. The products on screen stay. */
+    moreFailed,
+    /** Asks for the page that failed again. */
+    retryMore: fetchNext,
     error,
     facets: counts.facets,
     facetsLoading: withCounts && counts.key !== countsKey,

@@ -11,6 +11,8 @@ let mockFailed = false;
 const mockUseExplore = jest.fn();
 const mockRefresh = jest.fn();
 const mockLoadMore = jest.fn();
+const mockRetryMore = jest.fn();
+let mockMoreFailed = false;
 let mockShopping: { shoppingFor: string[]; sizePreferences: object | null } = { shoppingFor: [], sizePreferences: null };
 const mockFit = jest.fn();
 
@@ -22,7 +24,7 @@ jest.mock('../hooks/useExploreProducts', () => ({
   useExploreProducts: (stores: string[], fit: unknown) => {
     mockUseExplore(stores);
     mockFit(fit);
-    return { products: mockProducts, loading: mockLoading, failed: mockFailed, refreshing: false, loadMore: mockLoadMore, refresh: mockRefresh };
+    return { products: mockProducts, loading: mockLoading, failed: mockFailed, refreshing: false, loadMore: mockLoadMore, loadingMore: false, moreFailed: mockMoreFailed, retryMore: mockRetryMore, refresh: mockRefresh };
   },
 }));
 jest.mock('../hooks/useShoppingProfile', () => ({ useShoppingProfile: () => mockShopping }));
@@ -105,6 +107,19 @@ describe('ExploreScreen feed', () => {
     await act(async () => list.props.refreshControl.props.onRefresh());
     expect(mockRefresh).toHaveBeenCalled();
     expect(mockUseExplore).toHaveBeenLastCalledWith([]);
+  });
+
+  it('ends the feed with a message and Retry when the next page failed', async () => {
+    mockMoreFailed = true;
+    await renderExplore();
+    await fireEvent(screen.getByTestId('explore-feed-container'), 'layout', {
+      nativeEvent: { layout: { width: 360, height: 720 } },
+    });
+    expect(screen.getByText(/Could not load more products/)).toBeTruthy();
+    expect(screen.getByTestId('explore-feed').props.data).toHaveLength(2);
+    await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+    expect(mockRetryMore).toHaveBeenCalledTimes(1);
+    mockMoreFailed = false;
   });
 
   it('shows the loader, not a blank screen, while the first products load', async () => {
