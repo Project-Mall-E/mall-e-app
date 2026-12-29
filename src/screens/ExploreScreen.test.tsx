@@ -11,17 +11,21 @@ let mockFailed = false;
 const mockUseExplore = jest.fn();
 const mockRefresh = jest.fn();
 const mockLoadMore = jest.fn();
+let mockShopping: { shoppingFor: string[]; sizePreferences: object | null } = { shoppingFor: [], sizePreferences: null };
+const mockFit = jest.fn();
 
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn() }),
   useIsFocused: () => mockFocused,
 }));
 jest.mock('../hooks/useExploreProducts', () => ({
-  useExploreProducts: (stores: string[]) => {
+  useExploreProducts: (stores: string[], fit: unknown) => {
     mockUseExplore(stores);
+    mockFit(fit);
     return { products: mockProducts, loading: mockLoading, failed: mockFailed, refreshing: false, loadMore: mockLoadMore, refresh: mockRefresh };
   },
 }));
+jest.mock('../hooks/useShoppingProfile', () => ({ useShoppingProfile: () => mockShopping }));
 jest.mock('../components/FilterModal', () => {
   const { Text } = jest.requireActual('react-native');
   return function MockFilterModal({ onStoresChange }: { onStoresChange: (s: string[]) => void }) {
@@ -141,5 +145,63 @@ describe('ExploreScreen with no products', () => {
     expect(screen.getByText('No products yet')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Refresh' }));
     expect(mockRefresh).toHaveBeenCalled();
+  });
+});
+
+describe('ExploreScreen with a shopping profile', () => {
+  const plus = { womens: { ranges: ['plus'], tops: ['letter:1x'] } };
+  const known = Array.from({ length: 20 }, (_, i) => makeProduct(i + 1));
+
+  beforeEach(() => {
+    mockLoading = false;
+    mockFailed = false;
+    mockProducts = known;
+    mockShopping = { shoppingFor: ['womens'], sizePreferences: plus };
+    jest.clearAllMocks();
+  });
+  afterAll(() => {
+    mockShopping = { shoppingFor: [], sizePreferences: null };
+  });
+
+  it('gives the saved sizes to the feed, shows all sizes on a tap, and resets', async () => {
+    await renderExplore();
+    expect(mockFit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sections: ['womens'], sizeRanges: ['plus'], allSizes: false }),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Your sizes, tap to show all sizes' }));
+    expect(mockFit).toHaveBeenLastCalledWith(expect.objectContaining({ allSizes: true }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Reset to my profile' }));
+    expect(mockFit).toHaveBeenLastCalledWith(expect.objectContaining({ allSizes: false }));
+  });
+
+  it('shows no chip and gives no filter for an empty profile', async () => {
+    mockShopping = { shoppingFor: [], sizePreferences: null };
+    await renderExplore();
+    expect(mockFit).toHaveBeenLastCalledWith(null);
+    expect(screen.queryByTestId('explore-profile-chip')).toBeNull();
+  });
+
+  it('names the sections when no size is saved, and drops them on a tap', async () => {
+    mockShopping = { shoppingFor: ['womens', 'girls'], sizePreferences: null };
+    await renderExplore();
+    await fireEvent.press(screen.getByRole('button', { name: "Women's, Girls, tap to show everything" }));
+    expect(mockFit).toHaveBeenLastCalledWith(null);
+  });
+
+  it('says when few products match and offers all sizes', async () => {
+    mockProducts = [makeProduct(1), { ...makeProduct(2), match_level: 1 }];
+    await renderExplore();
+    expect(screen.getByText('Only 1 product is known to come in your sizes.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Show all sizes' }));
+    expect(mockFit).toHaveBeenLastCalledWith(expect.objectContaining({ allSizes: true }));
+    expect(screen.queryByTestId('few-matches-notice')).toBeNull();
+  });
+
+  it('gives a reason and all sizes when nothing matches', async () => {
+    mockProducts = [];
+    await renderExplore();
+    expect(screen.getByText('No products match your sizes')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Show all sizes' }));
+    expect(mockFit).toHaveBeenLastCalledWith(expect.objectContaining({ allSizes: true }));
   });
 });

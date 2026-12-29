@@ -617,3 +617,75 @@ describe("HomeScreen size filter", () => {
     await waitFor(() => expect(lastArgs()).not.toHaveProperty("sizes"));
   });
 });
+
+describe("HomeScreen with saved sizes", () => {
+  const profile = {
+    ...mensProfileValues(),
+    gender_preference: null,
+    shopping_for: ["womens", "girls"],
+    size_preferences: { womens: { ranges: ["plus"], tops: ["letter:1x"] }, girls: { tops: ["kids:8"] } },
+  };
+  const saved = {
+    gender: null,
+    genders: ["womens"],
+    kids_sections: ["girls"],
+    sizes: [
+      { section: "womens", sizes: ["letter:1x"] },
+      { section: "girls", sizes: ["kids:8"] },
+    ],
+    match_mode: "prefer",
+  };
+
+  it("starts every tab with the sections and sizes, and shows the chip", async () => {
+    await follow(["AmericanEagle"]);
+    mockProfile = profile;
+    await render(<HomeScreen />, { wrapper: Providers });
+    await screen.findByText("Item 1");
+    expect(screen.getByLabelText("Your sizes, tap to show all sizes")).toBeTruthy();
+    expect(screen.queryByLabelText("Reset to my profile")).toBeNull();
+    await waitFor(() => expect(lastArgs()).toEqual(expect.objectContaining(saved)));
+    // Girls have no saved range, so the one range list would hide their products.
+    expect(lastArgs().size_ranges).toBeUndefined();
+    await openShops();
+    await waitFor(() => expect(lastArgs()).toEqual(expect.objectContaining(saved)));
+    await fireEvent.press(tab("On sale"));
+    await waitFor(() => expect(lastArgs()).toEqual(expect.objectContaining({ ...saved, only_on_sale: true })));
+  });
+
+  it("shows all sizes on a tap and brings them back with Reset", async () => {
+    mockProfile = profile;
+    await render(<HomeScreen />, { wrapper: Providers });
+    await screen.findByText("Item 1");
+    await fireEvent.press(screen.getByLabelText("Your sizes, tap to show all sizes"));
+    await waitFor(() => expect(lastArgs().sizes).toBeUndefined());
+    expect(lastArgs()).toEqual(expect.objectContaining({ genders: ["womens"], kids_sections: ["girls"] }));
+    expect(screen.getByLabelText("All sizes shown, tap to show your sizes")).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("Reset to my profile"));
+    await waitFor(() => expect(lastArgs()).toEqual(expect.objectContaining(saved)));
+  });
+
+  it("loads again when the sizes change in the profile", async () => {
+    mockProfile = profile;
+    const view = await render(<HomeScreen />, { wrapper: Providers });
+    await screen.findByText("Item 1");
+    mockProfile = { ...profile, size_preferences: { womens: { tops: ["letter:s"] } } };
+    await view.rerender(<HomeScreen />);
+    await waitFor(() => expect(lastArgs().sizes).toEqual([{ section: "womens", sizes: ["letter:s"] }]));
+  });
+
+  it("says when few products are known to match", async () => {
+    mockProfile = profile;
+    mode = { products: [row(1), { ...row(2), match_level: 1 }] };
+    await render(<HomeScreen />, { wrapper: Providers });
+    expect(await screen.findByText("Only 1 product is known to come in your sizes.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Show all sizes" }));
+    await waitFor(() => expect(screen.queryByTestId("few-matches-notice")).toBeNull());
+  });
+
+  it("gives a reason on an empty feed", async () => {
+    mockProfile = profile;
+    mode = { products: [] };
+    await render(<HomeScreen />, { wrapper: Providers });
+    expect(await screen.findByText("No products match your sizes")).toBeTruthy();
+  });
+});

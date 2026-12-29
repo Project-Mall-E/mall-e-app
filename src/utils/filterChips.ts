@@ -1,6 +1,7 @@
 import { SearchFilters, PRICE_BANDS, formatFacetValue } from './searchFilters';
 import { formatStoreName } from './storeName';
 import { rangeLabel, sizeChipLabel } from './sizeFilters';
+import { sectionsLabel } from './profileFit';
 
 export type FilterChip = {
   key: string;
@@ -20,11 +21,12 @@ function priceLabel(min: number | null, max: number | null): string {
 /** One chip per active filter, in the order the user cares about: gender, sizes, stores, category, price, colours, sale. */
 export function filterChips(f: SearchFilters): FilterChip[] {
   const chips: FilterChip[] = [];
-  if (f.gender) {
+  // With the profile's sections in force they say who, also when the Gender filter cannot hold them.
+  if (f.fit || f.gender) {
     chips.push({
       key: 'gender',
-      label: formatFacetValue(f.gender),
-      without: x => ({ ...x, gender: null }),
+      label: f.fit ? sectionsLabel(f.fit.sections) : formatFacetValue(f.gender as string),
+      without: x => ({ ...x, gender: null, fit: null }),
     });
   }
   for (const section of f.kidsSections) {

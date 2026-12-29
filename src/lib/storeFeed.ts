@@ -93,10 +93,15 @@ export function endRun(list: Product[]): { lastStore: string | null; lastStoreRu
   return { lastStore: last.store, lastStoreRun: run };
 }
 
-/** Appends `batch`, mixed by store, without moving the rows already on screen. */
+/**
+ * Appends `batch`, mixed by store, without moving the rows already on screen. The products that are
+ * known to match the profile stay before those with no information.
+ */
 export function appendSpread(list: Product[], batch: Product[]): Product[] {
   const seen = new Set(list.map(p => p.item_link));
   // The link is the list key, so it must be unique within the batch too.
   const fresh = batch.filter(p => !seen.has(p.item_link) && !!seen.add(p.item_link));
-  return [...list, ...spreadByStore(fresh, endRun(list))];
+  const known = fresh.filter(p => !p.match_level);
+  const head = [...list, ...spreadByStore(known, endRun(list))];
+  return [...head, ...spreadByStore(fresh.filter(p => !!p.match_level), endRun(head))];
 }

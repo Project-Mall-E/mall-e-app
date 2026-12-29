@@ -57,13 +57,17 @@ export function withoutSizes(f: SearchFilters): SearchFilters {
   return { ...f, sizes: [], sizeRanges: [], includeUnknownSizes: false };
 }
 
-/** Drops the sections, ranges and sizes that the gender and category no longer fit. */
+/**
+ * Drops the sections, ranges and sizes that the gender and category no longer fit, and the profile's
+ * sections and sizes once another gender or a kids section is picked.
+ */
 export function fitSizeFilters(f: SearchFilters): SearchFilters {
   const kidsSections = f.gender === 'kids' ? f.kidsSections : [];
   const systems = sizeSystems({ ...f, kidsSections });
   const ranges = fittingRanges(f.gender, kidsSections);
   const next = {
     ...f,
+    fit: f.fit && f.gender === f.fit.gender && kidsSections.length === 0 ? f.fit : null,
     kidsSections,
     sizes: f.sizes.filter(s => systems.includes(systemOf(s))),
     sizeRanges: ranges ? f.sizeRanges.filter(r => ranges.includes(r)) : f.sizeRanges,

@@ -6,6 +6,7 @@ import { useTheme } from '../context/ThemeContext';
 import { formatStoreName } from '../utils/storeName';
 import { filterChips } from '../utils/filterChips';
 import SizeNotice from './SizeNotice';
+import ProfileChip, { showsProfileChip } from './ProfileChip';
 import { KIDS_SECTIONS, fittingRanges, rangeLabel, sizeOptionLabel, sizeOptionsFor } from '../utils/sizeFilters';
 import {
   SearchFilters,
@@ -224,7 +225,7 @@ const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChang
           </Pressable>
         ) : null}
       </ScrollView>
-      {!hideChips && (chips.length > 0 || (modified && onReset)) ? (
+      {!hideChips && (chips.length > 0 || (modified && onReset) || showsProfileChip(filters)) ? (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -241,6 +242,7 @@ const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChang
               <Text style={[styles.pillText, { color: colors.primary }]}>Reset to my profile</Text>
             </Pressable>
           ) : null}
+          <ProfileChip filters={filters} onChange={onChange} />
           {chips.map(c => (
             <Pressable
               key={c.key}

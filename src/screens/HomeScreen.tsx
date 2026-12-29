@@ -28,6 +28,8 @@ import { useTheme } from '../context/ThemeContext';
 import { EMPTY_FILTERS, SearchFilters } from '../utils/searchFilters';
 import { describeFilters, describeSizes } from '../utils/filterChips';
 import SizeNotice from '../components/SizeNotice';
+import FewMatchesNotice from '../components/FewMatchesNotice';
+import { fewMatches, usesSavedSizes } from '../utils/fewMatches';
 import SizePrompt from '../components/SizePrompt';
 import { hasSizeFilter, withoutSizes } from '../utils/sizeFilters';
 import { HomeTab, onlyFollowedStores, searchPlaceholder, tabFilters, NEW_IN_POOL } from '../utils/homeTabs';
@@ -93,7 +95,7 @@ const HomeScreen = () => {
   // "New in" starts with the followed stores. That is not a change, but the filter must be seen and removable.
   const followedOnly = tab === 'new' && onlyFollowedStores(filters.stores, subscribedStores);
   const showDefaultStores = followedOnly && !isModified;
-  const showFilterRow = isModified || showDefaultStores;
+  const showFilterRow = isModified || showDefaultStores || filters.fit !== null;
   const { full: fullHeight, collapsed: collapsedHeight } = headerHeights(showFilterRow);
   // The header keeps its full height and slides up, because the native driver can move a view but
   // cannot resize it. The distance is the same with and without the filter row.
@@ -157,6 +159,9 @@ const HomeScreen = () => {
       ? { actionLabel: 'Show all stores', onAction: showAllStores, secondaryLabel: label, onSecondary: action }
       : { actionLabel: label, onAction: action };
 
+  const showAllSizes = () => filters.fit && setFilters({ ...filters, fit: { ...filters.fit, allSizes: true } });
+  const fewKnown = loading || showFollowPrompt ? null : fewMatches(filters, products);
+
   const emptyComponent = showFollowPrompt ? (
     <EmptyState
       icon="storefront-outline"
@@ -172,6 +177,15 @@ const HomeScreen = () => {
       hint="Check your connection and try again."
       actionLabel="Retry"
       onAction={retry}
+    />
+  ) : usesSavedSizes(filters) ? (
+    <EmptyState
+      icon="resize-outline"
+      title={
+        queryActive ? `No products match "${searchQuery.trim()}" in your sizes` : 'No products match your sizes'
+      }
+      hint="Show all sizes to see more."
+      {...emptyActions('Show all sizes', showAllSizes)}
     />
   ) : hasSizeFilter(filters) ? (
     <EmptyState
@@ -251,6 +265,7 @@ const HomeScreen = () => {
       <View testID="home-list-spacer" style={{ height: topCover }} />
       <SizePrompt />
       {showFollowPrompt ? null : <SizeNotice filters={filters} onChange={setFilters} flush />}
+      <FewMatchesNotice known={fewKnown} onShowAll={showAllSizes} />
     </>
   );
 
@@ -328,7 +343,13 @@ const HomeScreen = () => {
       </Animated.View>
       <HomeTabs selected={tab} onSelect={selectTab} />
       {showFilterRow ? (
-        <HomeFilterChips filters={filters} onChange={setFilters} onReset={reset} followedOnly={showDefaultStores} />
+        <HomeFilterChips
+          filters={filters}
+          onChange={setFilters}
+          onReset={reset}
+          unchanged={!isModified}
+          followedOnly={showDefaultStores}
+        />
       ) : null}
     </Animated.View>
   );

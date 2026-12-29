@@ -1,5 +1,6 @@
 /** Filter state for the search screen and the arguments of the `search_catalog` RPCs. */
 import { hasSizeFilter, sizesArgument } from './sizeFilters';
+import type { ProfileFit } from './profileFit';
 
 export type SearchFilters = {
   stores: string[];
@@ -16,6 +17,8 @@ export type SearchFilters = {
   kidsSections: string[];
   /** Also show products with no size information. */
   includeUnknownSizes: boolean;
+  /** The shopping profile's sections and sizes, while the Gender filter is the profile's own. */
+  fit: ProfileFit | null;
 };
 
 export const EMPTY_FILTERS: SearchFilters = {
@@ -30,6 +33,7 @@ export const EMPTY_FILTERS: SearchFilters = {
   sizes: [],
   kidsSections: [],
   includeUnknownSizes: false,
+  fit: null,
 };
 
 export const SEARCH_PAGE_SIZE = 40;
@@ -44,6 +48,7 @@ export function hasActiveFilters(f: SearchFilters): boolean {
     f.priceMax !== null ||
     f.onSale ||
     f.kidsSections.length > 0 ||
+    f.fit !== null ||
     hasSizeFilter(f)
   );
 }
@@ -62,24 +67,50 @@ export function countActiveFilters(f: SearchFilters): number {
   );
 }
 
+/** Who the products are for: the profile's sections, else the Gender and kids section filters. */
+function whoArgs(f: SearchFilters) {
+  if (f.fit) {
+    const genders = f.fit.sections.filter(s => s === 'womens' || s === 'mens');
+    const kids = f.fit.sections.filter(s => s !== 'womens' && s !== 'mens');
+    return {
+      gender: null,
+      ...(genders.length > 0 ? { genders } : {}),
+      ...(kids.length > 0 ? { kids_sections: kids } : {}),
+    };
+  }
+  const sections = f.gender === 'kids' ? f.kidsSections : [];
+  // The server adds `gender` to the sections, and "kids" means every child.
+  return sections.length > 0 ? { gender: null, kids_sections: sections } : { gender: f.gender };
+}
+
+/** Sizes the user picks win over the profile's. Sent only when there are some. */
+function sizeArgs(f: SearchFilters) {
+  const picked = hasSizeFilter(f);
+  const saved = !picked && f.fit && !f.fit.allSizes ? f.fit : null;
+  const ranges = saved ? saved.sizeRanges : f.sizeRanges;
+  const sizes = saved ? saved.sizes : f.sizes.length > 0 ? sizesArgument(f) : [];
+  // The profile is a preference: products with no size or gender information follow the known ones.
+  // Picked filters show only known matches unless the user includes the rest.
+  const prefer = picked ? f.includeUnknownSizes : f.fit !== null;
+  return {
+    ...(ranges.length > 0 ? { size_ranges: ranges } : {}),
+    ...(sizes.length > 0 ? { sizes } : {}),
+    ...(prefer ? { match_mode: 'prefer' as const } : {}),
+  };
+}
+
 /** Same filters and query for the page RPC and the facet-count RPC. */
 export function buildFilterArgs(q: string, f: SearchFilters) {
-  const sections = f.gender === 'kids' ? f.kidsSections : [];
   return {
     q,
     stores: f.stores.length > 0 ? f.stores : null,
-    // The server adds `gender` to the sections, and "kids" means every child.
-    gender: sections.length > 0 ? null : f.gender,
+    ...whoArgs(f),
     category: f.category,
     colours: f.colours.length > 0 ? f.colours : null,
     price_min: f.priceMin,
     price_max: f.priceMax,
     only_on_sale: f.onSale ? true : null,
-    // Sent only when chosen, so a search without them is the same request as before.
-    ...(sections.length > 0 ? { kids_sections: sections } : {}),
-    ...(f.sizeRanges.length > 0 ? { size_ranges: f.sizeRanges } : {}),
-    ...(f.sizes.length > 0 ? { sizes: sizesArgument(f) } : {}),
-    ...(f.includeUnknownSizes && hasSizeFilter(f) ? { match_mode: 'prefer' as const } : {}),
+    ...sizeArgs(f),
   };
 }
 

@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useSubscribedStores } from '../context/UserContext';
 import { supabase } from '../lib/supabase';
+import { profileFit } from '../utils/profileFit';
 import { EMPTY_FILTERS, type SearchFilters } from '../utils/searchFilters';
 import { genderForSections, knownSections, type Section, type SizePreferences } from '../utils/sizeProfile';
 
@@ -25,6 +26,7 @@ export function buildSearchFilters(values: ShoppingProfileValues, stores: string
     category: values.categoryPreferences.length === 1 ? values.categoryPreferences[0] : null,
     priceMin: values.priceMin,
     priceMax: values.priceMax,
+    fit: profileFit(values.shoppingFor, values.sizePreferences),
   };
 }
 

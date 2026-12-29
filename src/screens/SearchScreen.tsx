@@ -27,6 +27,8 @@ import EmptyState from '../components/EmptyState';
 import DiscoverySection from '../components/DiscoverySection';
 import ProductGrid from '../components/ProductGrid';
 import SearchFilterBar from '../components/SearchFilterBar';
+import FewMatchesNotice from '../components/FewMatchesNotice';
+import { fewMatches, usesSavedSizes } from '../utils/fewMatches';
 import { EMPTY_FILTERS, hasActiveFilters, tagSearch } from '../utils/searchFilters';
 import { describeSizes } from '../utils/filterChips';
 import { hasSizeFilter, withoutSizes } from '../utils/sizeFilters';
@@ -241,15 +243,25 @@ const SearchScreen = () => {
   const dropGender = hasQueryText && showProducts && filters.gender !== null;
   // Filters do not apply to store names, so clearing them cannot help on the Stores tab.
   const filtersCanHelp = filtersActive && effectiveFilter !== 'stores';
+  const showAllSizes = () => filters.fit && setFilters({ ...filters, fit: { ...filters.fit, allSizes: true } });
   const emptyActionLabel = dropGender ? 'Search all genders' : filtersCanHelp ? 'Clear filters' : 'Clear search';
   const emptyAction = dropGender
-    ? () => setFilters({ ...filters, gender: null })
+    ? () => setFilters({ ...filters, gender: null, fit: null })
     : filtersCanHelp
       ? () => setFilters(EMPTY_FILTERS)
       : () => setSearchQuery('');
 
-  // Filters do not apply to store names, so this is only for an empty product list.
-  const sizeEmptyState = hasSizeFilter(filters) && effectiveFilter !== 'stores' ? (
+  // Filters do not apply to store names, so these are only for an empty product list.
+  const savedSizeEmptyState = usesSavedSizes(filters) && effectiveFilter !== 'stores' ? (
+    <EmptyState
+      icon="resize-outline"
+      title={hasQueryText ? `No results for "${searchQuery.trim()}" in your sizes` : 'No products match your sizes'}
+      hint="Show all sizes to see more."
+      actionLabel="Show all sizes"
+      onAction={showAllSizes}
+    />
+  ) : null;
+  const sizeEmptyState = savedSizeEmptyState ?? (hasSizeFilter(filters) && effectiveFilter !== 'stores' ? (
     <EmptyState
       icon="resize-outline"
       title={
@@ -261,7 +273,7 @@ const SearchScreen = () => {
       actionLabel="Remove size filter"
       onAction={() => setFilters(withoutSizes(filters))}
     />
-  ) : null;
+  ) : null);
 
   const errorState = (title: string) => (
     <EmptyState
@@ -317,6 +329,11 @@ const SearchScreen = () => {
     if (showProducts) {
       return (
         <View style={styles.flex}>
+          <FewMatchesNotice
+            known={searchLoading ? null : fewMatches(filters, rpcProducts)}
+            onShowAll={showAllSizes}
+            style={styles.fewMatches}
+          />
           <ProductGrid
             products={rpcProducts}
             onProductPress={handleProductPress}
@@ -422,6 +439,7 @@ const styles = StyleSheet.create({
   tabs: { borderBottomWidth: StyleSheet.hairlineWidth },
   content: { flex: 1 },
   pageSpinner: { paddingVertical: 16 },
+  fewMatches: { paddingHorizontal: 16 },
   discoveryScrollContent: { paddingTop: 16, paddingBottom: 32 },
   sectionTitle: { fontSize: 17, fontWeight: '600', paddingTop: 16, paddingBottom: 4 },
   productsTitle: { paddingTop: 24, paddingBottom: 0 },

@@ -22,7 +22,7 @@ export type ProductRow = {
   id?: number | string | null;
   /** From `shuffled_products_by_store`, for the next page; not part of Product. */
   pool_floor?: number | string | null;
-  /** With the search mode "prefer": 0 known to match, 1 no size information. */
+  /** With the search mode "prefer": 0 known to match, 1 no size or gender information. */
   match_level?: number | string | null;
 };
 
@@ -80,6 +80,7 @@ export function normalizeProduct(row: ProductRow): Product | null {
     ...(onSale ? { on_sale: true } : {}),
     ...(row.color_name?.trim() ? { color_name: row.color_name.trim() } : {}),
     ...(row.style_group_id?.trim() ? { style_group_id: row.style_group_id.trim() } : {}),
+    ...(Number(row.match_level) > 0 ? { match_level: Number(row.match_level) } : {}),
   };
 }
 

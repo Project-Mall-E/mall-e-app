@@ -2,19 +2,29 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { Product } from '../types';
 import { appendSpread, FeedPage, fetchStoreBatch, firstPage } from '../lib/storeFeed';
 import { buildFilterArgs, EMPTY_FILTERS } from '../utils/searchFilters';
+import type { ProfileFit } from '../utils/profileFit';
 
 /** Rows asked from each store per request. */
 export const EXPLORE_STORE_PAGE_SIZE = 20;
 
-const { q: _q, stores: _stores, ...BROWSE_FILTERS } = buildFilterArgs('', EMPTY_FILTERS);
+/** Explore is for discovery: the profile's sections and sizes apply, not its category or price. */
+const browseFilters = (fit: ProfileFit | null) => {
+  const { q: _q, stores: _stores, ...filters } = buildFilterArgs('', {
+    ...EMPTY_FILTERS,
+    gender: fit?.gender ?? null,
+    fit,
+  });
+  return filters;
+};
 
-const fetchBatch = (page: FeedPage) => fetchStoreBatch(page, BROWSE_FILTERS, EXPLORE_STORE_PAGE_SIZE);
+const fetchBatch = (page: FeedPage, filters: ReturnType<typeof browseFilters>) =>
+  fetchStoreBatch(page, filters, EXPLORE_STORE_PAGE_SIZE);
 
 /**
  * The Explore feed: products of each selected store (every store when none is selected), different ones
  * on each load. Each store has its own rows, so a store with no recent products is still in the feed.
  */
-export const useExploreProducts = (selectedStores: string[]) => {
+export const useExploreProducts = (selectedStores: string[], fit: ProfileFit | null = null) => {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -35,7 +45,8 @@ export const useExploreProducts = (selectedStores: string[]) => {
   /** The store selection that the list and its paging belong to. */
   const loadedSelectionRef = useRef('');
 
-  const selection = JSON.stringify([...selectedStores].sort());
+  // The stores and the profile arguments of the list, as a string so equal ones do not load again.
+  const selection = JSON.stringify([[...selectedStores].sort(), browseFilters(fit)]);
 
   useEffect(() => {
     const generation = ++generationRef.current;
@@ -56,7 +67,8 @@ export const useExploreProducts = (selectedStores: string[]) => {
     void (async () => {
       let batch: Awaited<ReturnType<typeof fetchBatch>> | null = null;
       try {
-        batch = await fetchBatch(firstPage(JSON.parse(selection) as string[]));
+        const [stores, filters] = JSON.parse(selection) as [string[], ReturnType<typeof browseFilters>];
+        batch = await fetchBatch(firstPage(stores), filters);
       } catch (e) {
         console.error('Error loading Explore:', e);
       }
@@ -85,7 +97,8 @@ export const useExploreProducts = (selectedStores: string[]) => {
     const generation = generationRef.current;
     busyRef.current = true;
     try {
-      const batch = await fetchBatch(page);
+      const [, filters] = JSON.parse(loadedSelectionRef.current) as [string[], ReturnType<typeof browseFilters>];
+      const batch = await fetchBatch(page, filters);
       if (generation !== generationRef.current) return;
       nextRef.current = batch.next;
       setProducts(prev => appendSpread(prev, batch.products));

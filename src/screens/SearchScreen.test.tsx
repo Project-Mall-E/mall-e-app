@@ -358,3 +358,45 @@ describe("SearchScreen size filter", () => {
     expect(screen.queryByTestId("size-notice")).toBeNull();
   });
 });
+
+describe("SearchScreen with saved sizes", () => {
+  const profile = {
+    ...mensProfile,
+    category_preferences: [],
+    price_max: null,
+    shopping_for: ["mens"],
+    size_preferences: { mens: { ranges: ["big-tall"], tops: ["letter:4xl"] } },
+  };
+  const saved = {
+    gender: null,
+    genders: ["mens"],
+    size_ranges: ["big-tall"],
+    sizes: [{ section: "mens", sizes: ["letter:4xl"] }],
+    match_mode: "prefer",
+  };
+
+  it("searches with the sizes, shows all on a tap, and resets", async () => {
+    mockProfile = profile;
+    await render(<SearchScreen />, { wrapper: Providers });
+    await screen.findByText("Item 1");
+    expect(lastArgs()).toEqual(expect.objectContaining(saved));
+    await fireEvent.press(screen.getByLabelText("Your sizes, tap to show all sizes"));
+    await waitFor(() => expect(lastArgs().sizes).toBeUndefined());
+    expect(lastArgs().size_ranges).toBeUndefined();
+    await fireEvent.press(screen.getByLabelText("Reset to my profile"));
+    await waitFor(() => expect(lastArgs()).toEqual(expect.objectContaining(saved)));
+  });
+
+  it("says when few match and gives a reason when none do", async () => {
+    mockProfile = profile;
+    products = [{ ...row(1), match_level: 1 }];
+    await render(<SearchScreen />, { wrapper: Providers });
+    expect(
+      await screen.findByText("No products are known to come in your sizes. These have no size information."),
+    ).toBeTruthy();
+    products = [];
+    await fireEvent.changeText(screen.getByPlaceholderText("Search all stores"), "jacket");
+    expect(await screen.findByText('No results for "jacket" in your sizes')).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Show all sizes" })).toBeTruthy();
+  });
+});

@@ -17,6 +17,8 @@ export interface Product {
   color_name?: string;
   /** Optional: products that are colour variants of one style share this */
   style_group_id?: string;
+  /** Set in a feed when the product has no information to match the profile with. */
+  match_level?: number;
 }
 
 export interface List {

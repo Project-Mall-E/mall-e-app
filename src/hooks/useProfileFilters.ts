@@ -29,13 +29,18 @@ export function useProfileFilters(toBase?: (profile: SearchFilters) => SearchFil
   );
   const [changed, setChanged] = useState<SearchFilters | null>(null);
 
-  const filters = changed ?? defaults;
-  const isModified = changed !== null && filtersKey(changed) !== filtersKey(defaults);
+  // A change keeps only whether all sizes show: the sizes themselves follow the profile.
+  const filters = useMemo(() => {
+    if (changed === null) return defaults;
+    if (!changed.fit || !defaults.fit || changed.fit.gender !== defaults.fit.gender) return changed;
+    return { ...changed, fit: { ...defaults.fit, allSizes: changed.fit.allSizes } };
+  }, [changed, defaults]);
+  const isModified = filtersKey(filters) !== filtersKey(defaults);
 
   // The profile or the followed stores can change until they match an earlier change. Drop it then, so the filters follow them again.
   useEffect(() => {
-    if (changed !== null && filtersKey(changed) === filtersKey(defaults)) setChanged(null);
-  }, [changed, defaults]);
+    if (changed !== null && !isModified) setChanged(null);
+  }, [changed, isModified]);
 
   // Changes that land back on the defaults are dropped, so the filters keep following the profile and the followed stores.
   const setFilters = useCallback(
