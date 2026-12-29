@@ -91,3 +91,7 @@ export default function App() {
     </SafeAreaProvider>
   );
 }
+
+export const lintProbe = { a: 1, a: 2 };
+// recieveed
+require('./src/missing-module');

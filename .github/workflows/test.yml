@@ -2,7 +2,7 @@ name: Test
 
 on:
   push:
-    branches: [main]
+    branches: [main, 160-ci-red-check]
   pull_request:
 
 permissions:
