@@ -7,6 +7,7 @@ import {
   RefreshControl,
   ActivityIndicator,
 } from 'react-native';
+import Toast from 'react-native-toast-message';
 import { Text } from '../components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ScreenHeader from '../navigation/ScreenHeader';
@@ -141,7 +142,7 @@ const SearchScreen = () => {
   const queryActive = hasQueryText || filtersActive;
   // The discovery rows show only without words and filters, so their products load only then.
   // A tag still in the route params is about to become a query or a filter.
-  const { products, loading, refreshProducts } = useProducts({
+  const { products, loading, failed, refreshProducts } = useProducts({
     enabled: !queryActive && !tag,
     stores: storesLoading ? null : allStores,
   });
@@ -173,6 +174,8 @@ const SearchScreen = () => {
   }, [filteredForTags, newItemsRow, discoverShopsRow, discoveryShuffleKey]);
 
   const discoveryLoading = loading && products.length === 0;
+  // With no products and a failed load, nothing is known about the shop, so the rows cannot say it is empty.
+  const discoveryFailed = failed && !loading && products.length === 0;
 
   const getFilteredStores = () =>
     !searchQuery.trim() ? [] : allStores.filter(s => storeMatchesQuery(s, searchQuery));
@@ -189,13 +192,27 @@ const SearchScreen = () => {
   const handleDiscoveryRefresh = useCallback(async () => {
     setDiscoveryRefreshing(true);
     try {
-      setDiscoveryShuffleKey(k => k + 1);
       void refetchStores();
-      await refreshProducts();
+      const outcome = await refreshProducts();
+      // Only new products get a new order: after a failure the rows stay as they are.
+      if (outcome === 'loaded') setDiscoveryShuffleKey(k => k + 1);
+      if (outcome === 'failed') {
+        Toast.show({
+          type: 'error',
+          text1: 'Could not refresh',
+          text2: 'Check your connection and try again.',
+          position: 'bottom',
+        });
+      }
     } finally {
       setDiscoveryRefreshing(false);
     }
   }, [refreshProducts, refetchStores]);
+
+  const retryDiscovery = () => {
+    if (storesError) refetchStores();
+    void refreshProducts();
+  };
 
   const showStores = effectiveFilter === 'all' || effectiveFilter === 'stores';
   const showProducts = effectiveFilter === 'all' || effectiveFilter === 'products';
@@ -389,8 +406,9 @@ const SearchScreen = () => {
 
       {!queryActive ? (
         <ScrollView
+          testID="search-discovery"
           style={styles.content}
-          contentContainerStyle={styles.discoveryScrollContent}
+          contentContainerStyle={[styles.discoveryScrollContent, discoveryFailed && styles.discoveryFailed]}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
@@ -400,35 +418,47 @@ const SearchScreen = () => {
             />
           }
         >
-            <DiscoverySection
-              eyebrow="For you"
-              title="New Items"
-              products={newItemsRow}
-              onProductPress={handleProductPress}
-              loading={discoveryLoading}
-              emptyMessage="No products yet. Pull to refresh."
+          {discoveryFailed ? (
+            <EmptyState
+              icon="cloud-offline-outline"
+              title="Products could not load"
+              hint="Check your connection and try again."
+              actionLabel="Retry"
+              onAction={retryDiscovery}
             />
-            <DiscoverySection
-              title="From shops you don't follow"
-              products={discoverShopsRow}
-              onProductPress={handleProductPress}
-              loading={discoveryLoading}
-              emptyMessage={
-                products.length === 0
-                  ? 'No products yet. Pull to refresh.'
-                  : allStores.length > 0 && allStores.every(store => subscribedStores.includes(store))
-                    ? "You're following every shop we have — nice! We are constantly adding new stores and products, so check back soon."
-                    : "Nothing new from shops you don't follow yet. Use Search or the Stores tab to find more."
-              }
-            />
-            {discoveryLoading || moreRow.length > 0 ? (
+          ) : (
+            <>
               <DiscoverySection
-                title="More to explore"
-                products={moreRow}
+                eyebrow="For you"
+                title="New Items"
+                products={newItemsRow}
                 onProductPress={handleProductPress}
                 loading={discoveryLoading}
+                emptyMessage="No products yet. Pull to refresh."
               />
-            ) : null}
+              <DiscoverySection
+                title="From shops you don't follow"
+                products={discoverShopsRow}
+                onProductPress={handleProductPress}
+                loading={discoveryLoading}
+                emptyMessage={
+                  products.length === 0
+                    ? 'No products yet. Pull to refresh.'
+                    : allStores.length > 0 && allStores.every(store => subscribedStores.includes(store))
+                      ? "You're following every shop we have — nice! We are constantly adding new stores and products, so check back soon."
+                      : "Nothing new from shops you don't follow yet. Use Search or the Stores tab to find more."
+                }
+              />
+              {discoveryLoading || moreRow.length > 0 ? (
+                <DiscoverySection
+                  title="More to explore"
+                  products={moreRow}
+                  onProductPress={handleProductPress}
+                  loading={discoveryLoading}
+                />
+              ) : null}
+            </>
+          )}
         </ScrollView>
       ) : (
         <View style={styles.content}>{renderSearchResults()}</View>
@@ -446,6 +476,7 @@ const styles = StyleSheet.create({
   pageSpinner: { paddingVertical: 16 },
   fewMatches: { paddingHorizontal: 16 },
   discoveryScrollContent: { paddingTop: 16, paddingBottom: 32 },
+  discoveryFailed: { flexGrow: 1 },
   sectionTitle: { fontSize: 17, fontWeight: '600', paddingTop: 16, paddingBottom: 4 },
   productsTitle: { paddingTop: 24, paddingBottom: 0 },
 });

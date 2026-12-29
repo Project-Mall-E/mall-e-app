@@ -1,10 +1,13 @@
 import React from "react";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import Toast from "react-native-toast-message";
 import SearchScreen from "./SearchScreen";
 import { Providers } from "../testUtils";
 import { supabase } from "../lib/supabase";
 import { SEARCH_PAGE_SIZE } from "../utils/searchFilters";
+
+jest.mock("react-native-toast-message", () => ({ __esModule: true, default: { show: jest.fn() } }));
 
 let mockParams: { tag?: string } | undefined;
 const mockSetParams = jest.fn((next: { tag?: string }) => {
@@ -421,5 +424,70 @@ describe("SearchScreen when the next page fails", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(screen.queryByTestId("next-page-error")).toBeNull());
     expect(productCalls()[productCalls().length - 1][1].cursor_id).toBe(SEARCH_PAGE_SIZE);
+  });
+});
+
+describe("SearchScreen discovery rows when the load fails", () => {
+  let offline = false;
+
+  beforeEach(async () => {
+    offline = false;
+    (Toast.show as jest.Mock).mockClear();
+    await AsyncStorage.setItem("@mall_e_user_data", JSON.stringify({ subscribedStores: [], favorites: [], lists: [], favoritesNewestFirst: true }));
+    rpc.mockImplementation((name: string) => {
+      if (name !== "shuffled_products_by_store") return Promise.resolve({ data: [], error: null });
+      if (offline) return Promise.resolve({ data: null, error: new Error("offline") });
+      return Promise.resolve({ data: products, error: null });
+    });
+  });
+
+  const tiles = () => screen.getAllByLabelText(/^Item \d+$/).map(t => t.props.accessibilityLabel);
+  const pullToRefresh = () =>
+    act(async () => {
+      await screen.getByTestId("search-discovery").props.refreshControl.props.onRefresh();
+    });
+
+  it("keeps the rows in the same order and says that the refresh failed", async () => {
+    products = Array.from({ length: 8 }, (_, i) => row(i + 1));
+    await render(<SearchScreen />, { wrapper: Providers });
+    await screen.findAllByText("Item 1");
+    const before = tiles();
+    offline = true;
+    await pullToRefresh();
+    expect(tiles()).toEqual(before);
+    expect(Toast.show).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "error", text1: "Could not refresh", position: "bottom" })
+    );
+    expect(screen.queryByText(/No products yet/)).toBeNull();
+    expect(screen.queryByText("Products could not load")).toBeNull();
+  });
+
+  it("says nothing after a refresh that works", async () => {
+    await render(<SearchScreen />, { wrapper: Providers });
+    await screen.findAllByText("Item 1");
+    products = [row(2)];
+    await pullToRefresh();
+    expect((await screen.findAllByText("Item 2")).length).toBeGreaterThan(0);
+    expect(Toast.show).not.toHaveBeenCalled();
+  });
+
+  it("shows that the first load failed, with a Retry button that loads the rows", async () => {
+    offline = true;
+    await render(<SearchScreen />, { wrapper: Providers });
+    expect(await screen.findByText("Products could not load")).toBeTruthy();
+    expect(screen.queryByText(/No products yet/)).toBeNull();
+    expect(screen.queryByText("New Items")).toBeNull();
+    expect(Toast.show).not.toHaveBeenCalled();
+    offline = false;
+    await fireEvent.press(screen.getByRole("button", { name: "Retry" }));
+    expect((await screen.findAllByText("Item 1")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Products could not load")).toBeNull();
+  });
+
+  it("says there are no products only when the server answered with none", async () => {
+    products = [];
+    await render(<SearchScreen />, { wrapper: Providers });
+    expect((await screen.findAllByText("No products yet. Pull to refresh.")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Products could not load")).toBeNull();
   });
 });

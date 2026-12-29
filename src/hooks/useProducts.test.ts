@@ -102,4 +102,78 @@ describe('useProducts', () => {
     await view.rerender({ enabled: true, stores: STORES });
     await waitFor(() => expect(view.result.current.products).toHaveLength(DISCOVERY_POOL_SIZE));
   });
+
+  const offline = () => rpc.mockImplementationOnce(() => Promise.reject(new Error('offline')));
+
+  it('keeps the products in the same order when a refresh fails', async () => {
+    const view = await render(true);
+    await waitFor(() => expect(view.result.current.loading).toBe(false));
+    const before = view.result.current.products.map(p => p.item_link);
+    offline();
+    let outcome: string | undefined;
+    await act(async () => {
+      outcome = await view.result.current.refreshProducts();
+    });
+    expect(outcome).toBe('failed');
+    expect(view.result.current.failed).toBe(true);
+    expect(view.result.current.products.map(p => p.item_link)).toEqual(before);
+
+    // The next visit to the rows still tries again.
+    await view.rerender({ enabled: false, stores: STORES });
+    await view.rerender({ enabled: true, stores: STORES });
+    await waitFor(() => expect(view.result.current.failed).toBe(false));
+    expect(rpc).toHaveBeenCalledTimes(3);
+  });
+
+  it('reports a failed first load, and loads again while showing that it does', async () => {
+    offline();
+    const { result } = await render(true);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.failed).toBe(true);
+
+    let release = () => {};
+    rpc.mockImplementationOnce(
+      () => new Promise(resolve => (release = () => resolve({ data: [row('Gap', 1)], error: null })))
+    );
+    let pending: Promise<string> | undefined;
+    await act(async () => {
+      pending = result.current.refreshProducts();
+    });
+    expect(result.current.loading).toBe(true);
+    await act(async () => {
+      release();
+      expect(await pending).toBe('loaded');
+    });
+    expect(result.current.failed).toBe(false);
+    expect(result.current.products).toHaveLength(1);
+  });
+
+  it('does not report a failure when the server answers with no products', async () => {
+    rpc.mockImplementation(() => Promise.resolve({ data: [], error: null }));
+    const { result } = await render(true);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.failed).toBe(false);
+    expect(result.current.products).toHaveLength(0);
+  });
+
+  it('drops a failure that arrives after a newer answer', async () => {
+    const { result } = await render(true);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    let fail = () => {};
+    rpc.mockImplementationOnce(() => new Promise((_resolve, reject) => (fail = () => reject(new Error('slow')))));
+    let older: Promise<string> | undefined;
+    await act(async () => {
+      older = result.current.refreshProducts();
+    });
+    answer(1);
+    await act(async () => {
+      await result.current.refreshProducts();
+    });
+    await act(async () => {
+      fail();
+      expect(await older).toBe('dropped');
+    });
+    expect(result.current.failed).toBe(false);
+    expect(result.current.products.every(p => Number(p.item_link.split('/').pop()) > 1000)).toBe(true);
+  });
 });
