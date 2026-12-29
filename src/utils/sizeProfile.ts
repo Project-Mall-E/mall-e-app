@@ -141,6 +141,26 @@ export function toggleSize(
   return { ...prefs, [section]: { ...prefs[section], [field]: next } };
 }
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * Reads the `size_preferences` JSON column. A part with the wrong shape is left out. Names this version
+ * does not know are kept, so that a save does not remove them.
+ */
+export function readSizePreferences(value: unknown): SizePreferences | null {
+  if (!isObject(value)) return null;
+  return Object.fromEntries(
+    Object.entries(value).flatMap(([section, fields]) => {
+      if (!isObject(fields)) return [];
+      const lists = Object.entries(fields).flatMap(([field, list]) =>
+        Array.isArray(list) ? [[field, list.filter((v): v is string => typeof v === 'string')]] : [],
+      );
+      return [[section, Object.fromEntries(lists)]];
+    }),
+  );
+}
+
 /** Only the chosen sections and the fields that hold a value. Null when nothing is left. */
 export function cleanSizes(prefs: SizePreferences, sections: Section[]): SizePreferences | null {
   const out: SizePreferences = {};

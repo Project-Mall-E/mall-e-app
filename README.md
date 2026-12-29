@@ -133,7 +133,7 @@ mall-e-app/
    │   ├── testUtils/       # Shared test helpers
    │   ├── types/           # TypeScript type definitions
    │   └── utils/           # Small helper functions
-   ├── supabase/            # Supabase migrations and edge functions
+   ├── supabase/            # Edge functions (the database files are in Project-Mall-E/scripts)
    ├── scripts/             # Project scripts (agent skills sync, pre-commit review)
    ├── .agents/             # Agent skills (React Native best practices)
    ├── .github/             # CI workflows
@@ -171,7 +171,7 @@ git clone https://github.com/Project-Mall-E/mall-e-app.git
 cd mall-e-app
 ```
 
-The scraper and the database definition are in a separate repository, [Project-Mall-E/scripts](https://github.com/Project-Mall-E/scripts). You do not need it to run the app against an existing Supabase project.
+The scraper and the database files are in a separate repository, [Project-Mall-E/scripts](https://github.com/Project-Mall-E/scripts). You do not need it to run the app against an existing Supabase project. You need it to generate the database types again after a database change: see [supabase/README.md](supabase/README.md).
 
 ### Step 2: Install App Dependencies
 

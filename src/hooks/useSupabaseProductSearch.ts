@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { Product } from '../types';
 import { supabase } from '../lib/supabase';
 import { appendSpread, cursorAfter, Cursor, FeedPage, fetchStoreBatch, firstPage } from '../lib/storeFeed';
-import { normalizeProduct, ProductRow } from '../utils/normalizeProduct';
+import { normalizeProduct } from '../utils/normalizeProduct';
 import {
   SearchFilters,
   SearchFacets,
@@ -141,7 +141,7 @@ export function useSupabaseProductSearch(
           if (myId !== requestIdRef.current) return;
           if (rpcError) throw rpcError;
 
-          const list = (rows as ProductRow[] | null) ?? [];
+          const list = rows ?? [];
           const cursor = cursorAfter(list);
           pagingRef.current = cursor ? { cursor } : null;
           setData(list.map(normalizeProduct).filter((p): p is Product => p !== null));
@@ -246,7 +246,7 @@ export function useSupabaseProductSearch(
       if (myId !== requestIdRef.current) return;
       if (rpcError) throw rpcError;
 
-      const list = (rows as ProductRow[] | null) ?? [];
+      const list = rows ?? [];
       const cursor = cursorAfter(list);
       pagingRef.current = cursor ? { cursor } : null;
       const products = list.map(normalizeProduct).filter((p): p is Product => p !== null);

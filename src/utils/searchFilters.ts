@@ -1,6 +1,7 @@
 /** Filter state for the search screen and the arguments of the `search_catalog` RPCs. */
 import { hasSizeFilter, sizesArgument } from './sizeFilters';
 import type { ProfileFit } from './profileFit';
+import type { RpcRow } from '../types/db';
 
 export type SearchFilters = {
   stores: string[];
@@ -134,12 +135,12 @@ const noFacets = (): SearchFacets => ({
 
 export const EMPTY_FACETS: SearchFacets = noFacets();
 
-type FacetRow = { facet?: unknown; value?: unknown; n?: unknown };
+/** The columns of `search_catalog_facets`. The values are checked here. */
+type FacetRow = { [K in keyof RpcRow<'search_catalog_facets'>]?: unknown };
 
-export function parseFacets(rows: unknown): SearchFacets {
+export function parseFacets(rows: readonly FacetRow[] | null): SearchFacets {
   const out = noFacets();
-  if (!Array.isArray(rows)) return out;
-  for (const row of rows as FacetRow[]) {
+  for (const row of rows ?? []) {
     const count = Number(row?.n);
     if (!Number.isFinite(count)) continue;
     const value = String(row?.value ?? '');

@@ -12,6 +12,7 @@ import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { AUTH_REDIRECT_URL, setSessionFromUrl } from '../lib/authRedirect';
 import type { Profile } from '../types';
+import { readSizePreferences } from '../utils/sizeProfile';
 
 export interface SignUpParams {
   email: string;
@@ -70,7 +71,7 @@ async function fetchProfile(userId: string): Promise<Profile | null> {
     if (error.code === 'PGRST116') return null;
     throw new Error(error.message);
   }
-  return data as Profile;
+  return { ...data, size_preferences: readSizePreferences(data.size_preferences) };
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {

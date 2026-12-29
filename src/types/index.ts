@@ -1,5 +1,6 @@
 // src/types/index.ts
 import type { SizePreferences } from '../utils/sizeProfile';
+import type { TableRow } from './db';
 
 export interface Product {
   store: string;
@@ -44,26 +45,17 @@ export interface UserData {
   favoritesNewestFirst?: boolean;
 }
 
-export interface Profile {
-  id: string;
-  username: string | null;
-  first_name: string | null;
-  last_name: string | null;
-  /** Public Storage URL when set (see `avatars` bucket, path `{user_id}/...`). */
-  avatar_url: string | null;
-  created_at: string;
-  updated_at: string;
-  /** Null until the user finishes onboarding. */
-  onboarded_at: string | null;
-  /** Gender facet value (`mens`, `womens`). Null means show everything. */
-  gender_preference: string | null;
-  /** `womens`, `mens`, `girls`, `boys`, `toddler`, `baby`. Empty or null means no choice. */
-  shopping_for: string[] | null;
+/**
+ * A row of `profiles`.
+ * - `avatar_url`: public Storage URL when set (see `avatars` bucket, path `{user_id}/...`).
+ * - `onboarded_at`: null until the user finishes onboarding.
+ * - `gender_preference`: gender facet value (`mens`, `womens`). Null means show everything.
+ * - `shopping_for`: `womens`, `mens`, `girls`, `boys`, `toddler`, `baby`. Empty or null means no choice.
+ */
+export type Profile = Omit<TableRow<'profiles'>, 'size_preferences'> & {
+  /** JSON in the database, read with `readSizePreferences`. */
   size_preferences: SizePreferences | null;
-  category_preferences: string[] | null;
-  price_min: number | null;
-  price_max: number | null;
-}
+};
 
 export type RootStackParamList = {
   MainTabs: { screen?: keyof BottomTabParamList; params?: BottomTabParamList['Search'] } | undefined;

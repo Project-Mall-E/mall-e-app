@@ -16,7 +16,8 @@
     "lint": "expo lint",
     "lint:eslint:fix": "eslint --fix",
     "update:agent-skills": "./scripts/sync-react-native-skills.sh",
-    "test": "jest"
+    "test": "jest",
+    "db:types": "bash scripts/gen-db-types.sh"
   },
   "dependencies": {
     "@expo-google-fonts/instrument-sans": "^0.4.2",

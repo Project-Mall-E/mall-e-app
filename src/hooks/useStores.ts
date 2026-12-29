@@ -34,7 +34,7 @@ async function fetchStores(mine: number) {
   try {
     const { data, error } = await supabase.from('stores').select('name,domain');
     if (error) throw error;
-    const names = ((data ?? []) as { name: string | null }[])
+    const names = (data ?? [])
       .map(row => row.name)
       .filter((name): name is string => typeof name === 'string' && name.trim() !== '');
     if (mine === generation) publish({ names, fetching: false, error: null });

@@ -58,7 +58,7 @@ export async function fetchStoreBatch(page: FeedPage, filters: FilterArgs, rowsP
     cursors: page.cursors,
   });
   if (error) throw error;
-  const rows = (data as ProductRow[] | null) ?? [];
+  const rows = data ?? [];
 
   const found = new Map<string, { count: number; last: StoreCursor }>();
   for (const row of rows) {

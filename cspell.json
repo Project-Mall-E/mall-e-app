@@ -1,5 +1,6 @@
 {
   "version": "0.2",
+  "ignorePaths": ["src/types/database.ts"],
   "words": [
     "isready",
     "ndims",

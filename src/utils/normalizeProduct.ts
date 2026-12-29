@@ -1,30 +1,27 @@
 import { Product, ProductSize } from '../types';
+import type { RpcRow } from '../types/db';
 import { formatAmount, isWasNowText } from './priceDisplay';
 
 export type ProductTagRow = { id: number; name: string };
 
-export type ProductRow = {
-  store: string | null;
-  item_name: string | null;
-  item_image_link: string | null;
-  item_image_links: string[] | null;
-  item_link: string | null;
-  price_text: string | null;
-  price: number | string | null;
-  item_descriptions?: string[] | null;
-  tags?: ProductTagRow[] | null | unknown;
-  original_price?: number | string | null;
-  on_sale?: boolean | null;
-  color_name?: string | null;
-  style_group_id?: string | null;
-  /** Paging position from `search_catalog`; not part of Product. */
-  rank?: number | null;
-  id?: number | string | null;
-  /** From `shuffled_products_by_store`, for the next page; not part of Product. */
-  pool_floor?: number | string | null;
-  /** With the search mode "prefer": 0 known to match, 1 no size or gender information. */
-  match_level?: number | string | null;
-};
+type SearchRow = RpcRow<'search_catalog'>;
+type FeedRow = RpcRow<'shuffled_products_by_store'>;
+
+/** The columns both product functions return. A column that one of them loses is no longer here. */
+type Columns = Pick<SearchRow, keyof SearchRow & keyof FeedRow> & Pick<FeedRow, 'pool_floor'>;
+
+/** Every row has these. The others are only read when they are there. */
+type Always = 'store' | 'item_name' | 'item_image_link' | 'item_image_links' | 'item_link' | 'price_text' | 'price';
+
+/** A value may be missing, and a number may arrive as text. `tags` is JSON, so it is checked when read. */
+type Loose<K extends keyof Columns> =
+  K extends 'tags' ? unknown : Columns[K] extends number ? number | string | null : Columns[K] | null;
+
+/**
+ * `rank`, `id`, `pool_floor` and `match_level` are for the next page; a Product does not hold the first
+ * three. `match_level` 0 is known to match, 1 has no size or gender information.
+ */
+export type ProductRow = { [K in Always]: Loose<K> } & { [K in Exclude<keyof Columns, Always>]?: Loose<K> };
 
 function parseTags(raw: ProductRow['tags']): ProductTagRow[] {
   if (raw == null) return [];

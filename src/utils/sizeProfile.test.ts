@@ -4,6 +4,7 @@ import {
   genderForSections,
   knownSections,
   optionLabel,
+  readSizePreferences,
   savedSizesFor,
   sectionFields,
   sectionsForGender,
@@ -17,6 +18,22 @@ const prefs: SizePreferences = {
   womens: { ranges: ['plus'], tops: ['letter:1X'], shoes: ['shoe-women:8.5'] },
   girls: { tops: ['kids:10'] },
 };
+
+describe('readSizePreferences', () => {
+  it('reads the saved sizes, names this version does not know included', () => {
+    const saved = { womens: { tops: ['letter:m'], ranges: ['plus'] }, pets: { coats: ['letter:s'] } };
+    expect(readSizePreferences(saved)).toEqual(saved);
+  });
+
+  it('leaves out a part with the wrong shape', () => {
+    expect(readSizePreferences({ womens: 'letter:m', mens: { tops: 'letter:l', shoes: ['shoe-men:9', 10] } }))
+      .toEqual({ mens: { shoes: ['shoe-men:9'] } });
+  });
+
+  it('is null for anything that is not an object', () => {
+    for (const value of [null, undefined, 'letter:m', 4, ['letter:m']]) expect(readSizePreferences(value)).toBeNull();
+  });
+});
 
 describe('gender for the search filters', () => {
   it('is null for no section and for two different sections', () => {
