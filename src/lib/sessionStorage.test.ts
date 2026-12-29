@@ -187,3 +187,10 @@ it('leaves nothing behind after the Supabase client signs out', async () => {
   expect(await AsyncStorage.getAllKeys()).toEqual([]);
   expect(keys.size).toBe(0);
 });
+
+it('saves nothing, and says so, when the session cannot be encrypted', async () => {
+  jest.mocked(SecureStore.setItemAsync).mockRejectedValueOnce(new Error('keystore unavailable'));
+
+  await expect(encryptedStorage.setItem(NAME, SESSION)).rejects.toThrow('keystore unavailable');
+  expect(await raw()).toBeNull();
+});
