@@ -7,12 +7,14 @@ const mockSignIn = jest.fn();
 const mockNavigate = jest.fn();
 const mockSendLink = jest.fn();
 const mockClearLinkError = jest.fn();
-let mockLinkFailed = false;
+const mockResend = jest.fn();
+let mockLinkError: string | null = null;
 jest.mock('../context/AuthContext', () => ({
   useAuth: () => ({
     signIn: mockSignIn,
     sendMagicLink: mockSendLink,
-    linkFailed: mockLinkFailed,
+    resendConfirmation: mockResend,
+    linkError: mockLinkError,
     clearLinkError: mockClearLinkError,
   }),
 }));
@@ -25,7 +27,8 @@ beforeEach(async () => {
   jest.clearAllMocks();
   mockSignIn.mockResolvedValue({ error: null });
   mockSendLink.mockResolvedValue({ error: null });
-  mockLinkFailed = false;
+  mockResend.mockResolvedValue({ error: null });
+  mockLinkError = null;
   await render(
     <ThemeProvider>
       <SignInScreen />
@@ -149,15 +152,66 @@ describe('SignInScreen', () => {
 });
 
 describe('SignInScreen after a link that failed', () => {
-  it('explains it, keeps password sign-in, and clears on typing', async () => {
-    mockLinkFailed = true;
-    // Typing renders the screen again, which picks up the failed link.
+  // Typing renders the screen again, which picks up the failed link.
+  const failLink = async (reason: string) => {
+    mockLinkError = reason;
     await fireEvent.changeText(screen.getByPlaceholderText('Email'), 'sam@mail.org');
-    await fireEvent.press(screen.getByLabelText('Show password'));
-    expect(screen.getByText(/That email link did not sign you in/)).toBeTruthy();
-    expect(screen.getByPlaceholderText('Password')).toBeTruthy();
-    mockClearLinkError.mockClear();
-    await fireEvent.changeText(screen.getByPlaceholderText('Password'), 'x');
+  };
+  const send = () => fireEvent.press(screen.getByText('Send new confirmation email'));
+
+  it.each([
+    ['expired', /has expired or was already used/],
+    ['other_phone', /may have been asked for on another phone/],
+    ['offline', /could not reach the server/],
+    ['invalid', /link is not valid/],
+  ])('explains a %s link and offers a new email or the password', async (reason, message) => {
+    await failLink(reason);
+    expect(screen.getByText(message)).toBeTruthy();
+    expect(screen.getByText('Send new confirmation email')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Sign in with password'));
     expect(mockClearLinkError).toHaveBeenCalled();
+  });
+
+  it('keeps the message while the user types the address', async () => {
+    await failLink('expired');
+    await fireEvent.changeText(screen.getByPlaceholderText('Email'), 'kim@mail.org');
+    expect(screen.getByText('That link did not work')).toBeTruthy();
+    expect(mockClearLinkError).not.toHaveBeenCalled();
+  });
+
+  it('sends to the typed address and does not say whether it has an account', async () => {
+    await failLink('expired');
+    mockClearLinkError.mockImplementationOnce(() => {
+      mockLinkError = null;
+    });
+    await send();
+    expect(mockResend).toHaveBeenCalledWith('sam@mail.org');
+    expect(screen.getByText(/^If sam@mail\.org is waiting to be confirmed/)).toBeTruthy();
+    await fireEvent.press(screen.getByText('Back to Sign in'));
+    expect(screen.getByPlaceholderText('Password')).toBeTruthy();
+  });
+
+  it('shows a refused request and never says an email was sent', async () => {
+    mockResend.mockResolvedValue({ error: new Error('Please wait a minute. No new email was sent.') });
+    await failLink('expired');
+    await send();
+    expect(screen.getByText('Please wait a minute. No new email was sent.')).toBeTruthy();
+    expect(screen.queryByText('Check your email')).toBeNull();
+  });
+
+  it('checks the address before it sends', async () => {
+    await failLink('expired');
+    await fireEvent.changeText(screen.getByPlaceholderText('Email'), 'sam');
+    await send();
+    expect(screen.getByText('Please enter a valid email address.')).toBeTruthy();
+    expect(mockResend).not.toHaveBeenCalled();
+  });
+
+  it('drops the error of an earlier sign-in try', async () => {
+    await fireEvent.press(screen.getByText('Sign in'));
+    await failLink('invalid');
+    mockLinkError = 'expired';
+    await fireEvent.changeText(screen.getByPlaceholderText('Email'), 'kim@mail.org');
+    expect(screen.queryByText('Please enter your email.')).toBeNull();
   });
 });

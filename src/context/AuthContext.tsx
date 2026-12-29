@@ -10,7 +10,7 @@ import React, {
 } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
-import { AUTH_REDIRECT_URL, setSessionFromUrl } from '../lib/authRedirect';
+import { AUTH_REDIRECT_URL, setSessionFromUrl, type LinkFailure, type LinkResult } from '../lib/authRedirect';
 import type { Profile } from '../types';
 import { readSizePreferences } from '../utils/sizeProfile';
 
@@ -37,10 +37,15 @@ interface AuthContextType {
   refreshProfile: () => Promise<void>;
   /** Emails a sign-in link. No error for an unknown address, so the app does not say who has an account. */
   sendMagicLink: (email: string) => Promise<{ error: Error | null }>;
+  /**
+   * Sends the sign-up confirmation email again. No error for an unknown or confirmed address
+   * (the server sends nothing then), so the app does not say who has an account.
+   */
+  resendConfirmation: (email: string) => Promise<{ error: Error | null }>;
   /** Completes a sign-in from a link that opened the app. */
   openAuthLink: (url: string) => Promise<void>;
-  /** True after an email link opened the app but did not sign the user in. */
-  linkFailed: boolean;
+  /** Why the last email link that opened the app did not sign the user in, or null. */
+  linkError: LinkFailure | null;
   clearLinkError: () => void;
 }
 
@@ -56,6 +61,18 @@ function sendLinkError(error: { name?: string; code?: string; status?: number })
   if (error.status === 429) return new Error(SEND_LINK_TOO_SOON);
   if (error.name === 'AuthRetryableFetchError') return new Error(SEND_LINK_OFFLINE);
   return new Error(SEND_LINK_FAILED);
+}
+
+// The server's default minimum time between two emails to one address.
+const RESEND_WAIT_MS = 60_000;
+const RESEND_OFFLINE = 'No email was sent. Check your connection and try again.';
+const RESEND_FAILED = 'No email was sent. Try again later, or sign in with your password.';
+const RESEND_TOO_SOON = 'Please wait a minute before you ask for another email. No new email was sent.';
+
+function resendError(error: { name?: string; status?: number }): Error {
+  if (error.status === 429) return new Error(RESEND_TOO_SOON);
+  if (error.name === 'AuthRetryableFetchError') return new Error(RESEND_OFFLINE);
+  return new Error(RESEND_FAILED);
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -80,7 +97,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [profileStatus, setProfileStatus] = useState<ProfileStatus>('loading');
-  const [linkFailed, setLinkFailed] = useState(false);
+  const [linkError, setLinkError] = useState<LinkFailure | null>(null);
+  // One result for each link, because the phone can deliver the same link twice.
+  const linkResults = useRef(new Map<string, Promise<LinkResult>>());
+  // When each address last got an answer of "sent", to refuse a request that is too soon.
+  const resentAt = useRef(new Map<string, number>());
   // The user whose profile is already loaded, so a token refresh does not show the loading screen again.
   const loadedFor = useRef<string | null>(null);
   // Counts profile loads, so a slow older load cannot overwrite the result of a newer one.
@@ -155,7 +176,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s);
       // A failed link no longer matters once the user is in, and must not greet them after sign-out.
-      if (s || event === 'SIGNED_OUT') setLinkFailed(false);
+      if (s || event === 'SIGNED_OUT') setLinkError(null);
       activeUserId.current = s?.user?.id ?? null;
       setUser(s?.user ?? null);
       if (s?.user?.id) {
@@ -234,14 +255,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const openAuthLink = useCallback(async (url: string) => {
-    setLinkFailed(false);
-    const signedIn = await setSessionFromUrl(url);
-    // Other links on the app scheme are not sign-in links, so they fail silently.
-    if (!signedIn && url.startsWith(AUTH_REDIRECT_URL)) setLinkFailed(true);
+  const resendConfirmation = useCallback(async (email: string): Promise<{ error: Error | null }> => {
+    const key = email.toLowerCase();
+    const last = resentAt.current.get(key);
+    // Refused here too, because the server answers "sent" to any address it has nothing to send to.
+    if (last !== undefined && Date.now() - last < RESEND_WAIT_MS) return { error: new Error(RESEND_TOO_SOON) };
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email,
+        options: { emailRedirectTo: AUTH_REDIRECT_URL },
+      });
+      if (error) return { error: resendError(error) };
+      resentAt.current.set(key, Date.now());
+      return { error: null };
+    } catch {
+      return { error: new Error(RESEND_FAILED) };
+    }
   }, []);
 
-  const clearLinkError = useCallback(() => setLinkFailed(false), []);
+  const openAuthLink = useCallback(async (url: string) => {
+    setLinkError(null);
+    let pending = linkResults.current.get(url);
+    if (!pending) {
+      pending = setSessionFromUrl(url);
+      linkResults.current.set(url, pending);
+    }
+    const result = await pending;
+    if (result === 'signed_in') {
+      // A link works once, so a later tap on it reports a used link without asking the server.
+      linkResults.current.set(url, Promise.resolve('expired'));
+      return;
+    }
+    // Other links on the app scheme are not sign-in links, and a signed-in user needs no message.
+    if (url.startsWith(AUTH_REDIRECT_URL) && !activeUserId.current) setLinkError(result);
+  }, []);
+
+  const clearLinkError = useCallback(() => setLinkError(null), []);
 
   const signOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut();
@@ -269,8 +319,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut,
       refreshProfile,
       sendMagicLink,
+      resendConfirmation,
       openAuthLink,
-      linkFailed,
+      linkError,
       clearLinkError,
     }),
     [
@@ -285,8 +336,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut,
       refreshProfile,
       sendMagicLink,
+      resendConfirmation,
       openAuthLink,
-      linkFailed,
+      linkError,
       clearLinkError,
     ]
   );

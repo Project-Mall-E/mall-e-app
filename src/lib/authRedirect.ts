@@ -10,6 +10,26 @@ export function isAuthDeepLink(url: string | null | undefined): url is string {
   return !!url && url.startsWith(`${AUTH_SCHEME}:`);
 }
 
+/** Why an email link did not sign the user in. */
+export type LinkFailure = 'expired' | 'other_phone' | 'offline' | 'invalid';
+
+export type LinkResult = 'signed_in' | LinkFailure;
+
+// The server's codes for a link that is too old or was used before.
+const EXPIRED_CODES = ['otp_expired', 'flow_state_expired', 'flow_state_not_found'];
+
+/** Query and fragment parameters together: the server puts link errors in either. */
+function linkParams(url: string): URLSearchParams {
+  const start = url.search(/[?#]/);
+  return new URLSearchParams(start === -1 ? '' : url.slice(start + 1).replace(/[?#]/g, '&'));
+}
+
+function failureFor(error: { name?: string; code?: string }): LinkFailure {
+  if (error.name === 'AuthRetryableFetchError') return 'offline';
+  if (error.name === 'AuthPKCECodeVerifierMissingError' || error.code === 'bad_code_verifier') return 'other_phone';
+  return EXPIRED_CODES.includes(error.code ?? '') ? 'expired' : 'invalid';
+}
+
 /**
  * Completes a sign-in from an auth redirect link.
  *
@@ -17,17 +37,18 @@ export function isAuthDeepLink(url: string | null | undefined): url is string {
  * device, and the link carries only a one-time `code`. exchangeCodeForSession succeeds only
  * when that code matches the stored verifier, so a link made by someone else (login CSRF)
  * or a link opened on another device is rejected. Token pairs in the link are never used.
+ * The link and its code must not be logged.
  */
-export async function setSessionFromUrl(url: string): Promise<boolean> {
+export async function setSessionFromUrl(url: string): Promise<LinkResult> {
   try {
-    const queryStart = url.indexOf('?');
-    if (queryStart === -1) return false;
-    const query = url.slice(queryStart + 1).split('#')[0];
-    const code = new URLSearchParams(query).get('code');
-    if (!code) return false;
+    const params = linkParams(url);
+    const errorCode = params.get('error_code');
+    if (errorCode || params.get('error')) return failureFor({ code: errorCode ?? undefined });
+    const code = params.get('code');
+    if (!code) return 'invalid';
     const { error } = await supabase.auth.exchangeCodeForSession(code);
-    return !error;
+    return error ? failureFor(error) : 'signed_in';
   } catch {
-    return false;
+    return 'invalid';
   }
 }

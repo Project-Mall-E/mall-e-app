@@ -5,8 +5,8 @@ import { ThemeProvider } from '../context/ThemeContext';
 
 const mockSignUp = jest.fn();
 const mockPopTo = jest.fn();
-let mockLinkFailed = false;
-jest.mock('../context/AuthContext', () => ({ useAuth: () => ({ signUp: mockSignUp, linkFailed: mockLinkFailed }) }));
+let mockLinkFailed: string | null = null;
+jest.mock('../context/AuthContext', () => ({ useAuth: () => ({ signUp: mockSignUp, linkError: mockLinkFailed }) }));
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn(), popTo: mockPopTo }) }));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
@@ -99,9 +99,9 @@ describe('SignUpScreen username check', () => {
 describe('SignUpScreen after a link that failed', () => {
   it('returns to Sign in, where the message is', async () => {
     expect(mockPopTo).not.toHaveBeenCalled();
-    mockLinkFailed = true;
+    mockLinkFailed = 'expired';
     await fireEvent.changeText(screen.getByPlaceholderText('Email'), 'sam@mail.org');
     expect(mockPopTo).toHaveBeenCalledWith('SignIn');
-    mockLinkFailed = false;
+    mockLinkFailed = null;
   });
 });

@@ -15,7 +15,7 @@ const MAX_NAME_LENGTH = 100;
 
 export default function SignUpScreen() {
   const navigation = useNavigation<NavigationProp>();
-  const { signUp, linkFailed } = useAuth();
+  const { signUp, linkError } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
@@ -27,8 +27,8 @@ export default function SignUpScreen() {
 
   // Sign in is where a failed email link is explained and where the password goes.
   useEffect(() => {
-    if (linkFailed) navigation.popTo('SignIn');
-  }, [linkFailed, navigation]);
+    if (linkError) navigation.popTo('SignIn');
+  }, [linkError, navigation]);
 
   // An error describes the last try, so it goes once the user changes a field or leaves.
   const clearingError = (setValue: (value: string) => void) => (value: string) => {

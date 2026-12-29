@@ -168,32 +168,69 @@ describe('sign-in links', () => {
   });
 
   it.each([
-    ['an expired link', `${CALLBACK}?error=access_denied&error_code=otp_expired`, null],
-    ['a link asked for on another phone', `${CALLBACK}?code=abc`, { message: 'code verifier missing' }],
-  ])('reports %s', async (_name, url, error) => {
+    ['an expired link', `${CALLBACK}?error=access_denied&error_code=otp_expired`, null, 'expired'],
+    ['a link asked for on another phone', `${CALLBACK}?code=abc`, { name: 'AuthPKCECodeVerifierMissingError' }, 'other_phone'],
+    ['a link without a code', CALLBACK, null, 'invalid'],
+    ['no network', `${CALLBACK}?code=abc`, { name: 'AuthRetryableFetchError' }, 'offline'],
+  ])('reports %s', async (_name, url, error, reason) => {
     exchange().mockResolvedValue({ error });
     const { result } = await start();
     await emit('INITIAL_SESSION', null);
     await act(() => result.current.openAuthLink(url));
-    expect(result.current.linkFailed).toBe(true);
+    expect(result.current.linkError).toBe(reason);
     await act(async () => result.current.clearLinkError());
-    expect(result.current.linkFailed).toBe(false);
+    expect(result.current.linkError).toBeNull();
+  });
+
+  it('asks the server once for a link that arrives twice, and repeats the message', async () => {
+    exchange().mockResolvedValue({ error: { code: 'flow_state_expired' } });
+    const { result } = await start();
+    await emit('INITIAL_SESSION', null);
+    await act(async () => {
+      await Promise.all([
+        result.current.openAuthLink(`${CALLBACK}?code=twice`),
+        result.current.openAuthLink(`${CALLBACK}?code=twice`),
+      ]);
+    });
+    await act(async () => result.current.clearLinkError());
+    await act(() => result.current.openAuthLink(`${CALLBACK}?code=twice`));
+    expect(exchange()).toHaveBeenCalledTimes(1);
+    expect(result.current.linkError).toBe('expired');
+  });
+
+  it('calls a link that worked and is tapped again a used link', async () => {
+    exchange().mockResolvedValue({ error: null });
+    const { result } = await start();
+    await emit('INITIAL_SESSION', null);
+    await act(() => result.current.openAuthLink(`${CALLBACK}?code=once`));
+    expect(result.current.linkError).toBeNull();
+    await act(() => result.current.openAuthLink(`${CALLBACK}?code=once`));
+    expect(exchange()).toHaveBeenCalledTimes(1);
+    expect(result.current.linkError).toBe('expired');
+  });
+
+  it('keeps a signed-in user signed in and says nothing about a bad link', async () => {
+    const { result } = await start();
+    await emit('INITIAL_SESSION', sessionFor('u1'));
+    await act(() => result.current.openAuthLink(`${CALLBACK}?error=access_denied&error_code=otp_expired`));
+    expect(result.current.linkError).toBeNull();
+    expect(result.current.session).not.toBeNull();
   });
 
   it('keeps the report when the start event comes after the link', async () => {
     const { result } = await start();
     await act(() => result.current.openAuthLink(`${CALLBACK}?error=access_denied`));
     await emit('INITIAL_SESSION', null);
-    expect(result.current.linkFailed).toBe(true);
+    expect(result.current.linkError).toBe('invalid');
   });
 
   it('says nothing for a link that works or one that is not a sign-in link', async () => {
     const { result } = await start();
     await act(() => result.current.openAuthLink(`${CALLBACK}?code=good`));
     expect(exchange()).toHaveBeenCalledWith('good');
-    expect(result.current.linkFailed).toBe(false);
+    expect(result.current.linkError).toBeNull();
     await act(() => result.current.openAuthLink('com.celestialdragonfly.malle://expo-development-client/?url=x'));
-    expect(result.current.linkFailed).toBe(false);
+    expect(result.current.linkError).toBeNull();
   });
 
   it.each([
@@ -203,6 +240,54 @@ describe('sign-in links', () => {
     const { result } = await start();
     await act(() => result.current.openAuthLink(`${CALLBACK}?error=access_denied`));
     await emit(event, session);
-    expect(result.current.linkFailed).toBe(false);
+    expect(result.current.linkError).toBeNull();
+  });
+});
+
+describe('sending the confirmation email again', () => {
+  const CALLBACK = 'com.celestialdragonfly.malle://auth/callback';
+  const resend = () => supabase.auth.resend as jest.Mock;
+  beforeEach(() => {
+    supabase.auth.resend = jest.fn();
+  });
+
+  it('asks for a sign-up email that comes back to the app, once a minute', async () => {
+    resend().mockResolvedValue({ error: null });
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const { result } = await start();
+    await expect(result.current.resendConfirmation('sam@mail.org')).resolves.toEqual({ error: null });
+    expect(resend()).toHaveBeenCalledWith({
+      type: 'signup',
+      email: 'sam@mail.org',
+      options: { emailRedirectTo: CALLBACK },
+    });
+    now.mockReturnValue(1_059_000);
+    const tooSoon = await result.current.resendConfirmation('Sam@mail.org');
+    expect(tooSoon.error?.message).toMatch(/wait a minute.*No new email was sent/);
+    expect(resend()).toHaveBeenCalledTimes(1);
+    now.mockReturnValue(1_060_000);
+    await expect(result.current.resendConfirmation('sam@mail.org')).resolves.toEqual({ error: null });
+    expect(resend()).toHaveBeenCalledTimes(2);
+    now.mockRestore();
+  });
+
+  it.each([
+    ['too many requests', { status: 429 }, /wait a minute.*No new email was sent/],
+    ['no network', { name: 'AuthRetryableFetchError', status: 0 }, /^No email was sent\. Check your connection/],
+    ['a server refusal', { status: 400 }, /^No email was sent\. Try again later/],
+  ])('says no email was sent after %s, and lets the user try again', async (_name, error, message) => {
+    resend().mockResolvedValue({ error });
+    const { result } = await start();
+    const answer = await result.current.resendConfirmation('sam@mail.org');
+    expect(answer.error?.message).toMatch(message);
+    resend().mockResolvedValue({ error: null });
+    await expect(result.current.resendConfirmation('sam@mail.org')).resolves.toEqual({ error: null });
+  });
+
+  it('says no email was sent when the request throws', async () => {
+    resend().mockRejectedValue(new Error('storage'));
+    const { result } = await start();
+    const answer = await result.current.resendConfirmation('sam@mail.org');
+    expect(answer.error?.message).toMatch(/^No email was sent/);
   });
 });

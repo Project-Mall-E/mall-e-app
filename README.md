@@ -84,6 +84,8 @@ Supabase dashboard setup (Auth providers, redirect URLs, `profiles` table, RLS, 
 
 Sign in also offers an emailed link (`signInWithOtp`, no new accounts). The link works only on the phone that asked for it (PKCE). The **Magic Link** email template in the dashboard (Authentication, email templates) must contain `{{ .ConfirmationURL }}`, and the redirect URL below must be allowed.
 
+A link that does not sign the user in shows why, with a button that sends the sign-up confirmation email again (`resend`, at most once a minute for each address) and the way back to password sign-in. Test it on Android with `adb shell am start -a android.intent.action.VIEW -d 'com.celestialdragonfly.malle://auth/callback?error=access_denied&error_code=otp_expired'`.
+
 ### Supabase Auth settings
 
 These settings live only in the Supabase dashboard (**Authentication**). The app's own checks do not protect the API, so the hosted project must have these values. If you change one, update this table.
