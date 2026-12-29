@@ -1,4 +1,5 @@
 // App.tsx
+import './src/lib/startErrorReporting';
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { Linking } from 'react-native';
 import {

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { Product } from '../types';
 import { appendSpread, fetchStoreBatch, firstPage } from '../lib/storeFeed';
 import { buildFilterArgs, EMPTY_FILTERS } from '../utils/searchFilters';
+import { reportError } from '../lib/errorReporting';
 
 /** Most products one load asks for, shared between the stores. Enough to fill the three discovery rows. */
 export const DISCOVERY_POOL_SIZE = 150;
@@ -44,7 +45,7 @@ export const useProducts = ({ enabled, stores }: Options) => {
     try {
       found = (await fetchStoreBatch(firstPage(storeNames), BROWSE_FILTERS, pageSize)).products;
     } catch (e) {
-      console.error('Error loading discovery products:', e);
+      reportError('Error loading discovery products', e);
     }
     if (generation !== generationRef.current) return 'dropped';
     // After a failure the products stay as they were, and the next visit to the rows tries again.

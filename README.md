@@ -120,6 +120,26 @@ curl -s -o /dev/null -w '%{redirect_url}\n' -G "$URL/auth/v1/verify" -H "apikey:
   --data-urlencode "redirect_to=com.celestialdragonfly.malle://other/path"
 ```
 
+## Error reporting
+
+A release build sends crashes and app errors to [Sentry](https://sentry.io). [`src/lib/errorReporting.ts`](src/lib/errorReporting.ts) is the only file that knows the service. Call `reportError(where, error)` instead of `console.error`. `where` is sent as written, so it must be a fixed text.
+
+Without a key, and in development and test builds, nothing is sent.
+
+| Name | Where | Value |
+|---|---|---|
+| `EXPO_PUBLIC_SENTRY_DSN` | `.env` | The project's DSN. It is baked into the app, so it is not a secret. |
+| `SENTRY_AUTH_TOKEN` | Environment of the release build | Secret. Uploads the source maps. Keep it in a secrets manager, never in a file in the repository. |
+| `SENTRY_ORG`, `SENTRY_PROJECT` | Environment of the release build | The names of your Sentry organization and project. |
+
+With the token set, `assembleRelease` uploads the JavaScript source maps, so that stack traces show the source file names. iOS releases do not upload them yet: the Xcode build phases are not set up.
+
+In the Sentry project settings, turn on **Prevent Storing of IP Addresses**.
+
+A report holds the place and type of the error, a short error code, the stack, the app version, the platform, the Android version and the phone model. The app removes everything else, including the error message (except for `TypeError` and `ReferenceError`). A native crash does not pass through this filter: it holds what the Sentry library collects without personal data and breadcrumbs, including a random installation ID.
+
+The library has native code. After you pull this change, build the app again (`npx expo run:android`).
+
 ## Project Structure
 ```markdown
 mall-e-app/

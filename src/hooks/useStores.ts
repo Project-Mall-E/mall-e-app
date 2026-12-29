@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { supabase } from '../lib/supabase';
+import { reportError } from '../lib/errorReporting';
 
 /** The store list, shared by every caller so the app asks for it once per session. */
 type StoreList = {
@@ -39,7 +40,7 @@ async function fetchStores(mine: number) {
       .filter((name): name is string => typeof name === 'string' && name.trim() !== '');
     if (mine === generation) publish({ names, fetching: false, error: null });
   } catch (e) {
-    console.error('Error loading stores:', e);
+    reportError('Error loading stores', e);
     // A failed reload keeps the list the screens already show.
     if (mine === generation) {
       publish({ names: list.names, fetching: false, error: list.names ? null : 'Could not load stores.' });

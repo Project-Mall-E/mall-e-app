@@ -16,6 +16,7 @@ import { sizePromptKey } from '../lib/sizePromptKey';
 import { PRICE_BANDS } from '../utils/searchFilters';
 import { cleanSizes, genderColumnFor, knownSections, type Section, type SizePreferences } from '../utils/sizeProfile';
 import { DoneStep, PreferencesStep, SectionsStep, SizesStep, StoresStep } from '../screens/onboarding/OnboardingSteps';
+import { reportError } from '../lib/errorReporting';
 
 export default function OnboardingNavigator() {
   const { colors } = useTheme();
@@ -91,7 +92,7 @@ export default function OnboardingNavigator() {
     // This setup asks for sizes, so Home must not ask again. Written before the save, which opens Home.
     if (accountId) {
       await AsyncStorage.setItem(sizePromptKey(accountId), '1').catch((error) => {
-        console.error('Error saving the size message flag:', error);
+        reportError('Error saving the size message flag', error);
       });
     }
     const band = priceIndex === null ? null : PRICE_BANDS[priceIndex];

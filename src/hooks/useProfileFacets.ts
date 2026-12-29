@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { buildFilterArgs, EMPTY_FILTERS, parseFacets, type FacetOption } from '../utils/searchFilters';
+import { reportError } from '../lib/errorReporting';
 
 /** Used when the facet call fails, so gender can still be changed. Same values the facets return today. */
 export const FALLBACK_GENDERS: FacetOption[] = [
@@ -33,7 +34,7 @@ export function useProfileFacets(enabled: boolean) {
         setLoaded(true);
         setAttempt(0);
       } catch (e) {
-        console.error('search_catalog_facets RPC failed:', e);
+        reportError('search_catalog_facets RPC failed', e);
         if (!cancelled) setError(true);
       } finally {
         if (!cancelled) setLoading(false);

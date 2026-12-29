@@ -9,6 +9,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { sizePromptKey } from '../lib/sizePromptKey';
 import type { RootStackParamList } from '../types';
+import { reportError } from '../lib/errorReporting';
 
 /** Accounts made from this day on were asked for sizes while they set up their profile. */
 export const SIZES_ASKED_SINCE = '2026-12-29';
@@ -30,7 +31,7 @@ export default function SizePrompt() {
       .then((closed) => {
         if (!cancelled && closed === null) setOpenFor(userId);
       })
-      .catch((error) => console.error('Error reading the size message flag:', error));
+      .catch((error) => reportError('Error reading the size message flag', error));
     return () => {
       cancelled = true;
     };
@@ -41,7 +42,7 @@ export default function SizePrompt() {
   const close = () => {
     setOpenFor(null);
     AsyncStorage.setItem(sizePromptKey(userId), '1').catch((error) =>
-      console.error('Error saving the size message flag:', error),
+      reportError('Error saving the size message flag', error),
     );
   };
 

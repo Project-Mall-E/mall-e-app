@@ -17,7 +17,8 @@
           "cameraPermission": "Allow Mall-E to use your camera for your profile picture."
         }
       ],
-      "expo-font"
+      "expo-font",
+      "@sentry/react-native"
     ],
     "name": "Mall-E",
     "slug": "mall-e-app",

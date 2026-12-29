@@ -3,6 +3,7 @@ import { Product } from '../types';
 import { appendSpread, FeedPage, fetchStoreBatch, firstPage } from '../lib/storeFeed';
 import { buildFilterArgs, EMPTY_FILTERS } from '../utils/searchFilters';
 import type { ProfileFit } from '../utils/profileFit';
+import { reportError } from '../lib/errorReporting';
 
 /** Rows asked from each store per request. */
 export const EXPLORE_STORE_PAGE_SIZE = 20;
@@ -77,7 +78,7 @@ export const useExploreProducts = (selectedStores: string[], fit: ProfileFit | n
         const [stores, filters] = JSON.parse(selection) as [string[], ReturnType<typeof browseFilters>];
         batch = await fetchBatch(firstPage(stores), filters);
       } catch (e) {
-        console.error('Error loading Explore:', e);
+        reportError('Error loading Explore', e);
       }
       if (generation !== generationRef.current) return;
       busyRef.current = false;
@@ -118,7 +119,7 @@ export const useExploreProducts = (selectedStores: string[], fit: ProfileFit | n
       setMoreFailed(false);
     } catch (e) {
       if (generation !== generationRef.current) return;
-      console.error('Error loading the next Explore page:', e);
+      reportError('Error loading the next Explore page', e);
       moreFailedRef.current = true;
       setMoreFailed(true);
     }

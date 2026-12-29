@@ -13,6 +13,7 @@ import {
   hasActiveFilters,
   parseFacets,
 } from '../utils/searchFilters';
+import { reportError } from '../lib/errorReporting';
 
 const DEBOUNCE_MS = 300;
 
@@ -156,7 +157,7 @@ export function useSupabaseProductSearch(
           setData([]);
           setHasMore(false);
           setError(e instanceof Error ? e : new Error(String(e)));
-          console.error('search_catalog RPC failed:', e);
+          reportError('search_catalog RPC failed', e);
         } finally {
           if (myId === requestIdRef.current) {
             setLoading(false);
@@ -193,7 +194,7 @@ export function useSupabaseProductSearch(
         e => {
           // Forgotten, so the next look at these filters asks again.
           if (cache.get(searchKey) === request) cache.delete(searchKey);
-          console.error('search_catalog_facets RPC failed:', e);
+          reportError('search_catalog_facets RPC failed', e);
           if (current) setCounts({ key: countsKey, facets: EMPTY_FACETS, failed: true });
         }
       );
@@ -262,7 +263,7 @@ export function useSupabaseProductSearch(
       setMoreFailed(false);
     } catch (e) {
       if (myId !== requestIdRef.current) return;
-      console.error('search_catalog page failed:', e);
+      reportError('search_catalog page failed', e);
       moreFailedRef.current = true;
       setMoreFailed(true);
     } finally {

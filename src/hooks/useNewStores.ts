@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useUserSelector } from '../context/UserContext';
 import { seenStoresKey } from '../lib/seenStoresKey';
 import { useStores } from './useStores';
+import { reportError } from '../lib/errorReporting';
 
 /**
  * The store names an account has seen. The badges and the "New" labels clear at different
@@ -38,7 +39,7 @@ const publish = (next: State) => {
 
 function save(userId: string, seen: Seen) {
   AsyncStorage.setItem(seenStoresKey(userId), JSON.stringify(seen)).catch(error => {
-    console.error('Error saving seen stores:', error);
+    reportError('Error saving seen stores', error);
   });
 }
 
@@ -49,7 +50,7 @@ function parse(raw: string | null): Seen | null {
     const saved = JSON.parse(raw) as Partial<Seen> | null;
     return Array.isArray(saved?.badge) && Array.isArray(saved?.label) ? (saved as Seen) : null;
   } catch (error) {
-    console.error('Error parsing seen stores:', error);
+    reportError('Error parsing seen stores', error);
     return null;
   }
 }
@@ -72,7 +73,7 @@ async function open(userId: string, stores: string[]) {
     publish({ ...state, seen });
   } catch (error) {
     // No record means no badge, and the saved one is left as it is.
-    console.error('Error loading seen stores:', error);
+    reportError('Error loading seen stores', error);
   } finally {
     if (reading === userId) reading = null;
   }

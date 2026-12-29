@@ -14,6 +14,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Product, List, UserData } from '../types';
 import { seenStoresKey } from '../lib/seenStoresKey';
 import { sizePromptKey } from '../lib/sizePromptKey';
+import { reportError } from '../lib/errorReporting';
 
 export type AccountDataStatus = 'loading' | 'ready' | 'error';
 
@@ -135,7 +136,7 @@ async function readAccountData(
         [storageKey(userId), raw],
       ]);
       await AsyncStorage.removeItem(SHARED_STORAGE_KEY).catch((error) => {
-        console.error('Error removing shared user data:', error);
+        reportError('Error removing shared user data', error);
       });
     }
   }
@@ -151,7 +152,7 @@ async function readAccountData(
       lists: saved.lists || [],
     };
   } catch (error) {
-    console.error('Error parsing user data:', error);
+    reportError('Error parsing user data', error);
     return {};
   }
 }
@@ -217,7 +218,7 @@ export const UserProvider = ({ userId, children }: UserProviderProps) => {
       favoritesNewestFirst: true,
     };
     AsyncStorage.setItem(storageKey(pending.owner), JSON.stringify(userData)).catch((error) => {
-      console.error('Error saving user data:', error);
+      reportError('Error saving user data', error);
     });
   });
 
@@ -260,7 +261,7 @@ export const UserProvider = ({ userId, children }: UserProviderProps) => {
         setData({ ...emptyData(), ...saved, owner: userId });
       })
       .catch((error) => {
-        console.error('Error loading user data:', error);
+        reportError('Error loading user data', error);
         if (seq !== loadSeq.current) return;
         // Stay unloaded: no edits are accepted, so the saved data is not overwritten.
         setData(emptyData());
@@ -293,13 +294,13 @@ export const UserProvider = ({ userId, children }: UserProviderProps) => {
         loadSeq.current++;
         if (userId === null) return;
         AsyncStorage.removeItem(seenStoresKey(userId)).catch((error) => {
-          console.error('Error removing seen stores:', error);
+          reportError('Error removing seen stores', error);
         });
         AsyncStorage.removeItem(sizePromptKey(userId)).catch((error) => {
-          console.error('Error removing the size message flag:', error);
+          reportError('Error removing the size message flag', error);
         });
         removeSharedData(userId).catch((error) => {
-          console.error('Error removing shared user data:', error);
+          reportError('Error removing shared user data', error);
         });
         // The account stays loaded: the save effect replaces its saved data with the defaults
         // at once, and later changes are saved too.
