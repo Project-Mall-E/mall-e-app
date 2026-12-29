@@ -25,7 +25,12 @@ export default function OnboardingNavigator() {
   const { toggleStoreSubscription } = useUserActions();
   const { saveShoppingProfile } = useShoppingProfile();
   const { stores, loading, error, refetch } = useStores();
-  const { categories } = useOnboardingFacets();
+  const {
+    categories,
+    loading: categoriesLoading,
+    failed: categoriesFailed,
+    retry: retryCategories,
+  } = useOnboardingFacets();
 
   const [step, setStep] = useState(0);
   // No section means "Show me everything".
@@ -157,6 +162,9 @@ export default function OnboardingNavigator() {
           {current === 'preferences' ? (
             <PreferencesStep
               categories={categories}
+              categoriesLoading={categoriesLoading}
+              categoriesFailed={categoriesFailed}
+              onRetryCategories={retryCategories}
               pickedCategories={pickedCategories}
               onToggleCategory={toggleCategory}
               priceIndex={priceIndex}

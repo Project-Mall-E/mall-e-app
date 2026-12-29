@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from './AppText';
 import { useTheme } from '../context/ThemeContext';
 import { useProductSizes } from '../hooks/useProductSizes';
@@ -13,12 +13,12 @@ type Props = { itemLink: string; store: string; tags?: string[] };
 const NO_TAGS: string[] = [];
 
 /**
- * A label line and one row that scrolls sideways. Both keep their height while the sizes load and
- * when there are none, so the content below does not move.
+ * A label line and one row that scrolls sideways. Both keep their height while the sizes load, when
+ * there are none and when the read failed, so the content below does not move.
  */
 export default function ProductSizes({ itemLink, store, tags = NO_TAGS }: Props) {
   const { colors } = useTheme();
-  const { loading, sizes, ranges } = useProductSizes(itemLink);
+  const { loading, failed, sizes, ranges, retry } = useProductSizes(itemLink);
   const saved = useSavedSizes(tags);
   const rangeText = sizeRangeLabels(ranges).join(', ');
   const storeName = formatStoreName(store) || 'the store';
@@ -28,7 +28,25 @@ export default function ProductSizes({ itemLink, store, tags = NO_TAGS }: Props)
       <Text style={[styles.label, { color: colors.textSecondary }]} numberOfLines={1}>
         {rangeText ? `Sizes: ${rangeText}` : 'Sizes'}
       </Text>
-      {sizes.length > 0 ? (
+      {failed ? (
+        <View style={styles.row}>
+          <View style={[styles.chip, styles.message]} accessibilityRole="alert">
+            <Text style={[styles.chipText, { color: colors.textSecondary }]} numberOfLines={1}>
+              Could not load sizes.
+            </Text>
+          </View>
+          <Pressable
+            onPress={retry}
+            style={({ pressed }) => [styles.chip, { borderColor: colors.border }, pressed && styles.pressed]}
+            // The chip is 36 high, and a touch target needs 48.
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Retry loading sizes"
+          >
+            <Text style={[styles.chipText, { color: colors.primary }]}>Retry</Text>
+          </Pressable>
+        </View>
+      ) : sizes.length > 0 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
           {sortSizes(sizes).map((size, index) => {
             const soldOut = size.in_stock === false;
@@ -109,6 +127,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   unseen: { opacity: 0 },
+  pressed: { opacity: 0.7 },
   soldOut: { borderStyle: 'dashed' },
   chipText: {
     fontSize: 13,

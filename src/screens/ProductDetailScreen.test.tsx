@@ -85,7 +85,6 @@ describe('ProductDetailScreen', () => {
   it.each([
     ['no size data', found([])],
     ['a product that is not in the catalog', { data: null, error: null }],
-    ['a failed request', { data: null, error: { message: 'offline' } }],
   ])('names the store for %s, without saying a size is not available', async (_case, result) => {
     jest.spyOn(console, 'warn').mockImplementation(() => {});
     mockRead.mockResolvedValue(result);
@@ -95,12 +94,26 @@ describe('ProductDetailScreen', () => {
     expect(screen.queryByText(/sold out|unavailable|not available/i)).toBeNull();
   });
 
+  it('says the sizes could not load, and reads them again on Retry', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    mockRead.mockResolvedValueOnce({ data: null, error: { message: 'offline' } });
+    mockRead.mockResolvedValue(found([size('S', 'S', true)]));
+    await renderScreen();
+    expect(await screen.findByText('Could not load sizes.')).toBeTruthy();
+    expect(screen.queryByText(/See sizes at/)).toBeNull();
+    expect(screen.getByText('Shop now')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Retry loading sizes'));
+    expect(await screen.findByLabelText('Size S')).toBeTruthy();
+    expect(screen.queryByText('Could not load sizes.')).toBeNull();
+    expect(mockRead).toHaveBeenCalledTimes(2);
+  });
+
   it('survives a request that throws', async () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     mockRead.mockRejectedValue(new Error('network'));
     await renderScreen();
     await waitFor(() => expect(warn).toHaveBeenCalledWith('Could not read the sizes:', 'network'));
-    expect(screen.getByText('See sizes at Store1')).toBeTruthy();
+    expect(screen.getByText('Could not load sizes.')).toBeTruthy();
   });
 
   it('shows the page while the sizes load', async () => {

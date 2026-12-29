@@ -13,11 +13,14 @@ jest.mock('../hooks/useShoppingProfile', () => ({ useShoppingProfile: () => ({ s
 jest.mock('../hooks/useStores', () => ({
   useStores: () => ({ stores: ['Nike', 'Zara'], loading: false, error: null, refetch: jest.fn() }),
 }));
-jest.mock('../hooks/useOnboardingFacets', () => ({
-  useOnboardingFacets: () => ({
-    categories: [{ value: 'tops', count: 3 }, { value: 'shoes', count: 4 }],
-  }),
-}));
+const loadedFacets = {
+  categories: [{ value: 'tops', count: 3 }, { value: 'shoes', count: 4 }],
+  loading: false,
+  failed: false,
+  retry: jest.fn(),
+};
+const mockFacets = jest.fn(() => loadedFacets);
+jest.mock('../hooks/useOnboardingFacets', () => ({ useOnboardingFacets: () => mockFacets() }));
 
 const press = (label: string) => fireEvent.press(screen.getByLabelText(label));
 const mount = async () => {
@@ -30,6 +33,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   mockSave.mockReset();
   mockSave.mockResolvedValue({ error: null });
+  mockFacets.mockReturnValue(loadedFacets);
 });
 
 describe('OnboardingNavigator', () => {
@@ -196,5 +200,40 @@ describe('OnboardingNavigator', () => {
     expect(mockSave.mock.calls[1][0].sizePreferences).toEqual({ mens: { tops: ['letter:M'] } });
     await waitFor(() => expect(screen.queryByText(/Could not save your choices/)).toBeNull());
     expect(screen.getByLabelText('Nike').props.accessibilityState.checked).toBe(true);
+  });
+
+  const toPreferences = async () => {
+    await mount();
+    await press('Continue');
+    await press('Nike');
+    await press('Continue');
+  };
+
+  it('says the categories could not load, offers Retry, and still lets the user continue', async () => {
+    const retry = jest.fn();
+    mockFacets.mockReturnValue({ categories: [], loading: false, failed: true, retry });
+    await toPreferences();
+    expect(screen.getByText('Could not load categories.')).toBeTruthy();
+    await press('Retry');
+    expect(retry).toHaveBeenCalledTimes(1);
+    await press('Continue');
+    expect(screen.getByText('You are all set')).toBeTruthy();
+  });
+
+  it('shows that the categories are loading', async () => {
+    mockFacets.mockReturnValue({ ...loadedFacets, categories: [], loading: true });
+    await toPreferences();
+    expect(screen.getByText('Categories')).toBeTruthy();
+    expect(screen.getByLabelText('Loading categories')).toBeTruthy();
+    expect(screen.queryByText('Could not load categories.')).toBeNull();
+    expect(screen.getByLabelText('Continue').props.accessibilityState.disabled).toBe(false);
+  });
+
+  it('leaves the category part out when there are no categories', async () => {
+    mockFacets.mockReturnValue({ ...loadedFacets, categories: [] });
+    await toPreferences();
+    expect(screen.getByText('Price range')).toBeTruthy();
+    expect(screen.queryByText('Categories')).toBeNull();
+    expect(screen.queryByLabelText('Loading categories')).toBeNull();
   });
 });

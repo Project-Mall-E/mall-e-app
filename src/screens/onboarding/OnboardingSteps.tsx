@@ -6,6 +6,7 @@ import { Text } from '../../components/AppText';
 import SearchBar from '../../components/SearchBar';
 import EmptyState from '../../components/EmptyState';
 import SizeFields from '../../components/SizeFields';
+import { ErrorBox } from '../../components/Form';
 import { useTheme } from '../../context/ThemeContext';
 import { groupStoresByLetter, storeMatchesQuery } from '../../utils/groupStoresByLetter';
 import { formatFacetValue, PRICE_BANDS, type FacetOption } from '../../utils/searchFilters';
@@ -198,37 +199,47 @@ export function StoresStep({
 
 export function PreferencesStep({
   categories,
+  categoriesLoading,
+  categoriesFailed,
+  onRetryCategories,
   pickedCategories,
   onToggleCategory,
   priceIndex,
   onPrice,
 }: {
   categories: FacetOption[];
+  categoriesLoading: boolean;
+  categoriesFailed: boolean;
+  onRetryCategories: () => void;
   pickedCategories: string[];
   onToggleCategory: (value: string) => void;
   priceIndex: number | null;
   onPrice: (index: number | null) => void;
 }) {
-  const { s } = useStyles();
+  const { colors, s } = useStyles();
   return (
     <ScrollView style={s.grow} contentContainerStyle={s.body}>
       <Text style={s.title}>Anything else?</Text>
       <Text style={s.hint}>This step is optional.</Text>
-      {categories.length > 0 ? (
-        <>
-          <Text style={s.group}>Categories</Text>
-          <View style={s.wrapRow}>
-            {categories.map((c) => (
-              <Option
-                key={c.value}
-                multi
-                label={formatFacetValue(c.value)}
-                selected={pickedCategories.includes(c.value)}
-                onPress={() => onToggleCategory(c.value)}
-              />
-            ))}
-          </View>
-        </>
+      {categoriesLoading || categoriesFailed || categories.length > 0 ? (
+        <Text style={s.group}>Categories</Text>
+      ) : null}
+      {categoriesLoading ? (
+        <ActivityIndicator style={s.loading} color={colors.primary} accessibilityLabel="Loading categories" />
+      ) : categoriesFailed ? (
+        <ErrorBox message="Could not load categories." onRetry={onRetryCategories} />
+      ) : categories.length > 0 ? (
+        <View style={s.wrapRow}>
+          {categories.map((c) => (
+            <Option
+              key={c.value}
+              multi
+              label={formatFacetValue(c.value)}
+              selected={pickedCategories.includes(c.value)}
+              onPress={() => onToggleCategory(c.value)}
+            />
+          ))}
+        </View>
       ) : null}
       <Text style={s.group}>Price range</Text>
       <View style={s.wrapRow}>
@@ -262,6 +273,7 @@ function makeStyles(colors: Colors) {
     group: { color: colors.text, fontSize: 16, fontWeight: '600', marginTop: 16 },
     options: { gap: 12, marginTop: 16 },
     sizes: { marginTop: 8 },
+    loading: { alignSelf: 'flex-start', marginTop: 8 },
     wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 8 },
     option: {
       minHeight: 52,
