@@ -11,11 +11,16 @@ import React, {
 } from 'react';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Product, List, UserData } from '../types';
+import { Product, List } from '../types';
 import { seenStoresKey } from '../lib/seenStoresKey';
 import { sizePromptKey } from '../lib/sizePromptKey';
 import { reportError } from '../lib/errorReporting';
-import { keepUnreadableCopy, parseSavedItems, removeUnreadableCopies } from '../lib/savedItems';
+import {
+  createPhoneSavedItemsStore,
+  emptySavedData,
+  SavedData,
+  SavedItemsStore,
+} from '../lib/savedItems';
 
 export type AccountDataStatus = 'loading' | 'ready' | 'error';
 
@@ -90,96 +95,30 @@ const UserContext = createContext<UserContextType | undefined>(undefined);
 const UserStoreContext = createContext<ReturnType<typeof createUserStore> | undefined>(undefined);
 const UserActionsContext = createContext<UserActions | undefined>(undefined);
 
-/** How long quick changes are collected before they are written to the phone. */
-export const SAVE_DELAY_MS = 500;
+export { SAVE_DELAY_MS } from '../lib/savedItems';
 
-/** Older versions saved everything under this one key, shared by every account on the phone. */
-const SHARED_STORAGE_KEY = '@mall_e_user_data';
-const storageKey = (userId: string) => `${SHARED_STORAGE_KEY}:${userId}`;
-/** The one account that may take over the shared data. */
-const SHARED_OWNER_KEY = `${SHARED_STORAGE_KEY}_owner`;
-
-/** True when the shared data is unclaimed or already belongs to this account. */
-async function mayClaimSharedData(userId: string) {
-  const owner = await AsyncStorage.getItem(SHARED_OWNER_KEY);
-  return owner === null || owner === userId;
-}
-
-async function removeSharedData(userId: string) {
-  if (!(await mayClaimSharedData(userId))) return;
-  // Claim first, so no other account can copy the data if removing it fails.
-  await AsyncStorage.setItem(SHARED_OWNER_KEY, userId);
-  await AsyncStorage.removeItem(SHARED_STORAGE_KEY);
-}
-
-interface AccountData {
+interface AccountData extends SavedData {
   /** The account this data belongs to. `null` while no account's data is loaded. */
   owner: string | null;
-  subscribedStores: string[];
-  favorites: Product[];
-  lists: List[];
   followingIds: Set<string>;
 }
 
 const emptyData = (): AccountData => ({
+  ...emptySavedData(),
   owner: null,
-  subscribedStores: ['AmericanEagle'],
-  favorites: [],
-  lists: [],
   followingIds: new Set(),
 });
-
-/**
- * Reads the account's saved data. The first account to sign in takes over the shared data.
- * Text that cannot be read is copied aside first; if that fails the load fails, so the next
- * save cannot replace the only copy.
- */
-async function readAccountData(
-  userId: string,
-  isCurrent: () => boolean
-): Promise<{ saved: Partial<AccountData>; damaged: boolean }> {
-  let raw = await AsyncStorage.getItem(storageKey(userId));
-  if (raw === null && (await mayClaimSharedData(userId))) {
-    raw = await AsyncStorage.getItem(SHARED_STORAGE_KEY);
-    // A load dropped by a reset or an account change must not write anything.
-    if (raw !== null && isCurrent()) {
-      // One write claims and copies the data, so no reset can land between the two, and no
-      // other account can copy the data if removing the shared key fails.
-      await AsyncStorage.multiSet([
-        [SHARED_OWNER_KEY, userId],
-        [storageKey(userId), raw],
-      ]);
-      await AsyncStorage.removeItem(SHARED_STORAGE_KEY).catch((error) => {
-        reportError('Error removing shared user data', error);
-      });
-    }
-  }
-  if (raw === null) return { saved: {}, damaged: false };
-
-  const { items, damaged } = parseSavedItems(raw);
-  if (damaged) {
-    reportError('Unreadable saved items', new Error('The saved items are damaged'));
-    await keepUnreadableCopy(storageKey(userId), raw, isCurrent);
-  }
-  const favorites = items.favorites ?? [];
-  return {
-    saved: {
-      subscribedStores: items.subscribedStores ?? ['AmericanEagle'],
-      // Older versions saved favorites oldest first.
-      favorites: items.favoritesNewestFirst ? favorites : [...favorites].reverse(),
-      lists: items.lists ?? [],
-    },
-    damaged,
-  };
-}
 
 interface UserProviderProps {
   /** The signed-in account, or `null` when signed out. */
   userId: string | null;
+  /** Where the saved items are kept: the phone, unless given. Read when the provider mounts. */
+  savedItemsStore?: SavedItemsStore;
   children: ReactNode;
 }
 
-export const UserProvider = ({ userId, children }: UserProviderProps) => {
+export const UserProvider = ({ userId, savedItemsStore, children }: UserProviderProps) => {
+  const [savedItems] = useState(() => savedItemsStore ?? createPhoneSavedItemsStore());
   const [data, setData] = useState<AccountData>(emptyData);
   const currentUserId: string | null = null;
   // Counts loads, so a slow read for an earlier account (or before a reset) is dropped.
@@ -188,11 +127,6 @@ export const UserProvider = ({ userId, children }: UserProviderProps) => {
   const [attempt, setAttempt] = useState(0);
   const [damagedFor, setDamagedFor] = useState<string | null>(null);
   const [failedSaves, setFailedSaves] = useState(0);
-  // The change that is not yet written to the phone.
-  const unsaved = useRef<AccountData | null>(null);
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const writeNextAtOnce = useRef(false);
-
   // Another account's data is never shown, not even while the new account's data loads.
   const loaded = userId !== null && data.owner === userId;
   const accountDataStatus: AccountDataStatus =
@@ -225,65 +159,28 @@ export const UserProvider = ({ userId, children }: UserProviderProps) => {
     store.notify();
   }, [store, values]);
 
-  /** Writes the unsaved change now, if there is one. */
-  const [flushSave] = useState(() => () => {
-    if (saveTimer.current !== null) clearTimeout(saveTimer.current);
-    saveTimer.current = null;
-    const pending = unsaved.current;
-    unsaved.current = null;
-    if (pending === null || pending.owner === null) return;
-    const userData: UserData = {
-      subscribedStores: pending.subscribedStores,
-      favorites: pending.favorites,
-      lists: pending.lists,
-      favoritesNewestFirst: true,
-    };
-    AsyncStorage.setItem(storageKey(pending.owner), JSON.stringify(userData)).catch((error) => {
-      reportError('Error saving user data', error);
-      // The next change writes everything again.
-      setFailedSaves((n) => n + 1);
-    });
-  });
-
-  // This effect is above the load effect, so a change made just before an account change is
-  // pending when the load effect writes it.
-  useEffect(() => {
-    if (data.owner === null) return;
-    unsaved.current = data;
-    if (saveTimer.current !== null) clearTimeout(saveTimer.current);
-    // In the background the app can be closed at any time, so do not wait there.
-    if (writeNextAtOnce.current || AppState.currentState === 'background') {
-      writeNextAtOnce.current = false;
-      flushSave();
-    } else {
-      saveTimer.current = setTimeout(flushSave, SAVE_DELAY_MS);
-    }
-  }, [data, flushSave]);
+  useEffect(() => savedItems.onSaveFailed(() => setFailedSaves((n) => n + 1)), [savedItems]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') flushSave();
+      if (state !== 'active') savedItems.flush();
     });
-    return () => {
-      subscription.remove();
-      flushSave();
-    };
-  }, [flushSave]);
+    return () => subscription.remove();
+  }, [savedItems]);
 
   useEffect(() => {
-    // The earlier account's last change is written before anything is read.
-    flushSave();
     const seq = ++loadSeq.current;
     setFailedFor(null);
     setDamagedFor(null);
     // Unload first, so an account that comes back is not edited before this read ends.
     setData(emptyData());
     if (userId === null) return;
-    readAccountData(userId, () => seq === loadSeq.current)
-      .then(({ saved, damaged }) => {
-        if (seq !== loadSeq.current) return;
-        setDamagedFor(damaged ? userId : null);
-        setData({ ...emptyData(), ...saved, owner: userId });
+    savedItems
+      .load(userId)
+      .then((result) => {
+        if (result === null || seq !== loadSeq.current) return;
+        setDamagedFor(result.damaged ? userId : null);
+        setData({ ...emptyData(), ...result.items, owner: userId });
       })
       .catch((error) => {
         reportError('Error loading user data', error);
@@ -292,7 +189,9 @@ export const UserProvider = ({ userId, children }: UserProviderProps) => {
         setData(emptyData());
         setFailedFor(userId);
       });
-  }, [userId, attempt, flushSave]);
+    // Saves the account's last change when the account changes or the provider is removed.
+    return () => savedItems.close();
+  }, [userId, attempt, savedItems]);
 
   const actions = useMemo<UserActions>(() => {
     /** Changes the signed-in account's data. Does nothing while that data is not loaded. */
@@ -301,12 +200,10 @@ export const UserProvider = ({ userId, children }: UserProviderProps) => {
         userId !== null && prev.owner === userId ? { ...prev, ...change(prev) } : prev
       );
     };
-    const setSubscribedStores = (change: (prev: string[]) => string[]) =>
-      update((d) => ({ subscribedStores: change(d.subscribedStores) }));
-    const setFavorites = (change: (prev: Product[]) => Product[]) =>
-      update((d) => ({ favorites: change(d.favorites) }));
-    const setLists = (change: (prev: List[]) => List[]) =>
-      update((d) => ({ lists: change(d.lists) }));
+    /** Shows what an action of the store left. */
+    const show = (items: SavedData | null) => {
+      if (items !== null) update(() => items);
+    };
     const setFollowingIds = (change: (prev: Set<string>) => Set<string>) =>
       update((d) => ({ followingIds: change(d.followingIds) }));
 
@@ -324,31 +221,29 @@ export const UserProvider = ({ userId, children }: UserProviderProps) => {
         AsyncStorage.removeItem(sizePromptKey(userId)).catch((error) => {
           reportError('Error removing the size message flag', error);
         });
-        removeSharedData(userId).catch((error) => {
-          reportError('Error removing shared user data', error);
-        });
-        removeUnreadableCopies(storageKey(userId)).catch((error) => {
-          reportError('Error removing copies of unreadable items', error);
-        });
         setDamagedFor(null);
-        // The account stays loaded: the save effect replaces its saved data with the defaults
-        // at once, and later changes are saved too.
-        writeNextAtOnce.current = true;
-        setData({ ...emptyData(), owner: userId });
+        // The account stays loaded with the defaults, and later changes are saved too.
+        setData({ ...emptyData(), ...savedItems.clear(userId), owner: userId });
       },
       toggleStoreSubscription: (storeName) => {
-        setSubscribedStores((prev) =>
-          prev.includes(storeName) ? prev.filter((s) => s !== storeName) : [...prev, storeName]
+        if (userId === null) return;
+        const followed = savedItems.items(userId)?.subscribedStores.includes(storeName);
+        show(
+          followed
+            ? savedItems.unfollowStore(userId, storeName)
+            : savedItems.followStore(userId, storeName)
         );
       },
       toggleFavorite: (product) => {
-        setFavorites((prev) => {
-          const exists = prev.some((p) => p.item_link === product.item_link);
-          if (exists) {
-            return prev.filter((p) => p.item_link !== product.item_link);
-          }
-          return [product, ...prev];
-        });
+        if (userId === null) return;
+        const saved = savedItems
+          .items(userId)
+          ?.favorites.some((p) => p.item_link === product.item_link);
+        show(
+          saved
+            ? savedItems.removeFavorite(userId, product)
+            : savedItems.addFavorite(userId, product)
+        );
       },
       followUser: (followedId) => {
         setFollowingIds((prev) => new Set(prev).add(followedId));
@@ -367,40 +262,20 @@ export const UserProvider = ({ userId, children }: UserProviderProps) => {
           products: [],
           createdAt: new Date().toISOString(),
         };
-        setLists((prev) => [...prev, newList]);
+        if (userId !== null) show(savedItems.createList(userId, newList));
         return newList.id;
       },
       deleteList: (listId) => {
-        setLists((prev) => prev.filter((list) => list.id !== listId));
+        if (userId !== null) show(savedItems.deleteList(userId, listId));
       },
       addToList: (listId, product) => {
-        setLists((prev) =>
-          prev.map((list) => {
-            if (list.id === listId) {
-              const exists = list.products.some((p) => p.item_link === product.item_link);
-              if (!exists) {
-                return { ...list, products: [...list.products, product] };
-              }
-            }
-            return list;
-          })
-        );
+        if (userId !== null) show(savedItems.addToList(userId, listId, product));
       },
       removeFromList: (listId, product) => {
-        setLists((prev) =>
-          prev.map((list) => {
-            if (list.id === listId) {
-              return {
-                ...list,
-                products: list.products.filter((p) => p.item_link !== product.item_link),
-              };
-            }
-            return list;
-          })
-        );
+        if (userId !== null) show(savedItems.removeFromList(userId, listId, product));
       },
     };
-  }, [userId]);
+  }, [userId, savedItems]);
 
   const context = useMemo<UserContextType>(
     () => ({
