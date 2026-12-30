@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Dialog } from './Dialog';
 import { ErrorBox, PrimaryButton, SecondaryButton, TextField } from './Form';
 import { useAuth } from '../context/AuthContext';
-import { supabase } from '../lib/supabase';
+import { profileFailureText, profileStore } from '../lib/profileStore';
 import { usernameError } from '../lib/username';
 
 export const MAX_NAME_LENGTH = 100;
@@ -75,33 +75,15 @@ export default function EditProfileFieldModal({ visible, field, onClose }: Props
         ? { username: username.trim() || null }
         : { first_name: firstName.trim() || null, last_name: lastName.trim() || null };
     setSaving(true);
-    const { data, error: err } = await supabase
-      .from('profiles')
-      .update({ ...values, updated_at: new Date().toISOString() })
-      .eq('id', user.id)
-      .select('id');
-    if (!err && (!data || data.length === 0)) {
+    const failure = await profileStore.save(user.id, values);
+    if (failure) {
       setSaving(false);
-      setError('Could not find your profile to update. Try again later.');
+      setError(profileFailureText(failure));
       return;
     }
-    if (err) {
-      setSaving(false);
-      const dup =
-        err.code === '23505' ||
-        err.message?.toLowerCase().includes('duplicate') ||
-        err.message?.includes('profiles_username_unique');
-      setError(dup ? 'That username is already taken. Try another.' : err.message);
-      return;
-    }
-    try {
-      await refreshProfile();
-      onClose();
-    } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : 'Saved, but could not refresh your profile.');
-    } finally {
-      setSaving(false);
-    }
+    await refreshProfile(values);
+    setSaving(false);
+    onClose();
   };
 
   const saveOff = saving || !profile || !changed;

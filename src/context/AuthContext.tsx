@@ -9,6 +9,7 @@ import React, {
   ReactNode,
 } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
+import { reportError } from '../lib/errorReporting';
 import { supabase } from '../lib/supabase';
 import { AUTH_REDIRECT_URL, setSessionFromUrl, type LinkFailure, type LinkResult } from '../lib/authRedirect';
 import {
@@ -41,7 +42,11 @@ interface AuthContextType {
   signUp: (params: SignUpParams) => Promise<{ error: Error | null }>;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
-  refreshProfile: () => Promise<void>;
+  /**
+   * Fetches the profile again. `saved` holds columns that a write just changed: they show at once,
+   * and stay when the fetch fails. Never rejects, so a save that worked is not shown as failed.
+   */
+  refreshProfile: (saved?: Partial<Profile>) => Promise<void>;
   /** Emails a sign-in link. No error for an unknown address, so the app does not say who has an account. */
   sendMagicLink: (email: string) => Promise<{ error: Error | null }>;
   /**
@@ -197,13 +202,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     []
   );
 
-  const refreshProfile = useCallback(async () => {
+  const refreshProfile = useCallback(async (saved?: Partial<Profile>) => {
     const userId = user?.id;
     if (!userId) return;
+    if (saved && activeUserId.current === userId) {
+      setProfile((current) => (current ? { ...current, ...saved } : current));
+    }
     // Share the load counter, so an older in-flight load cannot overwrite this result, and this one
     // cannot overwrite a sign-out or another user's sign-in.
     ++loadSeq.current; // older in-flight loads must not overwrite this fresh result
-    const p = await fetchProfile(userId);
+    let p: Profile | null;
+    try {
+      p = await fetchProfile(userId);
+    } catch (error) {
+      reportError('Error reloading the profile', error);
+      return;
+    }
     // A newer quiet load for the same user must not discard this one: the caller needs the profile
     // published (a save reload failing silently would leave onboarding on screen).
     if (activeUserId.current !== userId) return;

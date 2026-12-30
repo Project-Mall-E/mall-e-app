@@ -136,6 +136,22 @@ describe('profile load', () => {
   });
 });
 
+describe('reload after a save', () => {
+  it('shows the saved values and does not reject when the reload fails', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    const { result } = await startSignedIn();
+    let done: Promise<void> | undefined;
+    await act(async () => {
+      done = result.current.refreshProfile({ username: 'saved-name' });
+    });
+    expect(result.current.profile?.username).toBe('saved-name');
+    await requests[1].answer({ data: null, error: { code: '', message: 'Network request failed' } });
+    await expect(done).resolves.toBeUndefined();
+    expect(result.current.profile?.username).toBe('saved-name');
+    jest.restoreAllMocks();
+  });
+});
+
 describe('sign-in links', () => {
   const otp = () => supabase.auth.signInWithOtp as jest.Mock;
   const exchange = () => supabase.auth.exchangeCodeForSession as jest.Mock;

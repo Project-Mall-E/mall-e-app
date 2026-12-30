@@ -488,6 +488,33 @@ describe('SettingsScreen', () => {
       expect(mockRefresh).not.toHaveBeenCalled();
     });
 
+    it.each([
+      ['no connection', { error: { code: '', message: 'TypeError: Network request failed' } }, 'Could not save. Check your connection and try again.'],
+      ['no changed row', { data: [] }, 'Could not find your profile to update. Try again later.'],
+      ['another refusal', { error: { code: '23514', message: 'violates check constraint' } }, 'Could not save. Try again later.'],
+    ])('says what went wrong for %s', async (_name, result, text) => {
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+      mockUpdate({ data: null, ...result });
+      await renderScreen();
+      await fireEvent.press(screen.getByLabelText('Username, sam_shops'));
+      await fireEvent.changeText(screen.getByLabelText('Username'), 'sam_new');
+      await fireEvent.press(screen.getByLabelText('Save'));
+      expect(await screen.findByText(text)).toBeTruthy();
+      expect(screen.queryByText(/violates|TypeError/)).toBeNull();
+      expect(mockRefresh).not.toHaveBeenCalled();
+      jest.restoreAllMocks();
+    });
+
+    it('closes the dialog after a good save and passes on what was saved', async () => {
+      mockUpdate({});
+      await renderScreen();
+      await fireEvent.press(screen.getByLabelText('Username, sam_shops'));
+      await fireEvent.changeText(screen.getByLabelText('Username'), 'sam_new');
+      await fireEvent.press(screen.getByLabelText('Save'));
+      await waitFor(() => expect(screen.queryByLabelText('Username')).toBeNull());
+      expect(mockRefresh).toHaveBeenCalledWith({ username: 'sam_new' });
+    });
+
     it('rejects a username with a hidden character', async () => {
       const update = mockUpdate({});
       await renderScreen();
