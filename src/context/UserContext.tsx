@@ -15,6 +15,7 @@ import { Product, List, UserData } from '../types';
 import { seenStoresKey } from '../lib/seenStoresKey';
 import { sizePromptKey } from '../lib/sizePromptKey';
 import { reportError } from '../lib/errorReporting';
+import { keepUnreadableCopy, parseSavedItems, removeUnreadableCopies } from '../lib/savedItems';
 
 export type AccountDataStatus = 'loading' | 'ready' | 'error';
 
@@ -30,6 +31,10 @@ interface UserValues {
   favoriteLinks: Set<string>;
   lists: List[];
   followingIds: Set<string>;
+  /** True when some of the account's saved items could not be read at this load. */
+  savedItemsDamaged: boolean;
+  /** Counts writes of the saved items that failed. */
+  failedSaves: number;
 }
 
 /** The functions keep their identity until the account changes, so a tap redraws no one through them. */
@@ -50,7 +55,12 @@ interface UserActions {
 }
 
 interface UserContextType
-  extends Omit<UserValues, 'accountId' | 'favoriteLinks' | 'followingIds'>, UserActions {
+  extends
+    Omit<
+      UserValues,
+      'accountId' | 'favoriteLinks' | 'followingIds' | 'savedItemsDamaged' | 'failedSaves'
+    >,
+    UserActions {
   currentUserId: string | null;
   isFavorite: (product: Product) => boolean;
   isFollowing: (userId: string) => boolean;
@@ -119,11 +129,15 @@ const emptyData = (): AccountData => ({
   followingIds: new Set(),
 });
 
-/** Reads the account's saved data. The first account to sign in takes over the shared data. */
+/**
+ * Reads the account's saved data. The first account to sign in takes over the shared data.
+ * Text that cannot be read is copied aside first; if that fails the load fails, so the next
+ * save cannot replace the only copy.
+ */
 async function readAccountData(
   userId: string,
   isCurrent: () => boolean
-): Promise<Partial<AccountData>> {
+): Promise<{ saved: Partial<AccountData>; damaged: boolean }> {
   let raw = await AsyncStorage.getItem(storageKey(userId));
   if (raw === null && (await mayClaimSharedData(userId))) {
     raw = await AsyncStorage.getItem(SHARED_STORAGE_KEY);
@@ -140,21 +154,23 @@ async function readAccountData(
       });
     }
   }
-  if (raw === null) return {};
+  if (raw === null) return { saved: {}, damaged: false };
 
-  try {
-    const saved: UserData = JSON.parse(raw);
-    const favorites = saved.favorites || [];
-    return {
-      subscribedStores: saved.subscribedStores || ['AmericanEagle'],
-      // Older versions saved favorites oldest first.
-      favorites: saved.favoritesNewestFirst ? favorites : [...favorites].reverse(),
-      lists: saved.lists || [],
-    };
-  } catch (error) {
-    reportError('Error parsing user data', error);
-    return {};
+  const { items, damaged } = parseSavedItems(raw);
+  if (damaged) {
+    reportError('Unreadable saved items', new Error('The saved items are damaged'));
+    await keepUnreadableCopy(storageKey(userId), raw, isCurrent);
   }
+  const favorites = items.favorites ?? [];
+  return {
+    saved: {
+      subscribedStores: items.subscribedStores ?? ['AmericanEagle'],
+      // Older versions saved favorites oldest first.
+      favorites: items.favoritesNewestFirst ? favorites : [...favorites].reverse(),
+      lists: items.lists ?? [],
+    },
+    damaged,
+  };
 }
 
 interface UserProviderProps {
@@ -170,6 +186,8 @@ export const UserProvider = ({ userId, children }: UserProviderProps) => {
   const loadSeq = useRef(0);
   const [failedFor, setFailedFor] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [damagedFor, setDamagedFor] = useState<string | null>(null);
+  const [failedSaves, setFailedSaves] = useState(0);
   // The change that is not yet written to the phone.
   const unsaved = useRef<AccountData | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -184,6 +202,7 @@ export const UserProvider = ({ userId, children }: UserProviderProps) => {
     () => new Set(shown.favorites.map((p) => p.item_link)),
     [shown.favorites]
   );
+  const savedItemsDamaged = loaded && damagedFor === userId;
   const values = useMemo<UserValues>(
     () => ({
       accountId: userId,
@@ -193,8 +212,10 @@ export const UserProvider = ({ userId, children }: UserProviderProps) => {
       favoriteLinks,
       lists: shown.lists,
       followingIds: shown.followingIds,
+      savedItemsDamaged,
+      failedSaves,
     }),
-    [userId, accountDataStatus, shown, favoriteLinks]
+    [userId, accountDataStatus, shown, favoriteLinks, savedItemsDamaged, failedSaves]
   );
 
   // Set while drawing, so a component that mounts in the same pass reads the new values.
@@ -219,6 +240,8 @@ export const UserProvider = ({ userId, children }: UserProviderProps) => {
     };
     AsyncStorage.setItem(storageKey(pending.owner), JSON.stringify(userData)).catch((error) => {
       reportError('Error saving user data', error);
+      // The next change writes everything again.
+      setFailedSaves((n) => n + 1);
     });
   });
 
@@ -252,12 +275,14 @@ export const UserProvider = ({ userId, children }: UserProviderProps) => {
     flushSave();
     const seq = ++loadSeq.current;
     setFailedFor(null);
+    setDamagedFor(null);
     // Unload first, so an account that comes back is not edited before this read ends.
     setData(emptyData());
     if (userId === null) return;
     readAccountData(userId, () => seq === loadSeq.current)
-      .then((saved) => {
+      .then(({ saved, damaged }) => {
         if (seq !== loadSeq.current) return;
+        setDamagedFor(damaged ? userId : null);
         setData({ ...emptyData(), ...saved, owner: userId });
       })
       .catch((error) => {
@@ -302,6 +327,10 @@ export const UserProvider = ({ userId, children }: UserProviderProps) => {
         removeSharedData(userId).catch((error) => {
           reportError('Error removing shared user data', error);
         });
+        removeUnreadableCopies(storageKey(userId)).catch((error) => {
+          reportError('Error removing copies of unreadable items', error);
+        });
+        setDamagedFor(null);
         // The account stays loaded: the save effect replaces its saved data with the defaults
         // at once, and later changes are saved too.
         writeNextAtOnce.current = true;

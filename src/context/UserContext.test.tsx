@@ -389,3 +389,91 @@ describe('UserContext delayed save', () => {
     expect(result.current.toggleFavorite).not.toBe(toggleFavorite);
   });
 });
+
+describe('UserContext with damaged saved items', () => {
+  const copyKey = `${KEY}:unreadable`;
+  const broken = '{"favorites":[';
+
+  beforeEach(() => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('copies broken text aside before it writes over it', async () => {
+    await AsyncStorage.setItem(KEY, broken);
+    const { result } = await setup();
+    await waitForSave();
+    expect(result.current.accountDataStatus).toBe('ready');
+    expect(result.current.favorites).toEqual([]);
+    expect(await AsyncStorage.getItem(copyKey)).toBe(broken);
+  });
+
+  it('loads the good products and lists beside damaged ones', async () => {
+    const raw = JSON.stringify({
+      subscribedStores: ['Nike', 7],
+      favorites: [makeProduct(1), { item_link: 'no-name' }, null, makeProduct(2)],
+      lists: [
+        { id: 'l1', name: 'Good', createdAt: '2026-01-01', products: [makeProduct(3), 'x'] },
+        { id: 'l2', name: 'No products', createdAt: '2026-01-02' },
+        { name: 'No id', products: [] },
+      ],
+      favoritesNewestFirst: true,
+    });
+    await AsyncStorage.setItem(KEY, raw);
+    const { result } = await setup();
+
+    expect(result.current.subscribedStores).toEqual(['Nike']);
+    expect(result.current.favorites).toEqual([makeProduct(1), makeProduct(2)]);
+    expect(result.current.lists.map((l) => [l.id, l.products])).toEqual([
+      ['l1', [makeProduct(3)]],
+      ['l2', []],
+    ]);
+    expect(await AsyncStorage.getItem(copyKey)).toBe(raw);
+  });
+
+  it.each(['null', '[]', '"text"', '{"favorites":{}}'])('keeps a copy of %s', async (raw) => {
+    await AsyncStorage.setItem(KEY, raw);
+    await setup();
+    expect(await AsyncStorage.getItem(copyKey)).toBe(raw);
+  });
+
+  it('never replaces an older copy, and does not copy the same text twice', async () => {
+    await AsyncStorage.setItem(copyKey, 'older');
+    await AsyncStorage.setItem(KEY, broken);
+    const first = await setup();
+    await first.unmount();
+    await AsyncStorage.setItem(KEY, broken);
+    await setup();
+
+    expect(await AsyncStorage.getItem(copyKey)).toBe('older');
+    expect(await AsyncStorage.getItem(`${copyKey}:2`)).toBe(broken);
+    expect(await AsyncStorage.getItem(`${copyKey}:3`)).toBeNull();
+  });
+
+  it('writes nothing when the copy fails', async () => {
+    await AsyncStorage.setItem(KEY, broken);
+    (AsyncStorage.setItem as jest.Mock).mockRejectedValueOnce(new Error('disk full'));
+    const { result } = await setup();
+    await act(() => result.current.toggleFavorite(makeProduct(1)));
+    await waitForSave();
+
+    expect(result.current.accountDataStatus).toBe('error');
+    expect(await AsyncStorage.getItem(KEY)).toBe(broken);
+    expect(await AsyncStorage.getItem(copyKey)).toBeNull();
+  });
+
+  it('deletes the copies with the account, and only that account\'s', async () => {
+    const other = `${keyFor('other')}:unreadable`;
+    await AsyncStorage.setItem(other, 'theirs');
+    await AsyncStorage.setItem(`${copyKey}:2`, 'mine');
+    await AsyncStorage.setItem(KEY, broken);
+    const { result } = await setup();
+
+    await act(() => result.current.resetUserData());
+    await act(async () => {});
+
+    expect(await AsyncStorage.getItem(copyKey)).toBeNull();
+    expect(await AsyncStorage.getItem(`${copyKey}:2`)).toBeNull();
+    expect(await AsyncStorage.getItem(other)).toBe('theirs');
+  });
+});

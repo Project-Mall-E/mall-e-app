@@ -16,6 +16,7 @@ import RootNavigator from './src/navigation/RootNavigator';
 import { isAuthDeepLink } from './src/lib/authRedirect';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { ThemedToast } from './src/components/ThemedToast';
+import { SavedItemsNotices } from './src/components/SavedItemsNotices';
 import { FontGate } from './src/components/FontGate';
 import { navigationFonts } from './src/theme/typography';
 
@@ -66,6 +67,7 @@ function ThemedNavigation() {
       <RootNavigator />
       <StatusBar style="auto" />
       <ThemedToast />
+      <SavedItemsNotices />
     </NavigationContainer>
   );
 }
