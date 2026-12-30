@@ -1,4 +1,4 @@
-/** The only file that reads and writes the saved favorites, lists and followed stores. */
+/** The saved items as the phone holds them, and what every store of the saved items must do. */
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { List, Product, UserData } from '../types';

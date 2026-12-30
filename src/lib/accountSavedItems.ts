@@ -55,6 +55,7 @@ interface Account {
   running: Promise<void> | null;
   wantsRead: boolean;
   toldNotSent: boolean;
+  toldNotRead: boolean;
   retry: ReturnType<typeof setTimeout> | null;
 }
 
@@ -440,6 +441,7 @@ export function createAccountSavedItemsStore(client: Client = supabase): SavedIt
       running: null,
       wantsRead: false,
       toldNotSent: false,
+      toldNotRead: false,
       retry: null,
     };
     view(next);
@@ -515,6 +517,7 @@ export function createAccountSavedItemsStore(client: Client = supabase): SavedIt
     }
     if (!read) return;
     const base = await readAccount(client, of.userId, of.shown);
+    of.toldNotRead = false;
     if (of.closed) return;
     const listIds = new Set(base.lists.map((l) => l.id));
     for (const change of [...of.saved.kept, ...of.saved.queue]) {
@@ -558,6 +561,9 @@ export function createAccountSavedItemsStore(client: Client = supabase): SavedIt
         of.toldNotSent = true;
         reportError('Error sending saved items', error);
         notSent.forEach((listener) => listener());
+      } else if (of.saved.queue.length === 0 && !of.toldNotRead) {
+        of.toldNotRead = true;
+        reportError('Error reading saved items', error);
       }
       if (of.retry !== null) clearTimeout(of.retry);
       of.retry = setTimeout(() => sync(of, true), RETRY_DELAY_MS);
