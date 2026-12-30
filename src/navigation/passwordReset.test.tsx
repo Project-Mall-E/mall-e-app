@@ -12,16 +12,22 @@ import { supabase } from '../lib/supabase';
 jest.mock('../lib/sessionStorage', () => {
   const items = new Map<string, string>();
   let latest: string | null = null;
+  // SecureStore refuses other names on a phone.
+  const check = (name: string) => {
+    if (!/^[\w.-]+$/.test(name)) throw new Error(`Invalid key: ${name}`);
+  };
   return {
     items,
     latestCodeVerifier: () => latest,
     sessionStorage: {
       getItem: async (name: string) => items.get(name) ?? null,
       setItem: async (name: string, value: string) => {
+        check(name);
         if (name.endsWith('-code-verifier')) latest = value;
         items.set(name, value);
       },
       removeItem: async (name: string) => {
+        check(name);
         items.delete(name);
       },
     },
@@ -276,6 +282,16 @@ describe('password reset', () => {
     await press('Send new reset link');
     await waitFor(() => screen.getByText('Check your email'));
     expect(auth.resetPasswordForEmail).toHaveBeenCalledTimes(2);
+  });
+
+  it('says the email was sent when the phone cannot save its own notes', async () => {
+    await startApp();
+    await waitFor(() => screen.getByText('Forgot password?'));
+    jest.spyOn(sessionStorage, 'removeItem').mockImplementation(async (name) => {
+      if (name !== VERIFIER_KEY) throw new Error('storage');
+    });
+    await askForLink();
+    expect(screen.getByText('Check your email')).toBeTruthy();
   });
 
   it('offers a reset on a phone that did not ask for one', async () => {

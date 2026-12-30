@@ -10,8 +10,11 @@ import { reportError } from './errorReporting';
 const OPEN_KEY = '@mall_e_password_reset_open';
 /** Set while the last email this phone asked for was a password reset. */
 const ASKED_KEY = '@mall_e_password_reset_asked';
-/** The secret of a reset request that the server refused. It is encrypted like the session. */
-const SPARE_KEY = '@mall_e_password_reset_spare';
+/**
+ * The secret of a reset request that the server refused. It is encrypted like the session,
+ * so the name may hold only the characters SecureStore takes: letters, digits, `.`, `-`, `_`.
+ */
+const SPARE_KEY = 'mall-e-password-reset-spare';
 
 /** Where the client keeps the secret that the next link is checked against. */
 const verifierKey = () => `${supabase.auth['storageKey']}-code-verifier`;
@@ -32,14 +35,16 @@ export async function sendResetEmail(email: string): Promise<{ error: AuthError 
     sent = !error;
     return { error };
   } finally {
-    if (sent) {
-      await sessionStorage.removeItem(SPARE_KEY);
-    } else {
-      const refused = latestCodeVerifier();
-      if (before !== null) await sessionStorage.setItem(verifierKey(), before);
-      if (refused !== null && refused !== before) await sessionStorage.setItem(SPARE_KEY, refused);
-    }
+    // A storage failure here must not change the answer: the email was or was not sent.
+    await keepSecrets(sent, before).catch((error) => reportError('Error saving the password reset state', error));
   }
+}
+
+async function keepSecrets(sent: boolean, before: string | null): Promise<void> {
+  if (sent) return forgetSpareVerifier();
+  const refused = latestCodeVerifier();
+  if (before !== null) await sessionStorage.setItem(verifierKey(), before);
+  if (refused !== null && refused !== before) await sessionStorage.setItem(SPARE_KEY, refused);
 }
 
 /** Puts the spare secret in the client's place. False when there is none. */
