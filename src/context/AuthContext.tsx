@@ -134,6 +134,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // The account with an open password reset. `undefined` until the phone's storage is read.
   const [openReset, setOpenReset] = useState<string | null | undefined>(undefined);
   const [resetAsked, setResetAsked] = useState(false);
+  // Set once the app has a newer answer than the one the phone stored.
+  const resetAskedChanged = useRef(false);
   // When each address last got a reset email.
   const resetSentAt = useRef(new Map<string, number>());
   const [profileStatus, setProfileStatus] = useState<ProfileStatus>('loading');
@@ -215,6 +217,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const markResetAsked = useCallback((asked: boolean) => {
+    resetAskedChanged.current = true;
     setResetAsked(asked);
     saveResetAsked(asked);
   }, []);
@@ -222,7 +225,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // A link opened during this read is newer than what was stored.
     readOpenReset().then((stored) => setOpenReset((current) => (current === undefined ? stored : current)));
-    readResetAsked().then((stored) => setResetAsked((current) => current || stored));
+    readResetAsked().then((stored) => {
+      if (!resetAskedChanged.current) setResetAsked(stored);
+    });
   }, []);
 
   useEffect(() => {
