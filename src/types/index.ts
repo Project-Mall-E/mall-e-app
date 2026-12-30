@@ -34,11 +34,6 @@ export interface List {
   is_public?: boolean;
 }
 
-export interface PublicList extends List {
-  user_id: string;
-  profile?: Profile;
-}
-
 export interface UserData {
   subscribedStores: string[];
   favorites: Product[];
@@ -62,8 +57,6 @@ export type Profile = Omit<TableRow<'profiles'>, 'size_preferences'> & {
 export type RootStackParamList = {
   MainTabs: { screen?: keyof BottomTabParamList; params?: BottomTabParamList['Search'] } | undefined;
   ProductDetail: { product: Product };
-  UserProfile: { userId: string };
-  ListDetail: { list: PublicList };
   Settings: undefined;
   Stores: undefined;
 };

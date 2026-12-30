@@ -14,11 +14,12 @@ jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
+let mockUsername: string | null = 'sam_shops';
 jest.mock('../context/AuthContext', () => ({
   ...jest.requireActual('../context/AuthContext'),
   useAuth: () => ({
     user: { id: 'u1', email: 'shopper@example.test' },
-    profile: { username: 'sam_shops', first_name: 'Sam', last_name: 'Lee', avatar_url: null },
+    profile: { username: mockUsername, first_name: 'Sam', last_name: 'Lee', avatar_url: null },
     refreshProfile: jest.fn(),
   }),
 }));
@@ -31,6 +32,19 @@ jest.mock('expo-image-picker', () => ({
 }));
 
 describe('ProfileScreen', () => {
+  afterEach(() => {
+    mockUsername = 'sam_shops';
+  });
+
+  it('asks a user without a username to add one to the profile, and promises no other feature', async () => {
+    mockUsername = null;
+    await render(<ProfileScreen />, { wrapper: Providers });
+    await act(async () => {});
+
+    expect(screen.getByText('Add a username to show on your profile')).toBeTruthy();
+    expect(screen.queryByText(/friends/i)).toBeNull();
+  });
+
   it('lets the buttons of the new list dialog take the first press with the keyboard open', async () => {
     await render(<ProfileScreen />, { wrapper: Providers });
     await act(async () => {});

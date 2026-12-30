@@ -36,7 +36,6 @@ interface UserValues {
   /** The links of `favorites`, so a check does not search the list. */
   favoriteLinks: Set<string>;
   lists: List[];
-  followingIds: Set<string>;
   /** True when some of the account's saved items could not be read at this load. */
   savedItemsDamaged: boolean;
   /** Counts writes of the saved items that failed. */
@@ -53,8 +52,6 @@ interface UserActions {
   retryAccountData: () => void;
   toggleStoreSubscription: (storeName: string) => void;
   toggleFavorite: (product: Product) => void;
-  followUser: (userId: string) => void;
-  unfollowUser: (userId: string) => void;
   /** Returns the new list's id. */
   createList: (name: string) => string;
   deleteList: (listId: string) => void;
@@ -70,16 +67,13 @@ interface UserContextType
       UserValues,
       | 'accountId'
       | 'favoriteLinks'
-      | 'followingIds'
       | 'savedItemsDamaged'
       | 'failedSaves'
       | 'unsentChanges'
       | 'refusedChanges'
     >,
     UserActions {
-  currentUserId: string | null;
   isFavorite: (product: Product) => boolean;
-  isFollowing: (userId: string) => boolean;
 }
 
 /** Holds the current values, so a component can redraw only when the value it reads changes. */
@@ -111,14 +105,9 @@ export { SAVE_DELAY_MS } from '../lib/savedItems';
 interface AccountData extends SavedData {
   /** The account this data belongs to. `null` while no account's data is loaded. */
   owner: string | null;
-  followingIds: Set<string>;
 }
 
-const emptyData = (): AccountData => ({
-  ...emptySavedData(),
-  owner: null,
-  followingIds: new Set(),
-});
+const emptyData = (): AccountData => ({ ...emptySavedData(), owner: null });
 
 interface UserProviderProps {
   /** The signed-in account, or `null` when signed out. */
@@ -131,7 +120,6 @@ interface UserProviderProps {
 export const UserProvider = ({ userId, savedItemsStore, children }: UserProviderProps) => {
   const [savedItems] = useState(() => savedItemsStore ?? createPhoneSavedItemsStore());
   const [data, setData] = useState<AccountData>(emptyData);
-  const currentUserId: string | null = null;
   // Counts loads, so a slow read for an earlier account (or before a reset) is dropped.
   const loadSeq = useRef(0);
   const [failedFor, setFailedFor] = useState<string | null>(null);
@@ -158,7 +146,6 @@ export const UserProvider = ({ userId, savedItemsStore, children }: UserProvider
       favorites: shown.favorites,
       favoriteLinks,
       lists: shown.lists,
-      followingIds: shown.followingIds,
       savedItemsDamaged,
       failedSaves,
       unsentChanges,
@@ -239,8 +226,6 @@ export const UserProvider = ({ userId, savedItemsStore, children }: UserProvider
     const show = (items: SavedData | null) => {
       if (items !== null) update(() => items);
     };
-    const setFollowingIds = (change: (prev: Set<string>) => Set<string>) =>
-      update((d) => ({ followingIds: change(d.followingIds) }));
 
     return {
       retryAccountData: () => {
@@ -280,16 +265,6 @@ export const UserProvider = ({ userId, savedItemsStore, children }: UserProvider
             : savedItems.addFavorite(userId, product)
         );
       },
-      followUser: (followedId) => {
-        setFollowingIds((prev) => new Set(prev).add(followedId));
-      },
-      unfollowUser: (followedId) => {
-        setFollowingIds((prev) => {
-          const next = new Set(prev);
-          next.delete(followedId);
-          return next;
-        });
-      },
       createList: (name) => {
         const newList: List = {
           id: newListId(),
@@ -319,11 +294,9 @@ export const UserProvider = ({ userId, savedItemsStore, children }: UserProvider
       subscribedStores: values.subscribedStores,
       favorites: values.favorites,
       lists: values.lists,
-      currentUserId,
       isFavorite: (product) => values.favoriteLinks.has(product.item_link),
-      isFollowing: (followedId) => values.followingIds.has(followedId),
     }),
-    [actions, values, currentUserId]
+    [actions, values]
   );
 
   return (

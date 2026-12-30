@@ -264,7 +264,7 @@ export default function ProfileScreen() {
             accessibilityRole="button"
             accessibilityLabel="Add a username in Settings"
           >
-            <Text style={s.username}>Add a username so friends can find you</Text>
+            <Text style={s.username}>Add a username to show on your profile</Text>
           </Pressable>
         )}
       </View>

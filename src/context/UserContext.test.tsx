@@ -153,7 +153,6 @@ describe('UserContext with more than one account', () => {
     await act(() => result.current.toggleFavorite(makeProduct(1)));
     await act(() => result.current.toggleStoreSubscription('Zara'));
     await act(() => result.current.createList('A list'));
-    await act(() => result.current.followUser('friend'));
 
     await switchTo(null);
     expect(result.current.favorites).toEqual([]);
@@ -162,7 +161,6 @@ describe('UserContext with more than one account', () => {
     expect(result.current.favorites).toEqual([]);
     expect(result.current.lists).toEqual([]);
     expect(result.current.subscribedStores).toEqual(['AmericanEagle']);
-    expect(result.current.isFollowing('friend')).toBe(false);
     await act(() => result.current.toggleFavorite(makeProduct(2)));
 
     await switchTo(null);
