@@ -1,5 +1,6 @@
 import { renderHook, act } from '@testing-library/react-native';
-import { useShoppingProfile, buildSearchFilters } from './useShoppingProfile';
+import { useShoppingProfile, buildSearchFilters, type ShoppingProfileValues } from './useShoppingProfile';
+import type { ProfileFailure } from '../lib/profileStore';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { useSubscribedStores } from '../context/UserContext';
@@ -72,61 +73,47 @@ describe('useShoppingProfile', () => {
     expect(result.current.toSearchFilters().gender).toBeNull();
   });
 
-  it('saves the right columns for the own row, then reloads the profile', async () => {
-    setup({ ...base, onboarded_at: null });
+  const empty = { genderPreference: null, shoppingFor: [], sizePreferences: null, categoryPreferences: [], priceMin: null, priceMax: null };
+  const saved = { ...base, onboarded_at: '2026-12-21T00:00:00Z', gender_preference: 'womens', shopping_for: ['womens'], size_preferences: null, category_preferences: ['tops', 'shoes'], price_min: 5, price_max: 50 };
+  const asSaved = { genderPreference: 'womens', shoppingFor: ['womens' as const], sizePreferences: null, categoryPreferences: ['tops', 'shoes'], priceMin: 5, priceMax: 50 };
+
+  async function save(next: ShoppingProfileValues) {
+    const { result } = await renderHook(() => useShoppingProfile());
+    let failure: ProfileFailure | null | undefined;
+    await act(async () => {
+      failure = await result.current.saveShoppingProfile(next);
+    });
+    return failure;
+  }
+
+  it('sends only the changed columns for the own row, then reloads with them', async () => {
+    setup(saved);
     const { update, eq } = mockUpdate({ data: [{ id: 'u1' }], error: null });
-    const { result } = await renderHook(() => useShoppingProfile());
-    let out: { error: Error | null } | undefined;
-    await act(async () => {
-      out = await result.current.saveShoppingProfile({ genderPreference: 'womens', shoppingFor: [], sizePreferences: null, categoryPreferences: ['dresses'], priceMin: 10, priceMax: 70 });
-    });
-    expect(out?.error).toBeNull();
+    expect(await save({ ...asSaved, categoryPreferences: ['dresses'] })).toBeNull();
     expect(supabase.from).toHaveBeenCalledWith('profiles');
-    expect(update).toHaveBeenCalledWith({
-      onboarded_at: expect.any(String),
-      gender_preference: 'womens',
-      category_preferences: ['dresses'],
-      price_min: 10,
-      price_max: 70,
-      shopping_for: [],
-      size_preferences: null,
-    });
+    expect(update).toHaveBeenCalledWith({ category_preferences: ['dresses'], updated_at: expect.any(String) });
     expect(eq).toHaveBeenCalledWith('id', 'u1');
-    expect(refreshProfile).toHaveBeenCalledTimes(1);
+    expect(refreshProfile).toHaveBeenCalledWith({ category_preferences: ['dresses'] });
   });
 
-  it('returns the error and does not reload when the request fails', async () => {
-    setup({ ...base, onboarded_at: null });
-    mockUpdate({ error: { message: 'denied' } });
-    const { result } = await renderHook(() => useShoppingProfile());
-    let out: { error: Error | null } | undefined;
-    await act(async () => {
-      out = await result.current.saveShoppingProfile({ genderPreference: null, shoppingFor: [], sizePreferences: null, categoryPreferences: [], priceMin: null, priceMax: null });
-    });
-    expect(out?.error?.message).toBe('denied');
-    expect(refreshProfile).not.toHaveBeenCalled();
+  it('sends both ends of a price range, and marks a new user onboarded', async () => {
+    setup({ ...saved, onboarded_at: null });
+    const { update } = mockUpdate({ data: [{ id: 'u1' }], error: null });
+    await save({ ...asSaved, priceMax: 90 });
+    expect(update).toHaveBeenCalledWith({ price_min: 5, price_max: 90, onboarded_at: expect.any(String), updated_at: expect.any(String) });
   });
 
-  it('returns an error when no row was updated', async () => {
+  it('sends nothing when nothing changed, also with picks in another order', async () => {
+    setup(saved);
+    const { update } = mockUpdate({ data: [{ id: 'u1' }], error: null });
+    expect(await save({ ...asSaved, categoryPreferences: ['shoes', 'tops'] })).toBeNull();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('returns the cause and does not reload when the save fails', async () => {
     setup({ ...base, onboarded_at: null });
     mockUpdate({ data: [], error: null });
-    const { result } = await renderHook(() => useShoppingProfile());
-    let out: { error: Error | null } | undefined;
-    await act(async () => {
-      out = await result.current.saveShoppingProfile({ genderPreference: null, shoppingFor: [], sizePreferences: null, categoryPreferences: [], priceMin: null, priceMax: null });
-    });
-    expect(out?.error?.message).toBe('Profile not found.');
+    expect(await save(empty)).toEqual({ kind: 'noProfile' });
     expect(refreshProfile).not.toHaveBeenCalled();
-  });
-
-  it('returns a thrown network error', async () => {
-    setup({ ...base, onboarded_at: null });
-    mockUpdate(new Error('network down'));
-    const { result } = await renderHook(() => useShoppingProfile());
-    let out: { error: Error | null } | undefined;
-    await act(async () => {
-      out = await result.current.saveShoppingProfile({ genderPreference: null, shoppingFor: [], sizePreferences: null, categoryPreferences: [], priceMin: null, priceMax: null });
-    });
-    expect(out?.error?.message).toBe('network down');
   });
 });

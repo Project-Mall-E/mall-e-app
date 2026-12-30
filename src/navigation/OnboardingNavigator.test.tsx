@@ -32,7 +32,7 @@ const stored = async () => JSON.parse((await AsyncStorage.getItem(`@mall_e_user_
 beforeEach(async () => {
   await AsyncStorage.clear();
   mockSave.mockReset();
-  mockSave.mockResolvedValue({ error: null });
+  mockSave.mockResolvedValue(null);
   mockFacets.mockReturnValue(loadedFacets);
 });
 
@@ -184,7 +184,7 @@ describe('OnboardingNavigator', () => {
   });
 
   it('shows an error and Retry when the save fails, and saves the same picks again', async () => {
-    mockSave.mockResolvedValueOnce({ error: new Error('boom') });
+    mockSave.mockResolvedValueOnce({ kind: 'offline' });
     await mount();
     await press("Men's");
     await press('Continue');
@@ -192,13 +192,13 @@ describe('OnboardingNavigator', () => {
     await press('Continue');
     await press('Nike');
     await press('Skip');
-    await waitFor(() => expect(screen.getByText(/Could not save your choices/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Could not save/)).toBeTruthy());
     expect(screen.getByLabelText('Continue')).toBeTruthy();
     await press('Retry');
     await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(2));
     expect(mockSave.mock.calls[1][0]).toEqual(mockSave.mock.calls[0][0]);
     expect(mockSave.mock.calls[1][0].sizePreferences).toEqual({ mens: { tops: ['letter:M'] } });
-    await waitFor(() => expect(screen.queryByText(/Could not save your choices/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/Could not save/)).toBeNull());
     expect(screen.getByLabelText('Nike').props.accessibilityState.checked).toBe(true);
   });
 

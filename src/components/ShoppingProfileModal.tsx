@@ -4,7 +4,8 @@ import { Text } from './AppText';
 import { Dialog, DialogOption } from './Dialog';
 import { ErrorBox, PrimaryButton, SecondaryButton } from './Form';
 import { useTheme } from '../context/ThemeContext';
-import { useShoppingProfile } from '../hooks/useShoppingProfile';
+import { sameValue, useShoppingProfile, type ShoppingProfileValues } from '../hooks/useShoppingProfile';
+import { profileFailureText } from '../lib/profileStore';
 import { useProfileFacets } from '../hooks/useProfileFacets';
 import { formatFacetValue, PRICE_BANDS } from '../utils/searchFilters';
 import { priceBandIndex, priceLabel } from '../utils/profileOptions';
@@ -50,11 +51,14 @@ export default function ShoppingProfileModal({ visible, field, onClose }: Props)
 
   const { genderPreference, shoppingFor, sizePreferences, categoryPreferences, priceMin, priceMax } = profile;
   const unmatched = (priceMin !== null || priceMax !== null) && priceBandIndex(priceMin, priceMax) < 0;
+  // The values the dialog opened with: a save sends what the user changed from these.
+  const opened = useRef<ShoppingProfileValues | null>(null);
   // Ignores a save that finishes after the editor was closed or reopened.
   const session = useRef(0);
   // Each time the dialog opens it starts from the saved values.
   useEffect(() => {
     if (!visible) return;
+    opened.current = { genderPreference, shoppingFor, sizePreferences, categoryPreferences, priceMin, priceMax };
     setSections(shoppingFor);
     setSizes(sizePreferences ?? {});
     setEverything(false);
@@ -66,38 +70,34 @@ export default function ShoppingProfileModal({ visible, field, onClose }: Props)
   }, [visible, field]);
 
   const save = async () => {
+    const before = opened.current;
+    if (!before) return;
     setSaving(true);
     setError(null);
-    const next = {
-      genderPreference,
-      shoppingFor,
-      sizePreferences,
-      categoryPreferences,
-      priceMin,
-      priceMax,
-    };
+    const next = { ...before };
     if (field === 'shoppingFor') {
       next.shoppingFor = knownSections(sections);
-      next.sizePreferences = cleanSizes(sizePreferences ?? {}, next.shoppingFor);
+      const sectionsChanged = !sameValue(next.shoppingFor, before.shoppingFor);
+      if (sectionsChanged) next.sizePreferences = cleanSizes(before.sizePreferences ?? {}, next.shoppingFor);
       // The same sections again keep the old column, which can hold what the sections cannot say.
-      const asked = everything && next.shoppingFor.length === 0;
-      if (asked || next.shoppingFor.join() !== shoppingFor.join()) {
+      if (sectionsChanged || (everything && next.shoppingFor.length === 0)) {
         next.genderPreference = genderColumnFor(next.shoppingFor);
       }
     }
-    if (field === 'sizes') next.sizePreferences = cleanSizes(sizes, shoppingFor);
+    if (field === 'sizes' && !sameValue(sizes, before.sizePreferences ?? {})) {
+      next.sizePreferences = cleanSizes(sizes, before.shoppingFor);
+    }
     if (field === 'categories') next.categoryPreferences = picked;
     if (field === 'price' && band !== -2) {
       next.priceMin = band >= 0 ? PRICE_BANDS[band].min : null;
       next.priceMax = band >= 0 ? PRICE_BANDS[band].max : null;
     }
     const mine = session.current;
-    const { error: err } = await profile.saveShoppingProfile(next);
+    const failure = await profile.saveShoppingProfile(next, before);
     if (mine !== session.current) return;
     setSaving(false);
-    if (err) {
-      // The database's own words can repeat the row, so they are not shown.
-      setError('Could not save. Check your connection and try again.');
+    if (failure) {
+      setError(profileFailureText(failure));
       return;
     }
     onClose();

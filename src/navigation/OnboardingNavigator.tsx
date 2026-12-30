@@ -12,6 +12,7 @@ import { useSubscribedStores, useUserActions, useUserSelector } from '../context
 import { useOnboardingFacets } from '../hooks/useOnboardingFacets';
 import { useShoppingProfile } from '../hooks/useShoppingProfile';
 import { useStores } from '../hooks/useStores';
+import { profileFailureText } from '../lib/profileStore';
 import { sizePromptKey } from '../lib/sizePromptKey';
 import { PRICE_BANDS } from '../utils/searchFilters';
 import { cleanSizes, genderColumnFor, knownSections, type Section, type SizePreferences } from '../utils/sizeProfile';
@@ -96,7 +97,7 @@ export default function OnboardingNavigator() {
       });
     }
     const band = priceIndex === null ? null : PRICE_BANDS[priceIndex];
-    const { error: saveErr } = await saveShoppingProfile({
+    const failure = await saveShoppingProfile({
       genderPreference: genderColumnFor(sections),
       shoppingFor: sections,
       sizePreferences: cleanSizes(sizes, sections),
@@ -105,7 +106,7 @@ export default function OnboardingNavigator() {
       priceMax: band?.max ?? null,
     });
     // On success the profile reload swaps this navigator for the main tabs.
-    if (saveErr) setSaveError('Could not save your choices. Check your connection and try again.');
+    if (failure) setSaveError(profileFailureText(failure));
     setSaving(false);
   }, [saving, accountId, picked, subscribedStores, toggleStoreSubscription, priceIndex, saveShoppingProfile, sections, sizes, pickedCategories]);
 

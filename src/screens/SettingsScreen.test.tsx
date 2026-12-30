@@ -177,9 +177,7 @@ describe('SettingsScreen', () => {
       await fireEvent.press(screen.getByLabelText("Women's"));
       await fireEvent.press(screen.getByLabelText('Save'));
       await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
-      expect(update).toHaveBeenCalledWith(
-        expect.objectContaining({ gender_preference: 'womens', category_preferences: ['outerwear'], price_min: null, price_max: 25 }),
-      );
+      expect(update).toHaveBeenCalledWith({ gender_preference: 'womens', shopping_for: ['womens'], updated_at: expect.any(String) });
     });
 
     it('saves picked categories', async () => {
@@ -191,7 +189,7 @@ describe('SettingsScreen', () => {
       await fireEvent.press(screen.getByLabelText('Save'));
       await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
       expect(update.mock.calls[0][0].category_preferences).toEqual(['outerwear', 'shirts']);
-      expect(update.mock.calls[0][0].gender_preference).toBe('mens');
+      expect(Object.keys(update.mock.calls[0][0]).sort()).toEqual(['category_preferences', 'updated_at']);
     });
 
     it('saves a price band and Any price clears it', async () => {
@@ -225,6 +223,23 @@ describe('SettingsScreen', () => {
       expect(screen.getByLabelText("Shopping for, Men's")).toBeTruthy();
     });
 
+    it('sends only the price when the profile reloads with newer values while they are edited', async () => {
+      mockProfile = { ...saved, shopping_for: ['mens'] };
+      const update = mockUpdate();
+      const view = await renderScreen();
+      await fireEvent.press(screen.getByLabelText('Price range, Under $25'));
+      mockProfile = { ...saved, shopping_for: ['mens'], category_preferences: ['shirts'] };
+      await view.rerender(
+        <ThemeProvider>
+          <SettingsScreen />
+        </ThemeProvider>,
+      );
+      await fireEvent.press(screen.getByLabelText('$50 to $100'));
+      await fireEvent.press(screen.getByLabelText('Save'));
+      await waitFor(() => expect(update).toHaveBeenCalled());
+      expect(update.mock.calls[0][0]).toEqual({ price_min: 50, price_max: 100, updated_at: expect.any(String) });
+    });
+
     it('keeps a saved price range that matches no band when it is saved untouched', async () => {
       mockProfile = { ...saved, price_min: 10, price_max: 30 };
       const update = mockUpdate();
@@ -232,8 +247,8 @@ describe('SettingsScreen', () => {
       await fireEvent.press(screen.getByLabelText('Price range, $10 to $30'));
       expect(screen.getByLabelText('$10 to $30').props.accessibilityState.selected).toBe(true);
       await fireEvent.press(screen.getByLabelText('Save'));
-      await waitFor(() => expect(update).toHaveBeenCalled());
-      expect(update.mock.calls[0][0]).toEqual(expect.objectContaining({ price_min: 10, price_max: 30 }));
+      await waitFor(() => expect(screen.queryByLabelText('Close editor')).toBeNull());
+      expect(update).not.toHaveBeenCalled();
     });
 
     it('shows a retry when categories fail to load, and an empty message with no categories', async () => {
@@ -303,7 +318,7 @@ describe('SettingsScreen', () => {
       gender_preference: null, shopping_for: ['womens', 'girls'],
       size_preferences: { womens: { tops: ['letter:M'] }, girls: { shoes: ['shoe-kids:2'] } },
     };
-    const mockSave = (error: { message: string } | null = null) => {
+    const mockSave = (error: { code: string; message: string } | null = null) => {
       const select = jest.fn().mockResolvedValue({ data: error ? null : [{ id: 'u1' }], error });
       const update = jest.fn().mockReturnValue({ eq: jest.fn().mockReturnValue({ select }) });
       (supabase.from as jest.Mock).mockReturnValue({ update });
@@ -335,8 +350,9 @@ describe('SettingsScreen', () => {
       const update = mockSave();
       await renderScreen();
       await press('Shopping for, Unisex');
-      expect((await sent(update)).gender_preference).toBe('unisex');
-      update.mockClear();
+      await press('Save');
+      await waitFor(() => expect(screen.queryByLabelText('Close editor')).toBeNull());
+      expect(update).not.toHaveBeenCalled();
       await press('Shopping for, Unisex');
       await press('Show me everything');
       expect((await sent(update)).gender_preference).toBeNull();
@@ -375,7 +391,7 @@ describe('SettingsScreen', () => {
       await press("Shopping for, Women's, Girls");
       await press('Show me everything');
       expect(await sent(update)).toEqual(
-        expect.objectContaining({ shopping_for: [], gender_preference: null, size_preferences: null }),
+        expect.objectContaining({ shopping_for: [], size_preferences: null }),
       );
     });
 
@@ -404,12 +420,13 @@ describe('SettingsScreen', () => {
 
     it('keeps the choice on screen and shows no database text when a save fails', async () => {
       mockProfile = two;
-      mockSave({ message: 'Failing row contains letter:XL' });
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+      mockSave({ code: '23514', message: 'Failing row contains letter:XL' });
       await renderScreen();
       await press("Sizes, Women's: M; Girls: 2");
       await press("Women's Tops XL");
       await press('Save');
-      expect(await screen.findByText('Could not save. Check your connection and try again.')).toBeTruthy();
+      expect(await screen.findByText('Could not save. Try again later.')).toBeTruthy();
       expect(screen.queryByText(/Failing row/)).toBeNull();
       expect(screen.getByLabelText("Women's Tops XL").props.accessibilityState.checked).toBe(true);
       expect(mockRefresh).not.toHaveBeenCalled();
