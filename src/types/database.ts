@@ -6,7 +6,47 @@ export type Database = {
   
   "public": {
           Tables: {
-            "product_categories": {
+            "list_items": {
+                  Row: {
+                    "created_at": string,"item_image_link": string | null,"item_link": string,"item_name": string,"list_id": string,"price_text": string | null,"store": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"item_image_link"?: string | null,"item_link": string,"item_name": string,"list_id": string,"price_text"?: string | null,"store": string
+                  }
+                  Update: {
+                    "created_at"?: string,"item_image_link"?: string | null,"item_link"?: string,"item_name"?: string,"list_id"?: string,"price_text"?: string | null,"store"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "list_items_list_id_fkey"
+      columns: ["list_id"]
+isOneToOne: false
+      referencedRelation: "lists"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"lists": {
+                  Row: {
+                    "created_at": string,"id": string,"name": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"name": string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"name"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "lists_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"product_categories": {
                   Row: {
                     "category_url": string,"first_seen": string,"last_seen": string,"product_id": number,"site_tags": (string)[],"size_ranges": (string)[]
                   }
@@ -55,6 +95,26 @@ isOneToOne: true
       columns: ["product_id"]
 isOneToOne: true
       referencedRelation: "products_with_tags"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"product_favorites": {
+                  Row: {
+                    "created_at": string,"item_image_link": string | null,"item_link": string,"item_name": string,"price_text": string | null,"store": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"item_image_link"?: string | null,"item_link": string,"item_name": string,"price_text"?: string | null,"store": string,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"item_image_link"?: string | null,"item_link"?: string,"item_name"?: string,"price_text"?: string | null,"store"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "product_favorites_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
                   ]

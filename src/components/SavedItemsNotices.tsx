@@ -9,6 +9,8 @@ import { useUserSelector } from '../context/UserContext';
 export function SavedItemsNotices() {
   const unreadable = useUserSelector((values) => values.savedItemsDamaged);
   const failedSaves = useUserSelector((values) => values.failedSaves);
+  const unsent = useUserSelector((values) => values.unsentChanges);
+  const refused = useUserSelector((values) => values.refusedChanges);
 
   useEffect(() => {
     if (!unreadable) return;
@@ -31,6 +33,26 @@ export function SavedItemsNotices() {
       visibilityTime: 6000,
     });
   }, [failedSaves]);
+
+  useEffect(() => {
+    if (unsent === 0) return;
+    Toast.show({
+      type: 'error',
+      text1: 'Not saved to your account yet',
+      text2: 'Your changes are on this phone. The app will send them later.',
+      visibilityTime: 6000,
+    });
+  }, [unsent]);
+
+  useEffect(() => {
+    if (refused === 0) return;
+    Toast.show({
+      type: 'error',
+      text1: 'Some items are not in your account',
+      text2: 'The account did not accept them. They are still on this phone.',
+      visibilityTime: 8000,
+    });
+  }, [refused]);
 
   return null;
 }

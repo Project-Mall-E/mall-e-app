@@ -25,6 +25,7 @@ import ProductPrice from '../components/ProductPrice';
 import HeartButton from '../components/HeartButton';
 import ProductSizes from '../components/ProductSizes';
 import ProductPhoto from '../components/ProductPhoto';
+import { UNAVAILABLE_LABEL } from '../components/ProductCard';
 import { FEED } from '../components/feedLayout';
 import { RootStackParamList } from '../types';
 import { formatTagLabel } from '../utils/searchFilters';
@@ -161,6 +162,9 @@ const ProductDetailScreen = () => {
           <StoreFollowButton store={product.store} color={colors.textSecondary} />
           <Text style={[s.itemName, { color: colors.text }]}>{product.item_name}</Text>
           <ProductPrice product={product} color={colors.text} secondaryColor={colors.textSecondary} />
+          {product.unavailable ? (
+            <Text style={[s.itemName, { color: colors.error }]}>{UNAVAILABLE_LABEL}</Text>
+          ) : null}
 
           <ProductSizes itemLink={product.item_link} store={product.store} tags={product.tags} />
 

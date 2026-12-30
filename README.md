@@ -9,7 +9,7 @@ A React Native mobile shopping app that displays products from multiple clothing
 - **Home Screen**: View products from stores you're subscribed to
 - **Explore Screen**: Discover products in a full-screen feed, one product per page. A filter button lets you pick stores
 - **Search Tab**: Search across **stores** and **products**; subscribe to stores from results
-- **Favorites and lists**: Save products and organize them into custom lists. They live in the Profile tab, under the Lists, Favorites and Stores sections
+- **Favorites and lists**: Save products and organize them into custom lists. They live in the Profile tab, under the Lists, Favorites and Stores sections. Favorites, lists and followed stores are kept in the account, with a copy on the phone, and show the current catalog price
 - **Profile**: View and edit your profile; sign out
 - **Product Details**: View detailed product information and open store links
 - **Store Subscriptions**: Subscribe/unsubscribe from stores to personalize your feed
@@ -540,12 +540,11 @@ Test files sit next to the code as `*.test.ts(x)`. The same command runs in the 
 
 1. **Developer builds required**: The app uses Expo Developer Builds (custom dev client), not Expo Go; you need Xcode (iOS) or Android Studio (Android) to run on device or simulator.
 2. **Web for quickest start**: For the fastest run without native tooling, use `npm run web`; iOS/Android require native setup.
-3. **Supabase required**: Product reads, auth, and profiles depend on a configured Supabase project and a local `.env` with `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Favorites and lists are still stored locally (AsyncStorage).
+3. **Supabase required**: Product reads, auth, and profiles depend on a configured Supabase project and a local `.env` with `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Favorites, lists and followed stores are kept in the Supabase account (tables `product_favorites`, `lists`, `list_items` and `store_favorites`), with a copy on the phone (AsyncStorage).
 
 ### Planned Improvements:
 
 - [ ] Backend API for real-time product updates
-- [ ] Cloud sync for favorites and lists
 - [ ] Push notifications for price drops
 - [ ] Share products with friends
 
@@ -559,7 +558,7 @@ Test files sit next to the code as `*.test.ts(x)`. The same command runs in the 
 - **React Navigation**: Screen navigation (tabs: Home, Explore, Search, Profile)
 - **ThemeContext**: Shared UI color tokens for screens and components
 - **Supabase**: Authentication and user profiles (email/password, RLS)
-- **AsyncStorage**: Local data persistence (session, favorites, lists)
+- **AsyncStorage**: Local data persistence (session, and the phone's copy of favorites, lists and followed stores)
 
 ---
 

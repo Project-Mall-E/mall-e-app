@@ -58,6 +58,12 @@ export default function ProfileSavedSection({ contentTab, paneVisible = true }: 
   // No favorites left (removed here or on another screen) ends edit mode, so a later one does not start in it.
   if (removeEditMode && contentTab === 'favorites' && favorites.length === 0) setRemoveEditMode(false);
 
+  // The open list was deleted on another phone.
+  if (selectedList && !lists.some(l => l.id === selectedList)) {
+    setSelectedList(null);
+    setRemoveEditMode(false);
+  }
+
   const handleProductPress = useCallback(
     (product: Product) => {
       navigation.navigate('ProductDetail', { product });

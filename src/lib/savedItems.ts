@@ -81,7 +81,7 @@ const copyPrefix = (key: string) => `${key}:unreadable`;
  * Copies unreadable saved text to a free key, so no older copy is replaced. Does nothing when a
  * copy of the same text exists. Throws when the copy cannot be made.
  */
-async function keepUnreadableCopy(key: string, raw: string, isCurrent: () => boolean) {
+export async function keepUnreadableCopy(key: string, raw: string, isCurrent: () => boolean) {
   for (let n = 1; ; n++) {
     const copyKey = n === 1 ? copyPrefix(key) : `${copyPrefix(key)}:${n}`;
     const existing = await AsyncStorage.getItem(copyKey);
@@ -148,7 +148,22 @@ export interface SavedItemsStore {
   close(): void;
   /** Calls `listener` each time a change could not be saved. Returns a function that stops it. */
   onSaveFailed(listener: () => void): () => void;
+  // The rest is only for a store that also keeps the items somewhere else.
+  /** Reads the items again, and sends the changes that are waiting. */
+  refresh?(): void;
+  /** Calls `listener` when the items change without an action here. */
+  onItemsChanged?(listener: (userId: string, items: SavedData) => void): () => void;
+  /** Calls `listener` when changes could not be sent and are kept to be sent later. */
+  onNotSent?(listener: () => void): () => void;
+  /** Calls `listener` when the account refused a change. */
+  onRefused?(listener: () => void): () => void;
 }
+
+/** A random id in the form of a uuid, which the account asks of a list. */
+export const newListId = () =>
+  'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () =>
+    Math.floor(Math.random() * 16).toString(16)
+  );
 
 /** How long quick changes are collected before they are written to the phone. */
 export const SAVE_DELAY_MS = 500;
@@ -180,7 +195,7 @@ async function removeSharedData(userId: string) {
 async function readAccountData(
   userId: string,
   isCurrent: () => boolean
-): Promise<LoadedSavedData> {
+): Promise<LoadedSavedData & { found: boolean }> {
   let raw = await AsyncStorage.getItem(storageKey(userId));
   if (raw === null && (await mayClaimSharedData(userId))) {
     raw = await AsyncStorage.getItem(SHARED_STORAGE_KEY);
@@ -197,7 +212,7 @@ async function readAccountData(
       });
     }
   }
-  if (raw === null) return { items: emptySavedData(), damaged: false };
+  if (raw === null) return { items: emptySavedData(), damaged: false, found: false };
 
   const { items, damaged } = parseSavedItems(raw);
   if (damaged) {
@@ -214,8 +229,27 @@ async function readAccountData(
       lists: items.lists ?? defaults.lists,
     },
     damaged,
+    found: true,
   };
 }
+
+/** The account's items that are saved on this phone alone, or null when there are none. */
+export async function readPhoneItems(
+  userId: string,
+  isCurrent: () => boolean
+): Promise<LoadedSavedData | null> {
+  const { items, damaged, found } = await readAccountData(userId, isCurrent);
+  return found ? { items, damaged } : null;
+}
+
+/** Removes the items that `readPhoneItems` reads. A copy of unreadable text stays. */
+export async function removePhoneItems(userId: string) {
+  await removeSharedData(userId);
+  await AsyncStorage.removeItem(storageKey(userId));
+}
+
+/** Removes every copy of unreadable text of the account. */
+export const removePhoneCopies = (userId: string) => removeUnreadableCopies(storageKey(userId));
 
 /** Keeps the saved items on the phone. */
 export function createPhoneSavedItemsStore(): SavedItemsStore {
@@ -279,12 +313,12 @@ export function createPhoneSavedItemsStore(): SavedItemsStore {
       // The earlier account's last change is written before anything is read.
       const mine = unload();
       const isCurrent = () => mine === generation;
-      const result = await readAccountData(userId, isCurrent);
+      const { items, damaged } = await readAccountData(userId, isCurrent);
       if (!isCurrent()) return null;
-      loaded = { userId, items: result.items };
+      loaded = { userId, items };
       // Writes the data back in the current format.
       save();
-      return result;
+      return { items, damaged };
     },
     items: (userId) => (loaded?.userId === userId ? loaded.items : null),
     followStore: (userId, storeName) =>

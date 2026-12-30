@@ -1,5 +1,6 @@
 import React, { memo, useCallback } from 'react';
 import { View, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
+import { Text } from './AppText';
 import { Product } from '../types';
 import { useIsFavorite, useUserActions } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
@@ -29,6 +30,8 @@ interface ProductCardProps {
 
 const PRESSED_CARD_STYLE = { opacity: 0.7 } as const;
 
+export const UNAVAILABLE_LABEL = 'No longer available';
+
 /** What a screen reader says for a tile that shows only the photo. */
 function getPhotoTileLabel(product: Product): string {
   const { current, original } = getPriceDisplay(product);
@@ -37,6 +40,7 @@ function getPhotoTileLabel(product: Product): string {
     product.item_name,
     current ? `price ${current}` : '',
     original ? `original price ${original}` : '',
+    product.unavailable ? UNAVAILABLE_LABEL : '',
   ]
     .filter(Boolean)
     .join(', ');
@@ -77,7 +81,13 @@ const ProductCard = memo(function ProductCard({
     <View style={imageOnly ? styles.imageOnlyCard : styles.card}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={imageOnly ? getPhotoTileLabel(product) : productLabel(product)}
+        accessibilityLabel={
+          imageOnly
+            ? getPhotoTileLabel(product)
+            : [productLabel(product), product.unavailable ? UNAVAILABLE_LABEL : '']
+                .filter(Boolean)
+                .join(', ')
+        }
         style={({ pressed }) => (pressed ? PRESSED_CARD_STYLE : null)}
         delayLongPress={LONG_PRESS_REMOVE_MS}
         onLongPress={handleLongPress}
@@ -91,6 +101,12 @@ const ProductCard = memo(function ProductCard({
           contentPosition="top"
           cachePolicy="memory-disk"
         />
+        {product.unavailable ? (
+          // Over the photo, so the tile keeps the height of the others.
+          <View style={[styles.unavailable, { backgroundColor: colors.surfaceRaised }]}>
+            <Text style={[styles.unavailableText, { color: colors.text }]}>{UNAVAILABLE_LABEL}</Text>
+          </View>
+        ) : null}
         {imageOnly ? null : <ProductTileText product={product} size="large" />}
       </Pressable>
       {removeEditMode ? (
@@ -114,6 +130,17 @@ const styles = StyleSheet.create({
   card: { width: '100%', marginBottom: FEED.groupGap },
   imageOnlyCard: { width: '100%', marginBottom: FEED.columnGap },
   photo: { width: '100%', aspectRatio: 4 / 5, borderRadius: FEED.radius },
+  unavailable: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    paddingVertical: 4,
+    paddingHorizontal: 4,
+    borderTopLeftRadius: FEED.radius,
+    borderTopRightRadius: FEED.radius,
+  },
+  unavailableText: { fontSize: 11, fontWeight: '600', textAlign: 'center' },
 });
 
 export default ProductCard;

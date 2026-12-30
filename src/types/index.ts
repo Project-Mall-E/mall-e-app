@@ -20,6 +20,8 @@ export interface Product {
   style_group_id?: string;
   /** Set in a feed when the product has no information to match the profile with. */
   match_level?: number;
+  /** Set on a saved product that the catalog no longer has. */
+  unavailable?: boolean;
 }
 
 export interface List {

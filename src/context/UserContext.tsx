@@ -18,6 +18,7 @@ import { reportError } from '../lib/errorReporting';
 import {
   createPhoneSavedItemsStore,
   emptySavedData,
+  newListId,
   SavedData,
   SavedItemsStore,
 } from '../lib/savedItems';
@@ -40,6 +41,10 @@ interface UserValues {
   savedItemsDamaged: boolean;
   /** Counts writes of the saved items that failed. */
   failedSaves: number;
+  /** Counts the times that changes could not be sent to the account. */
+  unsentChanges: number;
+  /** Counts the changes that the account refused. */
+  refusedChanges: number;
 }
 
 /** The functions keep their identity until the account changes, so a tap redraws no one through them. */
@@ -63,7 +68,13 @@ interface UserContextType
   extends
     Omit<
       UserValues,
-      'accountId' | 'favoriteLinks' | 'followingIds' | 'savedItemsDamaged' | 'failedSaves'
+      | 'accountId'
+      | 'favoriteLinks'
+      | 'followingIds'
+      | 'savedItemsDamaged'
+      | 'failedSaves'
+      | 'unsentChanges'
+      | 'refusedChanges'
     >,
     UserActions {
   currentUserId: string | null;
@@ -127,6 +138,8 @@ export const UserProvider = ({ userId, savedItemsStore, children }: UserProvider
   const [attempt, setAttempt] = useState(0);
   const [damagedFor, setDamagedFor] = useState<string | null>(null);
   const [failedSaves, setFailedSaves] = useState(0);
+  const [unsentChanges, setUnsentChanges] = useState(0);
+  const [refusedChanges, setRefusedChanges] = useState(0);
   // Another account's data is never shown, not even while the new account's data loads.
   const loaded = userId !== null && data.owner === userId;
   const accountDataStatus: AccountDataStatus =
@@ -148,8 +161,19 @@ export const UserProvider = ({ userId, savedItemsStore, children }: UserProvider
       followingIds: shown.followingIds,
       savedItemsDamaged,
       failedSaves,
+      unsentChanges,
+      refusedChanges,
     }),
-    [userId, accountDataStatus, shown, favoriteLinks, savedItemsDamaged, failedSaves]
+    [
+      userId,
+      accountDataStatus,
+      shown,
+      favoriteLinks,
+      savedItemsDamaged,
+      failedSaves,
+      unsentChanges,
+      refusedChanges,
+    ]
   );
 
   // Set while drawing, so a component that mounts in the same pass reads the new values.
@@ -160,10 +184,20 @@ export const UserProvider = ({ userId, savedItemsStore, children }: UserProvider
   }, [store, values]);
 
   useEffect(() => savedItems.onSaveFailed(() => setFailedSaves((n) => n + 1)), [savedItems]);
+  useEffect(() => savedItems.onNotSent?.(() => setUnsentChanges((n) => n + 1)), [savedItems]);
+  useEffect(() => savedItems.onRefused?.(() => setRefusedChanges((n) => n + 1)), [savedItems]);
+  useEffect(
+    () =>
+      savedItems.onItemsChanged?.((owner, items) =>
+        setData((prev) => (prev.owner === owner ? { ...prev, ...items } : prev))
+      ),
+    [savedItems]
+  );
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') savedItems.flush();
+      if (state === 'active') savedItems.refresh?.();
+      else savedItems.flush();
     });
     return () => subscription.remove();
   }, [savedItems]);
@@ -180,7 +214,8 @@ export const UserProvider = ({ userId, savedItemsStore, children }: UserProvider
       .then((result) => {
         if (result === null || seq !== loadSeq.current) return;
         setDamagedFor(result.damaged ? userId : null);
-        setData({ ...emptyData(), ...result.items, owner: userId });
+        // The items can be newer than the result when the account answered in between.
+        setData({ ...emptyData(), ...(savedItems.items(userId) ?? result.items), owner: userId });
       })
       .catch((error) => {
         reportError('Error loading user data', error);
@@ -257,7 +292,7 @@ export const UserProvider = ({ userId, savedItemsStore, children }: UserProvider
       },
       createList: (name) => {
         const newList: List = {
-          id: Date.now().toString(),
+          id: newListId(),
           name,
           products: [],
           createdAt: new Date().toISOString(),
