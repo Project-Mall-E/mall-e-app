@@ -110,15 +110,18 @@ export const encryptedStorage = {
 // SecureStore has no web version, so the web build keeps plain AsyncStorage.
 const platformStorage = Platform.OS === 'web' ? AsyncStorage : encryptedStorage;
 
-let lastCodeVerifier: string | null = null;
+const writtenVerifiers = new Map<string, string>();
 
-/** The newest link secret the client saved, also after the client removed it again. */
-export const latestCodeVerifier = () => lastCodeVerifier;
+/**
+ * The last value saved under a link secret's name, also after it was removed again. The client
+ * has more than one name that ends this way, so the caller gives the exact one.
+ */
+export const lastWrittenVerifier = (name: string) => writtenVerifiers.get(name) ?? null;
 
 export const sessionStorage = {
   getItem: (name: string) => platformStorage.getItem(name),
   setItem(name: string, value: string): Promise<void> {
-    if (name.endsWith('-code-verifier')) lastCodeVerifier = value;
+    if (name.endsWith('-code-verifier')) writtenVerifiers.set(name, value);
     return platformStorage.setItem(name, value);
   },
   removeItem: (name: string) => platformStorage.removeItem(name),

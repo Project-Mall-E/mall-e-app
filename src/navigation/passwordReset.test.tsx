@@ -11,19 +11,19 @@ import { supabase } from '../lib/supabase';
 // The real module encrypts with native code. The stand-in keeps what the client and the app save.
 jest.mock('../lib/sessionStorage', () => {
   const items = new Map<string, string>();
-  let latest: string | null = null;
+  const written = new Map<string, string>();
   // SecureStore refuses other names on a phone.
   const check = (name: string) => {
     if (!/^[\w.-]+$/.test(name)) throw new Error(`Invalid key: ${name}`);
   };
   return {
     items,
-    latestCodeVerifier: () => latest,
+    lastWrittenVerifier: (name: string) => written.get(name) ?? null,
     sessionStorage: {
       getItem: async (name: string) => items.get(name) ?? null,
       setItem: async (name: string, value: string) => {
         check(name);
-        if (name.endsWith('-code-verifier')) latest = value;
+        if (name.endsWith('-code-verifier')) written.set(name, value);
         items.set(name, value);
       },
       removeItem: async (name: string) => {

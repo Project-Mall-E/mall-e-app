@@ -2,7 +2,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { AuthError } from '@supabase/supabase-js';
 import { AUTH_REDIRECT_URL } from './authRedirect';
-import { latestCodeVerifier, sessionStorage } from './sessionStorage';
+import { lastWrittenVerifier, sessionStorage } from './sessionStorage';
 import { supabase } from './supabase';
 import { reportError } from './errorReporting';
 
@@ -42,7 +42,7 @@ export async function sendResetEmail(email: string): Promise<{ error: AuthError 
 
 async function keepSecrets(sent: boolean, before: string | null): Promise<void> {
   if (sent) return forgetSpareVerifier();
-  const refused = latestCodeVerifier();
+  const refused = lastWrittenVerifier(verifierKey());
   if (before !== null) await sessionStorage.setItem(verifierKey(), before);
   if (refused !== null && refused !== before) await sessionStorage.setItem(SPARE_KEY, refused);
 }

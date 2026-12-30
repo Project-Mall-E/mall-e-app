@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { createClient } from '@supabase/supabase-js';
-import { encryptedStorage, latestCodeVerifier, sessionStorage } from './sessionStorage';
+import { encryptedStorage, lastWrittenVerifier, sessionStorage } from './sessionStorage';
 
 // Real AES-256-GCM from Node stands in for the native module.
 jest.mock('expo-crypto', () => {
@@ -195,12 +195,14 @@ it('saves nothing, and says so, when the session cannot be encrypted', async () 
   expect(await raw()).toBeNull();
 });
 
-describe('latestCodeVerifier', () => {
-  it('remembers the newest link secret after it was removed, and no other value', async () => {
-    await sessionStorage.setItem('sb-test-auth-token-code-verifier', '"first"');
-    await sessionStorage.setItem('sb-test-auth-token-code-verifier', '"second/recovery"');
-    await sessionStorage.removeItem('sb-test-auth-token-code-verifier');
-    await sessionStorage.setItem('sb-test-auth-token', '{"a":1}');
-    expect(latestCodeVerifier()).toBe('"second/recovery"');
+describe('lastWrittenVerifier', () => {
+  const KEY = 'sb-test-auth-token-code-verifier';
+
+  it('remembers what was saved under the name, also after removal, and not under a longer one', async () => {
+    await sessionStorage.setItem(KEY, '"first"');
+    await sessionStorage.setItem(KEY, '"second/recovery"');
+    await sessionStorage.removeItem(KEY);
+    await sessionStorage.setItem('sb-test-auth-token-flows-code-verifier', '["a"]');
+    expect(lastWrittenVerifier(KEY)).toBe('"second/recovery"');
   });
 });
