@@ -205,14 +205,7 @@ export default function ProfileScreen() {
         return;
       }
 
-      try {
-        await refreshProfile();
-      } catch (e) {
-        showProfilePhotoErrorToast(
-          'Photo saved',
-          `Your photo was uploaded, but the app could not refresh your profile. ${formatProfileAvatarFailureMessage(e)}`,
-        );
-      }
+      await refreshProfile({ avatar_url: outcome.publicUrl });
     } catch (e) {
       setAvatarUploading(false);
       showProfilePhotoErrorToast('Could not update photo', formatProfileAvatarFailureMessage(e));

@@ -1,5 +1,7 @@
 import { File as ExpoFile } from 'expo-file-system';
 import { Platform } from 'react-native';
+import { reportError } from './errorReporting';
+import { profileFailureText, profileStore } from './profileStore';
 import { supabase } from './supabase';
 
 const AVATARS_BUCKET = 'avatars';
@@ -32,6 +34,16 @@ export function formatProfileAvatarFailureMessage(error: unknown): string {
     return error.trim();
   }
   return 'Something went wrong. Please try again.';
+}
+
+/** Why the file store refused the photo, without the server's own words. */
+function uploadFailureMessage(error: { name?: string; statusCode?: string }): string {
+  // The client's name for a request that got no answer.
+  if (error.name === 'StorageUnknownError') return profileFailureText({ kind: 'offline' });
+  if (error.statusCode === '413') return 'That photo is too large. Try a smaller one.';
+  if (error.statusCode === '415') return 'That kind of file cannot be used. Try another photo.';
+  reportError('Error uploading the profile photo', error);
+  return profileFailureText({ kind: 'unknown' });
 }
 
 /**
@@ -100,27 +112,14 @@ export async function uploadProfileAvatar(
       .from(AVATARS_BUCKET)
       .upload(path, bytes, { contentType, upsert: true });
 
-    if (uploadError) {
-      const msg = uploadError.message?.trim() || 'Upload failed.';
-      return { ok: false, message: msg };
-    }
+    if (uploadError) return { ok: false, message: uploadFailureMessage(uploadError) };
 
     const { data } = supabase.storage.from(AVATARS_BUCKET).getPublicUrl(path);
     const baseUrl = data.publicUrl.split('?')[0];
     const publicUrl = `${baseUrl}?v=${Date.now()}`;
 
-    const { error: dbError } = await supabase
-      .from('profiles')
-      .update({
-        avatar_url: publicUrl,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', userId);
-
-    if (dbError) {
-      const msg = dbError.message?.trim() || 'Could not save your profile.';
-      return { ok: false, message: msg };
-    }
+    const failure = await profileStore.save(userId, { avatar_url: publicUrl });
+    if (failure) return { ok: false, message: profileFailureText(failure) };
 
     return { ok: true, publicUrl };
   } catch (e) {
