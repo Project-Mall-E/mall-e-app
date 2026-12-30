@@ -85,7 +85,7 @@ beforeEach(() => {
 const tapLink = () => setSessionFromUrl(`${AUTH_REDIRECT_URL}?code=first`);
 
 it('signs in from a reset link and says that it was a reset', async () => {
-  expect((await sendResetEmail('sam@mail.org')).error).toBeNull();
+  expect((await sendResetEmail('sam@mail.org', AUTH_REDIRECT_URL)).error).toBeNull();
   await expect(tapLink()).resolves.toBe('signed_in');
   expect(events).toContain('PASSWORD_RECOVERY');
 });
@@ -94,11 +94,11 @@ it.each([
   ['the server takes the refused secret', true],
   ['the server keeps the first secret', false],
 ])('keeps the first link working after refused requests when %s', async (_name, moves) => {
-  await sendResetEmail('sam@mail.org');
+  await sendResetEmail('sam@mail.org', AUTH_REDIRECT_URL);
   const first = challenge;
   refuse = true;
-  expect((await sendResetEmail('sam@mail.org')).error?.status).toBe(429);
-  expect((await sendResetEmail('sam@mail.org')).error?.status).toBe(429);
+  expect((await sendResetEmail('sam@mail.org', AUTH_REDIRECT_URL)).error?.status).toBe(429);
+  expect((await sendResetEmail('sam@mail.org', AUTH_REDIRECT_URL)).error?.status).toBe(429);
   if (!moves) challenge = first;
   await expect(tapLink()).resolves.toBe('signed_in');
   expect(events).toContain('PASSWORD_RECOVERY');

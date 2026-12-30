@@ -355,7 +355,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Refused here too, so an address without an account gets the same answer as one with.
     if (last !== undefined && Date.now() - last < RESEND_WAIT_MS) return { error: new Error(RESEND_TOO_SOON) };
     try {
-      const { error } = await sendResetEmail(email);
+      const { error } = await sendResetEmail(email, AUTH_REDIRECT_URL);
       if (error) return { error: requestResetError(error) };
       resetSentAt.current.set(key, Date.now());
       markResetAsked(true);

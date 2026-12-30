@@ -1,7 +1,6 @@
 // What the phone keeps for a password reset.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { AuthError } from '@supabase/supabase-js';
-import { AUTH_REDIRECT_URL } from './authRedirect';
 import { lastWrittenVerifier, sessionStorage } from './sessionStorage';
 import { supabase } from './supabase';
 import { reportError } from './errorReporting';
@@ -27,11 +26,11 @@ const verifierKey = () => `${supabase.auth['storageKey']}-code-verifier`;
  * link against the secret of the refused request. So both are kept: the earlier one in the
  * client's place, the refused one as a spare (see `restoreSpareVerifier`).
  */
-export async function sendResetEmail(email: string): Promise<{ error: AuthError | null }> {
+export async function sendResetEmail(email: string, redirectTo: string): Promise<{ error: AuthError | null }> {
   const before = await sessionStorage.getItem(verifierKey());
   let sent = false;
   try {
-    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: AUTH_REDIRECT_URL });
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
     sent = !error;
     return { error };
   } finally {
