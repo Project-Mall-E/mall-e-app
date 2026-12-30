@@ -11,6 +11,13 @@ import React, {
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { AUTH_REDIRECT_URL, setSessionFromUrl, type LinkFailure, type LinkResult } from '../lib/authRedirect';
+import {
+  readOpenReset,
+  readResetAsked,
+  saveOpenReset,
+  saveResetAsked,
+  sendResetEmail,
+} from '../lib/passwordReset';
 import type { Profile } from '../types';
 import { readSizePreferences } from '../utils/sizeProfile';
 
@@ -47,6 +54,16 @@ interface AuthContextType {
   /** Why the last email link that opened the app did not sign the user in, or null. */
   linkError: LinkFailure | null;
   clearLinkError: () => void;
+  /** Emails a password reset link. No error for an unknown address, so the app does not say who has an account. */
+  requestPasswordReset: (email: string) => Promise<{ error: Error | null }>;
+  /** True while the last email this phone asked for was a password reset. */
+  resetAsked: boolean;
+  /** True from the opening of a reset link until a new password is saved, also after a restart. */
+  resettingPassword: boolean;
+  /** Saves the new password of an open reset and signs out the other devices. */
+  saveNewPassword: (password: string) => Promise<{ error: Error | null; othersSignedOut?: boolean }>;
+  /** Leaves an open reset: signs out this phone only. */
+  abandonPasswordReset: () => Promise<{ error: Error | null }>;
 }
 
 export type ProfileStatus = 'loading' | 'ready' | 'error';
@@ -75,6 +92,24 @@ function resendError(error: { name?: string; status?: number }): Error {
   return new Error(RESEND_FAILED);
 }
 
+const RESET_FAILED = 'No email was sent. Try again later.';
+
+function requestResetError(error: { name?: string; status?: number }): Error {
+  if (error.status === 429) return new Error(RESEND_TOO_SOON);
+  if (error.name === 'AuthRetryableFetchError') return new Error(RESEND_OFFLINE);
+  return new Error(RESET_FAILED);
+}
+
+const SAVE_PASSWORD_FAILED = 'Could not save your password. Try again, or sign out and ask for a new link.';
+
+function savePasswordError(error: { name?: string; code?: string; message: string }): Error {
+  if (error.code === 'same_password') return new Error('Choose a password that is different from your old one.');
+  if (error.code === 'weak_password') return new Error(error.message);
+  if (error.code === 'reauthentication_needed') return new Error('This reset took too long. Sign out and ask for a new link.');
+  if (error.name === 'AuthRetryableFetchError') return new Error('Could not save your password. Check your connection and try again.');
+  return new Error(SAVE_PASSWORD_FAILED);
+}
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 async function fetchProfile(userId: string): Promise<Profile | null> {
@@ -95,7 +130,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [sessionLoading, setLoading] = useState(true);
+  // The account with an open password reset. `undefined` until the phone's storage is read.
+  const [openReset, setOpenReset] = useState<string | null | undefined>(undefined);
+  const [resetAsked, setResetAsked] = useState(false);
+  // When each address last got a reset email.
+  const resetSentAt = useRef(new Map<string, number>());
   const [profileStatus, setProfileStatus] = useState<ProfileStatus>('loading');
   const [linkError, setLinkError] = useState<LinkFailure | null>(null);
   // One result for each link, because the phone can deliver the same link twice.
@@ -169,6 +209,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(p);
   }, [user?.id]);
 
+  const markOpenReset = useCallback((userId: string | null) => {
+    setOpenReset(userId);
+    saveOpenReset(userId);
+  }, []);
+
+  const markResetAsked = useCallback((asked: boolean) => {
+    setResetAsked(asked);
+    saveResetAsked(asked);
+  }, []);
+
+  useEffect(() => {
+    // A link opened during this read is newer than what was stored.
+    readOpenReset().then((stored) => setOpenReset((current) => (current === undefined ? stored : current)));
+    readResetAsked().then((stored) => setResetAsked((current) => current || stored));
+  }, []);
+
   useEffect(() => {
     // INITIAL_SESSION gives the saved session, so there is no separate getSession() call.
     const {
@@ -177,6 +233,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(s);
       // A failed link no longer matters once the user is in, and must not greet them after sign-out.
       if (s || event === 'SIGNED_OUT') setLinkError(null);
+      // A reset link signs the user in; the app stays closed to them until the password is saved.
+      if (event === 'PASSWORD_RECOVERY' && s) {
+        markOpenReset(s.user.id);
+        markResetAsked(false);
+      }
+      if (event === 'SIGNED_OUT') markOpenReset(null);
       activeUserId.current = s?.user?.id ?? null;
       setUser(s?.user ?? null);
       if (s?.user?.id) {
@@ -193,7 +255,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     return () => subscription.unsubscribe();
-  }, [loadProfileWithStatus]);
+  }, [loadProfileWithStatus, markOpenReset, markResetAsked]);
 
   const retryProfile = useCallback(() => {
     if (!user?.id) return;
@@ -223,24 +285,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             emailRedirectTo: AUTH_REDIRECT_URL,
           },
         });
+        if (!error) markResetAsked(false);
         return { error: error ?? null };
       } catch {
         return { error: new Error('Could not sign up. Try again.') };
       }
     },
-    []
+    [markResetAsked]
   );
 
   const signIn = useCallback(
     async (email: string, password: string): Promise<{ error: Error | null }> => {
       try {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
+        // The password is known, so no reset is open any more.
+        if (!error) {
+          markOpenReset(null);
+          markResetAsked(false);
+        }
         return { error: error ?? null };
       } catch {
         return { error: new Error('Could not sign in. Try again.') };
       }
     },
-    []
+    [markOpenReset, markResetAsked]
   );
 
   const sendMagicLink = useCallback(async (email: string): Promise<{ error: Error | null }> => {
@@ -249,11 +317,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email,
         options: { shouldCreateUser: false, emailRedirectTo: AUTH_REDIRECT_URL },
       });
+      if (!error) markResetAsked(false);
       return { error: error ? sendLinkError(error) : null };
     } catch {
       return { error: new Error(SEND_LINK_FAILED) };
     }
-  }, []);
+  }, [markResetAsked]);
 
   const resendConfirmation = useCallback(async (email: string): Promise<{ error: Error | null }> => {
     const key = email.toLowerCase();
@@ -268,9 +337,58 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       if (error) return { error: resendError(error) };
       resentAt.current.set(key, Date.now());
+      markResetAsked(false);
       return { error: null };
     } catch {
       return { error: new Error(RESEND_FAILED) };
+    }
+  }, [markResetAsked]);
+
+  const requestPasswordReset = useCallback(async (email: string): Promise<{ error: Error | null }> => {
+    const key = email.toLowerCase();
+    const last = resetSentAt.current.get(key);
+    // Refused here too, so an address without an account gets the same answer as one with.
+    if (last !== undefined && Date.now() - last < RESEND_WAIT_MS) return { error: new Error(RESEND_TOO_SOON) };
+    try {
+      const { error } = await sendResetEmail(email);
+      if (error) return { error: requestResetError(error) };
+      resetSentAt.current.set(key, Date.now());
+      markResetAsked(true);
+      return { error: null };
+    } catch {
+      return { error: new Error(RESET_FAILED) };
+    }
+  }, [markResetAsked]);
+
+  const saveNewPassword = useCallback(
+    async (password: string): Promise<{ error: Error | null; othersSignedOut?: boolean }> => {
+      try {
+        const { error } = await supabase.auth.updateUser({ password });
+        if (error) return { error: savePasswordError(error) };
+      } catch {
+        return { error: new Error(SAVE_PASSWORD_FAILED) };
+      }
+      let othersSignedOut = false;
+      try {
+        const { error } = await supabase.auth.signOut({ scope: 'others' });
+        othersSignedOut = !error;
+      } catch {
+        // The password is saved; the screen says that the other devices are still signed in.
+      }
+      markOpenReset(null);
+      return { error: null, othersSignedOut };
+    },
+    [markOpenReset]
+  );
+
+  const abandonPasswordReset = useCallback(async (): Promise<{ error: Error | null }> => {
+    try {
+      // The client drops the local session even when the server cannot be told, and SIGNED_OUT
+      // then closes the reset.
+      await supabase.auth.signOut({ scope: 'local' });
+      return { error: null };
+    } catch {
+      return { error: new Error('Could not sign out. Try again.') };
     }
   }, []);
 
@@ -306,6 +424,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfileStatus('ready');
   }, []);
 
+  const loading = sessionLoading || openReset === undefined;
+  const resettingPassword = !!openReset && openReset === user?.id;
+
   const value = useMemo(
     () => ({
       session,
@@ -323,6 +444,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       openAuthLink,
       linkError,
       clearLinkError,
+      requestPasswordReset,
+      resetAsked,
+      resettingPassword,
+      saveNewPassword,
+      abandonPasswordReset,
     }),
     [
       session,
@@ -340,6 +466,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       openAuthLink,
       linkError,
       clearLinkError,
+      requestPasswordReset,
+      resetAsked,
+      resettingPassword,
+      saveNewPassword,
+      abandonPasswordReset,
     ]
   );
 

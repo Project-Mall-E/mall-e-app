@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Pressable, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
@@ -6,6 +7,8 @@ import { validateEmail } from '../lib/emailValidation';
 import type { LinkFailure } from '../lib/authRedirect';
 import AuthLayout from '../components/AuthLayout';
 import { TextField } from '../components/Form';
+import { Text } from '../components/AppText';
+import { useTheme } from '../context/ThemeContext';
 import type { AuthStackParamList } from '../types';
 
 type NavigationProp = NativeStackNavigationProp<AuthStackParamList>;
@@ -23,10 +26,20 @@ const LINK_FAILURE_MESSAGES: Record<LinkFailure, string> = {
 };
 
 const LINK_FAILURE_NEXT_STEP = 'You can send a new confirmation email, or sign in with your password.';
+const RESET_FAILURE_NEXT_STEP = 'You can ask for a new password reset link, or sign in with your password.';
 
 export default function SignInScreen() {
   const navigation = useNavigation<NavigationProp>();
-  const { signIn, sendMagicLink, resendConfirmation, linkError, clearLinkError } = useAuth();
+  const {
+    signIn,
+    sendMagicLink,
+    resendConfirmation,
+    requestPasswordReset,
+    resetAsked,
+    linkError,
+    clearLinkError,
+  } = useAuth();
+  const { colors } = useTheme();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -35,6 +48,9 @@ export default function SignInScreen() {
   const [linkSentTo, setLinkSentTo] = useState<string | null>(null);
 
   const [confirmationSentTo, setConfirmationSentTo] = useState<string | null>(null);
+
+  const [forgot, setForgot] = useState(false);
+  const [resetSentTo, setResetSentTo] = useState<string | null>(null);
 
   const [shownLinkError, setShownLinkError] = useState(linkError);
 
@@ -45,6 +61,8 @@ export default function SignInScreen() {
       setError(null);
       setLinkSentTo(null);
       setConfirmationSentTo(null);
+      setForgot(false);
+      setResetSentTo(null);
     }
   }
 
@@ -115,6 +133,37 @@ export default function SignInScreen() {
     setConfirmationSentTo(trimmedEmail);
   };
 
+  const handleReset = async () => {
+    setError(null);
+    const trimmedEmail = email.trim();
+    const emailError = validateEmail(trimmedEmail);
+    if (emailError) {
+      setError(emailError);
+      return;
+    }
+    setSendingLink(true);
+    const { error: err } = await requestPasswordReset(trimmedEmail);
+    setSendingLink(false);
+    if (err) {
+      setError(err.message);
+      return;
+    }
+    clearLinkError();
+    setForgot(false);
+    setResetSentTo(trimmedEmail);
+  };
+
+  const openForgot = () => {
+    setError(null);
+    clearLinkError();
+    setForgot(true);
+  };
+
+  const closeForgot = () => {
+    setError(null);
+    setForgot(false);
+  };
+
   const leaveLinkError = () => {
     setError(null);
     clearLinkError();
@@ -137,6 +186,24 @@ export default function SignInScreen() {
     />
   );
 
+  // The app cannot read from a failed link which email it was, so both can be asked for again.
+  if (linkError && resetAsked) {
+    return (
+      <AuthLayout
+        title="That link did not work"
+        subtitle={`${LINK_FAILURE_MESSAGES[linkError]} ${RESET_FAILURE_NEXT_STEP}`}
+        error={error}
+        buttonLabel="Send new reset link"
+        onSubmit={handleReset}
+        loading={sendingLink}
+        secondary={{ label: 'Sign in with password', onPress: leaveLinkError }}
+        link={{ question: 'Was it a confirmation email?', action: 'Send a new one', onPress: handleResend }}
+      >
+        {emailField}
+      </AuthLayout>
+    );
+  }
+
   if (linkError) {
     return (
       <AuthLayout
@@ -147,9 +214,37 @@ export default function SignInScreen() {
         onSubmit={handleResend}
         loading={sendingLink}
         secondary={{ label: 'Sign in with password', onPress: leaveLinkError }}
+        link={{ question: 'Was it a password reset?', action: 'Get a new link', onPress: openForgot }}
       >
         {emailField}
       </AuthLayout>
+    );
+  }
+
+  if (forgot) {
+    return (
+      <AuthLayout
+        title="Reset your password"
+        subtitle="Enter your email address and we will send you a link to choose a new password."
+        error={error}
+        buttonLabel="Send reset link"
+        onSubmit={handleReset}
+        loading={sendingLink}
+        secondary={{ label: 'Back to Sign in', onPress: closeForgot }}
+      >
+        {emailField}
+      </AuthLayout>
+    );
+  }
+
+  if (resetSentTo) {
+    return (
+      <AuthLayout
+        title="Check your email"
+        subtitle={`If there is an account for ${resetSentTo}, we sent it a password reset link. Open the link on this phone.`}
+        buttonLabel="Back to Sign in"
+        onSubmit={() => setResetSentTo(null)}
+      />
     );
   }
 
@@ -196,6 +291,20 @@ export default function SignInScreen() {
         autoCorrect={false}
         editable={!loading && !sendingLink}
       />
+      <Pressable
+        style={({ pressed }) => [styles.forgot, pressed && styles.pressed]}
+        onPress={openForgot}
+        disabled={loading || sendingLink}
+        accessibilityRole="link"
+      >
+        <Text style={[styles.forgotText, { color: colors.primary }]}>Forgot password?</Text>
+      </Pressable>
     </AuthLayout>
   );
 }
+
+const styles = StyleSheet.create({
+  forgot: { alignSelf: 'flex-end', minHeight: 48, justifyContent: 'center', paddingHorizontal: 4 },
+  forgotText: { fontSize: 15, fontWeight: '600' },
+  pressed: { opacity: 0.7 },
+});

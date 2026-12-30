@@ -7,14 +7,20 @@ import { useUserActions, useUserSelector } from '../context/UserContext';
 import AuthNavigator from './AuthNavigator';
 import AppNavigator from './AppNavigator';
 import OnboardingNavigator from './OnboardingNavigator';
+import NewPasswordScreen from '../screens/NewPasswordScreen';
 import EmptyState from '../components/EmptyState';
 import LogoLoader from '../components/LogoLoader';
 
 export default function RootNavigator() {
-  const { session, loading, profile, profileStatus, retryProfile } = useAuth();
+  const { session, loading, profile, profileStatus, retryProfile, resettingPassword } = useAuth();
   const accountDataStatus = useUserSelector((values) => values.accountDataStatus);
   const { retryAccountData } = useUserActions();
   const { colors } = useTheme();
+
+  // A reset link signs the user in, but the app waits for the new password.
+  if (!loading && session != null && resettingPassword) {
+    return <NewPasswordScreen />;
+  }
 
   // With a session, wait for the profile too, so a returning user never sees a flash of onboarding.
   // Also wait for the saved items, so a tap cannot be lost before they load.

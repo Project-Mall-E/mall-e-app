@@ -86,6 +86,12 @@ Sign in also offers an emailed link (`signInWithOtp`, no new accounts). The link
 
 A link that does not sign the user in shows why, with a button that sends the sign-up confirmation email again (`resend`, at most once a minute for each address) and the way back to password sign-in. Test it on Android with `adb shell am start -a android.intent.action.VIEW -d 'com.celestialdragonfly.malle://auth/callback?error=access_denied&error_code=otp_expired'`.
 
+### Password reset
+
+**Forgot password?** on Sign in calls `resetPasswordForEmail`. The link signs the user in, and the app shows only the new password screen until a password is saved, also after a restart. The **Reset Password** email template in the dashboard must contain `{{ .ConfirmationURL }}`, and the redirect URL below must be allowed. A link works only on the phone that asked for it.
+
+When the server refuses a second request as too soon, it can already expect the secret of that refused request for the first link. So the app keeps both secrets and tries the second one if the first does not match (see [`src/lib/passwordReset.ts`](src/lib/passwordReset.ts)).
+
 ### Supabase Auth settings
 
 These settings live only in the Supabase dashboard (**Authentication**). The app's own checks do not protect the API, so the hosted project must have these values. If you change one, update this table.

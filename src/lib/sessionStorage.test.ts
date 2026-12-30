@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { createClient } from '@supabase/supabase-js';
-import { encryptedStorage } from './sessionStorage';
+import { encryptedStorage, latestCodeVerifier, sessionStorage } from './sessionStorage';
 
 // Real AES-256-GCM from Node stands in for the native module.
 jest.mock('expo-crypto', () => {
@@ -193,4 +193,14 @@ it('saves nothing, and says so, when the session cannot be encrypted', async () 
 
   await expect(encryptedStorage.setItem(NAME, SESSION)).rejects.toThrow('keystore unavailable');
   expect(await raw()).toBeNull();
+});
+
+describe('latestCodeVerifier', () => {
+  it('remembers the newest link secret after it was removed, and no other value', async () => {
+    await sessionStorage.setItem('sb-test-auth-token-code-verifier', '"first"');
+    await sessionStorage.setItem('sb-test-auth-token-code-verifier', '"second/recovery"');
+    await sessionStorage.removeItem('sb-test-auth-token-code-verifier');
+    await sessionStorage.setItem('sb-test-auth-token', '{"a":1}');
+    expect(latestCodeVerifier()).toBe('"second/recovery"');
+  });
 });

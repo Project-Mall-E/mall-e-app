@@ -3,6 +3,7 @@
   "ignorePaths": ["src/types/database.ts"],
   "words": [
     "isready",
+    "reauthentication",
     "ndims",
     "plpgsql",
     "prefs",

@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { forgetSpareVerifier, restoreSpareVerifier } from './passwordReset';
 
 /** Deep link scheme registered in app.json, AndroidManifest.xml and Info.plist. */
 export const AUTH_SCHEME = 'com.celestialdragonfly.malle';
@@ -46,8 +47,14 @@ export async function setSessionFromUrl(url: string): Promise<LinkResult> {
     if (errorCode || params.get('error')) return failureFor({ code: errorCode ?? undefined });
     const code = params.get('code');
     if (!code) return 'invalid';
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    return error ? failureFor(error) : 'signed_in';
+    let { error } = await supabase.auth.exchangeCodeForSession(code);
+    // A wrong secret does not use up the link, so the spare one can be tried.
+    if (error && failureFor(error) === 'other_phone' && (await restoreSpareVerifier())) {
+      ({ error } = await supabase.auth.exchangeCodeForSession(code));
+    }
+    if (error) return failureFor(error);
+    await forgetSpareVerifier().catch(() => {});
+    return 'signed_in';
   } catch {
     return 'invalid';
   }
