@@ -32,7 +32,7 @@ This app uses **Expo Developer Builds** (a custom dev client), not Expo Go. You 
 
 ```bash
 cd mall-e-app        # the folder name is mall-e-app if you cloned with the default name
-npm ci               # Install the locked dependencies (includes postinstall patches)
+npm ci               # Install the locked dependencies
 npm run web          # Run in browser (no native setup required)
 # Or for native:
 npx expo run:ios     # Build and run on iOS simulator (Mac only)
@@ -208,7 +208,7 @@ cd mall-e-app
 npm ci
 ```
 
-- **First run:** `npm ci` also runs `patch-package` (postinstall) to apply any patches in `patches/` (there are none today). Commit `package-lock.json` so everyone gets the same versions.
+- Commit `package-lock.json` so everyone gets the same versions.
 - See [Dependencies](#dependencies) for full instructions on installing, upgrading, adding, and troubleshooting dependencies.
 
 ### Git hooks (Lefthook)
@@ -305,7 +305,6 @@ cd mall-e-app
 npm ci
 ```
 
-- This runs the `postinstall` script (`patch-package`), which applies patches in a `patches/` folder if there is one (there is none today). No extra step needed.
 - `npm ci` installs exactly what `package-lock.json` lists. It fails if the lockfile does not match `package.json`.
 - When you change a dependency, use `npm install` and commit `package.json` and `package-lock.json` together.
 - CI runs `npm run audit:check`. It fails on a new high or critical advisory in the app dependencies. If you cannot fix one, add it to `audit-exceptions.json` with the reason and a date for the next review.
