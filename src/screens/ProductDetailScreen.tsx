@@ -25,7 +25,8 @@ import ProductPrice from '../components/ProductPrice';
 import HeartButton from '../components/HeartButton';
 import ProductSizes from '../components/ProductSizes';
 import ProductPhoto from '../components/ProductPhoto';
-import { UNAVAILABLE_LABEL } from '../components/ProductCard';
+import { PRICE_DROPPED_LABEL, UNAVAILABLE_LABEL } from '../components/ProductCard';
+import { formatAmount, hasPriceDropped, readCurrentPrice } from '../utils/priceDisplay';
 import { FEED } from '../components/feedLayout';
 import { RootStackParamList } from '../types';
 import { formatTagLabel } from '../utils/searchFilters';
@@ -54,6 +55,9 @@ const ProductDetailScreen = () => {
   const [reached, setReached] = useState(0);
 
   const images = productPhotos(product);
+  // Only a product opened from favorites or a list has a saved price.
+  const savedPrice =
+    product.saved_price === undefined ? null : readCurrentPrice(product.saved_price);
 
   const handleImageReach = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, layoutMeasurement } = event.nativeEvent;
@@ -162,6 +166,16 @@ const ProductDetailScreen = () => {
           <StoreFollowButton store={product.store} color={colors.textSecondary} />
           <Text style={[s.itemName, { color: colors.text }]}>{product.item_name}</Text>
           <ProductPrice product={product} color={colors.text} secondaryColor={colors.textSecondary} />
+          {savedPrice !== null ? (
+            <Text style={[s.itemName, { color: colors.textSecondary }]}>
+              {`Price when saved: ${formatAmount(savedPrice)}`}
+            </Text>
+          ) : null}
+          {hasPriceDropped(product) ? (
+            <Text style={[s.itemName, s.priceDropped, { color: colors.text }]}>
+              {PRICE_DROPPED_LABEL}
+            </Text>
+          ) : null}
           {product.unavailable ? (
             <Text style={[s.itemName, { color: colors.error }]}>{UNAVAILABLE_LABEL}</Text>
           ) : null}
@@ -265,6 +279,9 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
     itemName: {
       fontSize: 15,
       lineHeight: 20,
+    },
+    priceDropped: {
+      fontWeight: '600',
     },
     shopButton: {
       backgroundColor: colors.primary,

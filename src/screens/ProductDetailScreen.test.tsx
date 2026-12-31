@@ -229,3 +229,33 @@ describe('ProductDetailScreen', () => {
     expect(await screen.findByLabelText('Remove from favorites')).toBeTruthy();
   });
 });
+
+describe('ProductDetailScreen saved price', () => {
+  const original = { ...mockProduct };
+  beforeEach(() => mockRead.mockResolvedValue({ data: null, error: null }));
+  afterEach(() => {
+    delete (mockProduct as { saved_price?: string }).saved_price;
+    Object.assign(mockProduct, original);
+  });
+
+  it('shows the saved price, the current price and the drop', async () => {
+    Object.assign(mockProduct, { saved_price: '$90' });
+    await renderScreen();
+    expect(screen.getByText('$70')).toBeTruthy();
+    expect(screen.getByText('Price when saved: $90')).toBeTruthy();
+    expect(screen.getByText('Price dropped')).toBeTruthy();
+  });
+
+  it('shows the saved price with no drop when the price is higher', async () => {
+    Object.assign(mockProduct, { saved_price: '$60' });
+    await renderScreen();
+    expect(screen.getByText('Price when saved: $60')).toBeTruthy();
+    expect(screen.queryByText('Price dropped')).toBeNull();
+  });
+
+  it('shows neither for a product that was not opened from the saved items', async () => {
+    await renderScreen();
+    expect(screen.queryByText(/Price when saved/)).toBeNull();
+    expect(screen.queryByText('Price dropped')).toBeNull();
+  });
+});

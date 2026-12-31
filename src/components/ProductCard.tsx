@@ -5,7 +5,7 @@ import { Product } from '../types';
 import { useIsFavorite, useUserActions } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
 import { formatStoreName } from '../utils/storeName';
-import { getPriceDisplay } from '../utils/priceDisplay';
+import { getPriceDisplay, hasPriceDropped } from '../utils/priceDisplay';
 import { FEED } from './feedLayout';
 import { getProductCardWidth } from './productCardLayout';
 import ProductPhoto from './ProductPhoto';
@@ -31,6 +31,7 @@ interface ProductCardProps {
 const PRESSED_CARD_STYLE = { opacity: 0.7 } as const;
 
 export const UNAVAILABLE_LABEL = 'No longer available';
+export const PRICE_DROPPED_LABEL = 'Price dropped';
 
 /** What a screen reader says for a tile that shows only the photo. */
 function getPhotoTileLabel(product: Product): string {
@@ -41,6 +42,7 @@ function getPhotoTileLabel(product: Product): string {
     current ? `price ${current}` : '',
     original ? `original price ${original}` : '',
     product.unavailable ? UNAVAILABLE_LABEL : '',
+    hasPriceDropped(product) ? PRICE_DROPPED_LABEL : '',
   ]
     .filter(Boolean)
     .join(', ');
@@ -63,6 +65,8 @@ const ProductCard = memo(function ProductCard({
   // Photo-only tiles are in the three column grid, full cards in the two column one.
   const photoWidth = getProductCardWidth(imageOnly ? 3 : 2, windowWidth);
 
+  const dropped = hasPriceDropped(product);
+
   const handleFavoritePress = useCallback(() => {
     toggleFavorite(product);
   }, [toggleFavorite, product]);
@@ -84,7 +88,11 @@ const ProductCard = memo(function ProductCard({
         accessibilityLabel={
           imageOnly
             ? getPhotoTileLabel(product)
-            : [productLabel(product), product.unavailable ? UNAVAILABLE_LABEL : '']
+            : [
+                productLabel(product),
+                product.unavailable ? UNAVAILABLE_LABEL : '',
+                dropped ? PRICE_DROPPED_LABEL : '',
+              ]
                 .filter(Boolean)
                 .join(', ')
         }
@@ -93,14 +101,24 @@ const ProductCard = memo(function ProductCard({
         onLongPress={handleLongPress}
         onPress={handleCardPress}
       >
-        <ProductPhoto
-          link={product.item_image_link}
-          width={photoWidth}
-          style={[styles.photo, { backgroundColor: colors.border }]}
-          contentFit="cover"
-          contentPosition="top"
-          cachePolicy="memory-disk"
-        />
+        <View>
+          <ProductPhoto
+            link={product.item_image_link}
+            width={photoWidth}
+            style={[styles.photo, { backgroundColor: colors.border }]}
+            contentFit="cover"
+            contentPosition="top"
+            cachePolicy="memory-disk"
+          />
+          {dropped ? (
+            // On the photo, because the three column grid shows no price.
+            <View style={[styles.dropped, { backgroundColor: colors.primary }]}>
+              <Text style={[styles.droppedText, { color: colors.primaryText }]}>
+                {PRICE_DROPPED_LABEL}
+              </Text>
+            </View>
+          ) : null}
+        </View>
         {product.unavailable ? (
           // Over the photo, so the tile keeps the height of the others.
           <View style={[styles.unavailable, { backgroundColor: colors.surfaceRaised }]}>
@@ -130,6 +148,15 @@ const styles = StyleSheet.create({
   card: { width: '100%', marginBottom: FEED.groupGap },
   imageOnlyCard: { width: '100%', marginBottom: FEED.columnGap },
   photo: { width: '100%', aspectRatio: 4 / 5, borderRadius: FEED.radius },
+  dropped: {
+    position: 'absolute',
+    left: 4,
+    bottom: 4,
+    paddingVertical: 2,
+    paddingHorizontal: 6,
+    borderRadius: 4,
+  },
+  droppedText: { fontSize: 11, fontWeight: '600' },
   unavailable: {
     position: 'absolute',
     top: 0,

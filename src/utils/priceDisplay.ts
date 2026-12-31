@@ -41,3 +41,51 @@ export function getPriceDisplay(product: Pick<Product, 'price' | 'original_price
   const onSale = product.on_sale === true || (!!original && !!current && toNumber(original) > toNumber(current));
   return { current, original: onSale ? original : undefined, onSale };
 }
+
+const AMOUNT = String.raw`\$(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?`;
+/** "$110", or "$19.95 $15.00": the original price, then the current one. */
+const DOLLARS = new RegExp(`^${AMOUNT}(?:\\s+${AMOUNT})?$`);
+/** "100 USD". */
+const USD = /^(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})? USD$/;
+/** "Was $100, now $70", which some stores follow with the two amounts again. */
+const WAS_THEN_NOW = new RegExp(
+  `^was\\s*${AMOUNT}\\s*,?\\s*now\\s*${AMOUNT}(?:\\s*${AMOUNT}\\s*${AMOUNT})?$`,
+  'i'
+);
+
+const amountOf = (whole: string, cents = '') => Number(whole.replace(/,/g, '') + cents);
+
+/**
+ * The current price in a price text, or null when the form is not clear (a range,
+ * "From $10", another currency), so that no price drop is claimed from a guess.
+ */
+export function readCurrentPrice(text: string): number | null {
+  const value = text.trim();
+  const usd = value.match(USD);
+  if (usd) return amountOf(usd[1], usd[2]);
+  const wasNow = value.match(WAS_THEN_NOW);
+  if (wasNow) return amountOf(wasNow[3], wasNow[4]);
+  const dollars = value.match(DOLLARS);
+  if (!dollars) return null;
+  const first = amountOf(dollars[1], dollars[2]);
+  if (dollars[3] === undefined) return first;
+  const second = amountOf(dollars[3], dollars[4]);
+  return second <= first ? second : null;
+}
+
+/** True when an available saved item now costs less than when it was saved. */
+export function hasPriceDropped(
+  product: Pick<Product, 'price' | 'saved_price' | 'unavailable'>
+): boolean {
+  if (product.unavailable || product.saved_price === undefined) return false;
+  const saved = readCurrentPrice(product.saved_price);
+  const current = readCurrentPrice(product.price);
+  return saved !== null && current !== null && current < saved;
+}
+
+/** The items with a price drop first. Each of the two groups keeps its order. */
+export function priceDropsFirst(products: Product[]): Product[] {
+  const dropped = products.filter(hasPriceDropped);
+  if (dropped.length === 0) return products;
+  return [...dropped, ...products.filter((p) => !hasPriceDropped(p))];
+}

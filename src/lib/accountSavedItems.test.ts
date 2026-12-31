@@ -256,3 +256,57 @@ it('does not show an empty account when a new phone cannot reach it', async () =
   await expect(store.load(A)).rejects.toThrow('Network request failed');
   expect(store.items(A)).toBeNull();
 });
+
+it('keeps the saved price apart from the current price, also over a restart', async () => {
+  const { client, tables, state } = setUp();
+  const { store, items } = await open(client);
+  store.createList(A, { id: 'l', name: 'Sale', products: [], createdAt: '2026-01-01T00:00:00.000Z' });
+  store.addFavorite(A, makeProduct(3));
+  store.addToList(A, 'l', makeProduct(4));
+  await settle();
+  const saved = () => [items().favorites[0], items().lists[0].products[0]];
+  expect(saved().map((p) => p.saved_price)).toEqual(['$3.00', '$4.00']);
+
+  tables.products = [catalogRow(3, 2), catalogRow(4, 1)];
+  store.refresh!();
+  await settle();
+  const prices = (products: { price: string; saved_price?: string }[]) =>
+    products.map((p) => [p.price, p.saved_price]);
+  expect(prices(saved())).toEqual([
+    ['$2.00', '$3.00'],
+    ['$1.00', '$4.00'],
+  ]);
+
+  // Started again with only the copy on the phone.
+  store.close();
+  state.offline = true;
+  const restarted = await open(client);
+  expect(prices([restarted.items().favorites[0], restarted.items().lists[0].products[0]])).toEqual([
+    ['$2.00', '$3.00'],
+    ['$1.00', '$4.00'],
+  ]);
+});
+
+it('takes the current price as the saved one when an item is saved again', async () => {
+  const { client, tables } = setUp();
+  const { store, items } = await open(client);
+  const old = { ...makeProduct(3), price: '$2', saved_price: '$3' };
+
+  store.addFavorite(A, old);
+  expect(items().favorites[0].saved_price).toBe('$2');
+  await settle();
+  expect(tables.product_favorites[0].price_text).toBe('$2');
+});
+
+it('keeps the saved price of a product that left the catalog', async () => {
+  const { client, tables } = setUp();
+  const { store, items } = await open(client);
+  store.addFavorite(A, makeProduct(3));
+  await settle();
+
+  tables.products = [];
+  store.refresh!();
+  await settle();
+
+  expect(items().favorites[0]).toMatchObject({ unavailable: true, saved_price: '$3.00' });
+});

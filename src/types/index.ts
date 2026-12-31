@@ -20,6 +20,8 @@ export interface Product {
   style_group_id?: string;
   /** Set in a feed when the product has no information to match the profile with. */
   match_level?: number;
+  /** Price text from when the item was saved to the account. Only set on favorites and list items. */
+  saved_price?: string;
   /** Set on a saved product that the catalog no longer has. */
   unavailable?: boolean;
 }

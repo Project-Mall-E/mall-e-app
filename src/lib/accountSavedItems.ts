@@ -73,6 +73,9 @@ const noData = (): SavedData => ({ subscribedStores: [], favorites: [], lists: [
 const without = (products: Product[], link: string) => products.filter((p) => p.item_link !== link);
 const has = (products: Product[], link: string) => products.some((p) => p.item_link === link);
 
+/** The account keeps the price at the time of the save, so the phone does too. */
+const asSaved = (product: Product): Product => ({ ...product, saved_price: product.price });
+
 function apply(data: SavedData, change: Change): SavedData {
   const { subscribedStores: stores, favorites, lists } = data;
   const editList = (listId: string, edit: (products: Product[]) => Product[]): SavedData => ({
@@ -89,7 +92,7 @@ function apply(data: SavedData, change: Change): SavedData {
     case 'favorite':
       return has(favorites, change.product.item_link)
         ? data
-        : { ...data, favorites: [change.product, ...favorites] };
+        : { ...data, favorites: [asSaved(change.product), ...favorites] };
     case 'unfavorite':
       return { ...data, favorites: without(favorites, change.link) };
     case 'createList': {
@@ -101,7 +104,7 @@ function apply(data: SavedData, change: Change): SavedData {
       return { ...data, lists: lists.filter((l) => l.id !== change.id) };
     case 'addItem':
       return editList(change.listId, (products) =>
-        has(products, change.product.item_link) ? products : [...products, change.product]
+        has(products, change.product.item_link) ? products : [...products, asSaved(change.product)]
       );
     case 'removeItem':
       return editList(change.listId, (products) => without(products, change.link));
@@ -383,8 +386,10 @@ async function readAccount(client: Client, userId: string, known: SavedData): Pr
     [...known.favorites, ...known.lists.flatMap((l) => l.products)].map((p) => [p.item_link, p])
   );
   const toProduct = (row: ItemRow): Product => {
+    // The catalog gives the current price; the row has the price from the first save.
+    const saved = row.price_text === null ? {} : { saved_price: row.price_text };
     const current = found.get(row.item_link);
-    if (current) return current;
+    if (current) return { ...current, ...saved };
     const last = before.get(row.item_link) ?? {
       store: row.store,
       item_name: row.item_name,
@@ -393,7 +398,7 @@ async function readAccount(client: Client, userId: string, known: SavedData): Pr
       price: row.price_text ?? '',
       tags: [],
     };
-    return asked.has(row.item_link) ? { ...last, unavailable: true } : last;
+    return { ...last, ...saved, ...(asked.has(row.item_link) ? { unavailable: true } : {}) };
   };
 
   return {

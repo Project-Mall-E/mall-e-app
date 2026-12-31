@@ -261,3 +261,27 @@ describe('ProfileSavedSection Android Back', () => {
     expect(screen.getByText('2 items')).toBeTruthy();
   });
 });
+
+describe('ProfileSavedSection price drops', () => {
+  const unchanged = { ...makeProduct(1), saved_price: '$1' };
+  const cheaper = { ...makeProduct(2), saved_price: '$9' };
+
+  const names = () =>
+    screen.getAllByRole('button', { name: /Item \d/ }).map((n) => n.props.accessibilityLabel.match(/Item \d/)[0]);
+
+  it.each(['favorites', 'lists'] as const)('shows the cheaper item first in %s', async (tab) => {
+    await AsyncStorage.setItem(
+      KEY,
+      JSON.stringify({
+        subscribedStores: [],
+        favorites: [unchanged, cheaper],
+        lists: [{ id: 'a', name: 'Summer', products: [unchanged, cheaper], createdAt }],
+        favoritesNewestFirst: true,
+      })
+    );
+    await render(<ProfileSavedSection contentTab={tab} />, { wrapper: Providers });
+    await act(async () => {});
+    if (tab === 'lists') await fireEvent.press(screen.getByText('Summer'));
+    expect(names()).toEqual(['Item 2', 'Item 1']);
+  });
+});

@@ -79,3 +79,19 @@ describe('ProductCard image-only tile', () => {
     expect(onRemove).toHaveBeenCalledWith(product);
   });
 });
+
+describe('ProductCard price drop', () => {
+  const product = { ...makeProduct(1), store: 'princess-polly', item_name: 'Linen Dress', price: '$40', saved_price: '$55' };
+
+  it.each(['default', 'imageOnly'] as const)('marks the %s tile and says it', async (variant) => {
+    await render(<ProductCard product={product} onPress={jest.fn()} variant={variant} />, { wrapper: Providers });
+    expect(screen.getByText('Price dropped')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Linen Dress.*, Price dropped$/ })).toBeTruthy();
+  });
+
+  it('has no mark when the price is the same', async () => {
+    await render(<ProductCard product={{ ...product, saved_price: '$40' }} onPress={jest.fn()} />, { wrapper: Providers });
+    expect(screen.queryByText('Price dropped')).toBeNull();
+    expect(screen.queryByLabelText(/Price dropped/)).toBeNull();
+  });
+});

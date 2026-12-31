@@ -23,6 +23,7 @@ import ProductGrid from './ProductGrid';
 import ProductPhoto from './ProductPhoto';
 import { useUser } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
+import { priceDropsFirst } from '../utils/priceDisplay';
 import { RootStackParamList, Product } from '../types';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -142,7 +143,7 @@ export default function ProfileSavedSection({ contentTab, paneVisible = true }: 
     return (
       <View style={s.screen}>
         <ProductGrid
-          products={favorites}
+          products={priceDropsFirst(favorites)}
           onProductPress={handleProductPress}
           numColumns={3}
           cardVariant="imageOnly"
@@ -198,7 +199,7 @@ export default function ProfileSavedSection({ contentTab, paneVisible = true }: 
           </Pressable>
         </View>
         <ProductGrid
-          products={list.products}
+          products={priceDropsFirst(list.products)}
           onProductPress={handleProductPress}
           removeEditMode={removeEditMode}
           onRemoveEditModeChange={setRemoveEditMode}
