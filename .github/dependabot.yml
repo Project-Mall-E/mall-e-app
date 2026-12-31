@@ -42,6 +42,15 @@ updates:
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # Expo SDK 58 expects ~8.28.1, and `npx expo install --check` fails on a newer one. CI does not run that check.
+      - dependency-name: "@sentry/react-native"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # eslint-plugin-react, which eslint-config-expo uses, does not allow ESLint 10, so the install fails.
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      # Expo's Babel preset is built on Babel 7 plugins, so Babel 8 gives the app nothing.
+      - dependency-name: "@babel/core"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
