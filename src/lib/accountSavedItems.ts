@@ -387,7 +387,8 @@ async function readAccount(client: Client, userId: string, known: SavedData): Pr
   );
   const toProduct = (row: ItemRow): Product => {
     // The catalog gives the current price; the row has the price from the first save.
-    const saved = row.price_text === null ? {} : { saved_price: row.price_text };
+    // Always set, so a row with no price does not take the one that another row left in `before`.
+    const saved = { saved_price: row.price_text ?? undefined };
     const current = found.get(row.item_link);
     if (current) return { ...current, ...saved };
     const last = before.get(row.item_link) ?? {

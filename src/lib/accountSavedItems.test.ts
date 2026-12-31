@@ -310,3 +310,29 @@ it('keeps the saved price of a product that left the catalog', async () => {
 
   expect(items().favorites[0]).toMatchObject({ unavailable: true, saved_price: '$3.00' });
 });
+
+it('does not give a row with no price the saved price of another row', async () => {
+  const { client, tables } = setUp();
+  let catalogDown = false;
+  const flaky = {
+    auth: (client as { auth: unknown }).auth,
+    from: (table: string) => {
+      if (catalogDown && table === 'products') throw new Error('No catalog');
+      return (client as { from: (name: string) => unknown }).from(table);
+    },
+  } as never;
+  const { store, items } = await open(flaky);
+  store.createList(A, { id: 'l', name: 'Sale', products: [], createdAt: '2026-01-01T00:00:00.000Z' });
+  store.addFavorite(A, makeProduct(3));
+  store.addToList(A, 'l', makeProduct(3));
+  await settle();
+  tables.product_favorites[0].price_text = null;
+  tables.list_items[0].price_text = '$9';
+
+  catalogDown = true;
+  store.refresh!();
+  await settle();
+
+  expect(items().lists[0].products[0].saved_price).toBe('$9');
+  expect(items().favorites[0].saved_price).toBeUndefined();
+});
