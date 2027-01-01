@@ -35,4 +35,6 @@ npx cspell --no-progress "**/*.{js,ts,jsx,tsx}"
 npm run audit:check
 ```
 
+If you change a file in `supabase/functions/`, also run the Deno type check in `supabase/functions/README.md`.
+
 `npm test` includes a check that every path named in this file and in `.cursor/rules/react-native-best-practices.mdc` exists (`scripts/agent-docs.test.js`).

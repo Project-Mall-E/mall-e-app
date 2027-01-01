@@ -1,5 +1,15 @@
 # Edge Functions
 
+## Type check
+
+`npm run typecheck`, ESLint and the Jest tests do not check the types of these files. CI checks them with Deno. To run the same check, install [Deno](https://docs.deno.com/runtime/getting_started/installation/) 2.9.10 (the version in `.github/workflows/test.yml`), then run this from the repository root:
+
+```bash
+deno check --no-config --no-lock --node-modules-dir=none 'supabase/functions/**/*.ts'
+```
+
+The command does not change the app's `node_modules`.
+
 ## delete-account
 
 Deletes every file in the signed-in caller's `avatars` folder (subfolders included), then the auth user. If a file cannot be removed, it answers 500 and keeps the account. `profiles` and `store_favorites` rows go with the user through `ON DELETE CASCADE`.
