@@ -32,6 +32,14 @@ function letterOf(display: string): string {
   return first >= 'A' && first <= 'Z' ? first : '#';
 }
 
+/** Order of two stores by the name the user sees. */
+export function compareStores(a: StoreEntry, b: StoreEntry): number {
+  return (
+    a.display.localeCompare(b.display, undefined, { sensitivity: 'base' }) ||
+    a.name.localeCompare(b.name)
+  );
+}
+
 /** Sort stores by the name the user sees and group them under sticky letter headers. "#" goes last. */
 export function groupStoresByLetter(names: string[]): StoreSection[] {
   const seen = new Set<string>();
@@ -42,11 +50,7 @@ export function groupStoresByLetter(names: string[]): StoreSection[] {
     seen.add(name);
     entries.push({ name, display });
   }
-  entries.sort(
-    (a, b) =>
-      a.display.localeCompare(b.display, undefined, { sensitivity: 'base' }) ||
-      a.name.localeCompare(b.name)
-  );
+  entries.sort(compareStores);
   const byLetter = new Map<string, StoreEntry[]>();
   for (const entry of entries) {
     const letter = letterOf(entry.display);

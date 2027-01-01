@@ -16,6 +16,7 @@ import { useSubscribedStores } from '../context/UserContext';
 import { useStores } from '../hooks/useStores';
 import { useTheme } from '../context/ThemeContext';
 import { formatStoreName } from '../utils/storeName';
+import { compareStores } from '../utils/groupStoresByLetter';
 
 interface FilterModalProps {
   visible: boolean;
@@ -40,9 +41,15 @@ const FilterModal: React.FC<FilterModalProps> = ({
 
   const [filterSubscribedOnly, setFilterSubscribedOnly] = useState(showSubscribedOnly);
 
-  const displayStores = filterSubscribedOnly
+  const displayStores = (filterSubscribedOnly
     ? allStores.filter(store => subscribedStores.includes(store))
-    : allStores;
+    : [...allStores]
+  ).sort((a, b) =>
+    compareStores(
+      { name: a, display: formatStoreName(a) },
+      { name: b, display: formatStoreName(b) },
+    ),
+  );
 
   const isStoreSelected = (store: string) => {
     return selectedStores.length === 0 || selectedStores.includes(store);

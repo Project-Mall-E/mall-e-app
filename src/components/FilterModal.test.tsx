@@ -6,8 +6,11 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import FilterModal from "./FilterModal";
 import { Providers } from "../testUtils";
 
+const DEFAULT_STORES = ["Nike", "Zara", "Gap"];
+let mockStores: string[];
+
 jest.mock("../hooks/useStores", () => ({
-  useStores: () => ({ stores: ["Nike", "Zara", "Gap"], loading: false, error: null, refetch: jest.fn() }),
+  useStores: () => ({ stores: mockStores, loading: false, error: null, refetch: jest.fn() }),
 }));
 
 const KEY = "@mall_e_user_data";
@@ -49,6 +52,7 @@ const renderModal = async (
 };
 
 beforeEach(async () => {
+  mockStores = DEFAULT_STORES;
   await AsyncStorage.clear();
 });
 
@@ -187,5 +191,30 @@ describe("FilterModal store check boxes", () => {
     expect(screen.getByRole("checkbox", { name: "Zara" })).toBeChecked();
     expect(screen.getByText("3 of 3 stores selected")).toBeTruthy();
     expect(screen.getByText("Apply")).toBeTruthy();
+  });
+});
+
+describe("FilterModal store order", () => {
+  // "oldnavy" shows as "Old Navy", which sorts before "Oldham" although the stored name does not.
+  const STORED = ["stevemadden", "Oldham", "puma", "oldnavy", "Skims", "JohnnieO"];
+  const rowNames = () =>
+    screen.getAllByRole("checkbox").map((row) => row.props.accessibilityLabel.replace(", following", ""));
+
+  beforeEach(() => {
+    mockStores = STORED;
+  });
+
+  it("lists every store from A to Z by the name the user sees", async () => {
+    await renderModal([], jest.fn(), ["puma"], false);
+    expect(rowNames()).toEqual(["JohnnieO", "Old Navy", "Oldham", "Puma", "Skims", "Steve Madden"]);
+    expect(mockStores).toEqual(["stevemadden", "Oldham", "puma", "oldnavy", "Skims", "JohnnieO"]);
+  });
+
+  it("keeps A to Z order with Subscribed stores only on and off", async () => {
+    await renderModal([], jest.fn(), ["stevemadden", "puma", "oldnavy"], false);
+    await fireEvent(screen.getByRole("switch"), "valueChange", true);
+    expect(rowNames()).toEqual(["Old Navy", "Puma", "Steve Madden"]);
+    await fireEvent(screen.getByRole("switch"), "valueChange", false);
+    expect(rowNames()).toEqual(["JohnnieO", "Old Navy", "Oldham", "Puma", "Skims", "Steve Madden"]);
   });
 });
