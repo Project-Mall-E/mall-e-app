@@ -218,6 +218,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"shop_now_taps": {
+                  Row: {
+                    "day": string,"item_link": string,"store": string,"taps": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "day": string,"item_link": string,"store": string,"taps"?: number
+                  }
+                  Update: {
+                    "day"?: string,"item_link"?: string,"store"?: string,"taps"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"store_favorites": {
                   Row: {
                     "created_at": string,"store_name": string,"user_id": string
@@ -311,6 +325,9 @@ isOneToOne: false
                            },
 "catalog_who_level":
 { Args: { "f": Database["public"]['CompositeTypes']["catalog_filter"],"facets": (string)[] }; Returns: number
+                           },
+"count_shop_now_tap":
+{ Args: { "item_link": string }; Returns: undefined
                            },
 "hidden_product_counts":
 { Args: Record<PropertyKey, never>; Returns: {

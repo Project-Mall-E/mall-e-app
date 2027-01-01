@@ -32,6 +32,7 @@ import { RootStackParamList } from '../types';
 import { formatTagLabel } from '../utils/searchFilters';
 import { productPhotos } from '../utils/productImage';
 import { storeLink } from '../utils/storeLink';
+import { countShopNowTap } from '../lib/shopNowTaps';
 import { pageReached } from '../utils/galleryReach';
 
 /** The blurred backdrop shows no detail, so it asks for the smallest copy. */
@@ -92,6 +93,8 @@ const ProductDetailScreen = () => {
     try {
       if (await Linking.canOpenURL(link)) {
         await Linking.openURL(link);
+        // The catalog knows the product by its stored link, not the trimmed one.
+        void countShopNowTap(product.item_link);
       } else {
         showOpenLinkError();
       }

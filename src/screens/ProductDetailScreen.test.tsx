@@ -14,7 +14,10 @@ jest.mock('../components/AddToListSheet', () => () => null);
 
 type SizeRead = { data: unknown; error: { message: string } | null };
 const mockRead = jest.fn<Promise<SizeRead>, [string, string]>();
+type CountAnswer = { error: { message: string } | null };
+const mockCount = jest.fn<Promise<CountAnswer>, [string, unknown]>();
 jest.mock('../lib/supabase', () => ({
+  anonymousSupabase: { rpc: (name: string, args: unknown) => mockCount(name, args) },
   supabase: {
     from: (table: string) => ({
       select: (columns: string) => ({
@@ -52,6 +55,7 @@ describe('ProductDetailScreen', () => {
     jest.clearAllMocks();
     mockRead.mockResolvedValue({ data: null, error: null });
     mockSavedSizes.mockReturnValue([]);
+    mockCount.mockResolvedValue({ error: null });
   });
 
   const spokenSizes = () => screen.getAllByLabelText(/^Size /).map(node => node.props.accessibilityLabel);
@@ -183,6 +187,49 @@ describe('ProductDetailScreen', () => {
     expect(openURL.mock.calls).toEqual([[mockProduct.item_link]]);
   });
 
+  const counted = [['count_shop_now_tap', { item_link: mockProduct.item_link }]];
+
+  it('counts one tap for the product once the store page is open', async () => {
+    jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true);
+    let opened = () => {};
+    jest.spyOn(Linking, 'openURL').mockReturnValue(new Promise<void>(resolve => { opened = resolve; }));
+    await renderScreen();
+    // The press ends only when the handler does, so it is awaited after the page opens.
+    const press = fireEvent.press(screen.getByText('Shop now'));
+    await waitFor(() => expect(Linking.openURL).toHaveBeenCalled());
+    expect(mockCount).not.toHaveBeenCalled();
+    opened();
+    await press;
+    await waitFor(() => expect(mockCount.mock.calls).toEqual(counted));
+  });
+
+  it('opens the store page again while a count has no answer', async () => {
+    jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true);
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    mockCount.mockReturnValue(new Promise<CountAnswer>(() => {}));
+    await renderScreen();
+    await fireEvent.press(screen.getByText('Shop now'));
+    await fireEvent.press(screen.getByText('Shop now'));
+    expect(openURL).toHaveBeenCalledTimes(2);
+    expect(mockCount.mock.calls).toEqual([...counted, ...counted]);
+  });
+
+  it.each([
+    ['the database refuses it', () => mockCount.mockResolvedValue({ error: { message: 'refused' } })],
+    ['there is no network', () => mockCount.mockRejectedValue(new TypeError('Network request failed'))],
+  ])('reports a failed count without telling the user when %s', async (_case, fail) => {
+    jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true);
+    jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const logged = jest.spyOn(console, 'error').mockImplementation(() => {});
+    fail();
+    await renderScreen();
+    await fireEvent.press(screen.getByText('Shop now'));
+    await waitFor(() => expect(logged).toHaveBeenCalledWith('Error counting a Shop now tap:', expect.anything()));
+    expect(alert).not.toHaveBeenCalled();
+    logged.mockRestore();
+  });
+
   it('tells the user when the link cannot open', async () => {
     jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(false);
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
@@ -191,6 +238,7 @@ describe('ProductDetailScreen', () => {
     await fireEvent.press(screen.getByText('Shop now'));
     expect(alert.mock.calls).toEqual([['Error', 'Failed to open link']]);
     expect(openURL).not.toHaveBeenCalled();
+    expect(mockCount).not.toHaveBeenCalled();
   });
 
   it('tells the user when opening the link fails', async () => {
@@ -200,6 +248,7 @@ describe('ProductDetailScreen', () => {
     await renderScreen();
     await fireEvent.press(screen.getByText('Shop now'));
     expect(alert.mock.calls).toEqual([['Error', 'Failed to open link']]);
+    expect(mockCount).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -219,6 +268,7 @@ describe('ProductDetailScreen', () => {
     expect(alert.mock.calls).toEqual([['Error', 'Failed to open link']]);
     expect(canOpenURL).not.toHaveBeenCalled();
     expect(openURL).not.toHaveBeenCalled();
+    expect(mockCount).not.toHaveBeenCalled();
   });
 
   it('keeps Favorite and Add to list, and shows both prices', async () => {

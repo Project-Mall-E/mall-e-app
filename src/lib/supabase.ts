@@ -18,3 +18,11 @@ export const supabase = createClient<Database>(supabaseUrl, supabasePublishableK
     flowType: 'pkce',
   },
 });
+
+/**
+ * For calls that must not say who the user is. It never reads the saved session, so a request
+ * carries only the publishable key.
+ */
+export const anonymousSupabase = createClient<Database>(supabaseUrl, supabasePublishableKey, {
+  accessToken: async () => null,
+});
