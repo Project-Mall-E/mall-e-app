@@ -175,6 +175,9 @@ export const PRICE_BANDS: { label: string; min: number | null; max: number | nul
   { label: '$100 and up', min: 100, max: null },
 ];
 
+// The database spells this color the British way. Only the shown text changes.
+const COLOR_LABELS = new Map([['grey', 'Gray']]);
+
 // A Map, so that a tag such as "constructor" does not find an inherited object property.
 const GENDER_LABELS = new Map([
   ['mens', "Men's"],
@@ -212,8 +215,8 @@ export function tagSearch(tag: string): TagSearch | null {
 
 /** Raw facet value such as "womens" or "t-shirts" as a label. */
 export function formatFacetValue(value: string): string {
-  const gender = GENDER_LABELS.get(value.toLowerCase());
-  if (gender) return gender;
+  const known = GENDER_LABELS.get(value.toLowerCase()) ?? COLOR_LABELS.get(value.toLowerCase());
+  if (known) return known;
   const spaced = value.replace(/[-_]+/g, ' ').trim();
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }

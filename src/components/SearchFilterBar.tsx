@@ -49,6 +49,11 @@ type Props = {
   onOpenGroupChange?: (group: FilterGroup | null) => void;
 };
 
+/** A filter option as a screen reader says it: "Waist 33, 1 product". */
+function countedLabel(name: string, count: number): string {
+  return `${name}, ${count} ${count === 1 ? 'product' : 'products'}`;
+}
+
 function toggle(list: string[], value: string): string[] {
   return list.includes(value) ? list.filter(v => v !== value) : [...list, value];
 }
@@ -119,7 +124,7 @@ const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChang
         () => onPick(o.value),
         {
           disabled: o.count === 0 && !selected.includes(o.value),
-          a11yLabel: noCounts ? format(o.value) : `${format(o.value)}, ${o.count} products`,
+          a11yLabel: noCounts ? format(o.value) : countedLabel(format(o.value), o.count),
         }
       )
     );
@@ -156,7 +161,7 @@ const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChang
             noCounts ? name : `${name} (${o.count})`,
             selected,
             () => onChange({ ...filters, [isRange ? 'sizeRanges' : 'sizes']: toggle(list, value) }),
-            { disabled: o.count === 0 && !selected, a11yLabel: noCounts ? name : `${name}, ${o.count} products` }
+            { disabled: o.count === 0 && !selected, a11yLabel: noCounts ? name : countedLabel(name, o.count) }
           );
         });
       }
@@ -210,7 +215,7 @@ const SearchFilterBar = memo(function SearchFilterBar({ filters, facets, onChang
           () => onChange({ ...filters, onSale: !filters.onSale }),
           {
             disabled: !noCounts && facets.onSale === 0 && !filters.onSale,
-            a11yLabel: noCounts ? 'On sale' : `On sale, ${facets.onSale} products`,
+            a11yLabel: noCounts ? 'On sale' : countedLabel('On sale', facets.onSale),
           }
         )}
         {hasActiveFilters(filters) ? (

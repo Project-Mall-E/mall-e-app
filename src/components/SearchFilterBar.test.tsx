@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react-native';
 import SearchFilterBar from './SearchFilterBar';
 import { Providers } from '../testUtils';
-import { EMPTY_FACETS, EMPTY_FILTERS, SearchFacets } from '../utils/searchFilters';
+import { EMPTY_FACETS, EMPTY_FILTERS, SearchFacets, buildFilterArgs } from '../utils/searchFilters';
 
 const facets: SearchFacets = {
   store: [{ value: 'zara', count: 12 }, { value: 'gap', count: 4 }],
@@ -65,6 +65,44 @@ describe('SearchFilterBar', () => {
     const onChange = await renderBar({ ...EMPTY_FILTERS, gender: 'womens', onSale: true });
     await fireEvent.press(screen.getByLabelText('Clear all filters'));
     expect(onChange).toHaveBeenCalledWith(EMPTY_FILTERS);
+  });
+});
+
+describe('SearchFilterBar words', () => {
+  const counted: SearchFacets = {
+    ...facets,
+    colour: [{ value: 'grey', count: 1 }, { value: 'red', count: 2 }],
+    size: [{ value: 'waist:33', count: 1 }, { value: 'waist:34', count: 7 }],
+    onSale: 1,
+  };
+  const renderCounted = async (filters = EMPTY_FILTERS, onChange = jest.fn()) => {
+    await render(<SearchFilterBar filters={filters} facets={counted} onChange={onChange} />, { wrapper: Providers });
+    return onChange;
+  };
+
+  it('says "1 product" for one and "products" for more', async () => {
+    await renderCounted();
+    expect(screen.getByLabelText('On sale, 1 product')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Size filter'));
+    expect(screen.getByLabelText('Waist 33, 1 product')).toBeTruthy();
+    expect(screen.getByLabelText('Waist 34, 7 products')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Color filter'));
+    expect(screen.getByLabelText('Gray, 1 product')).toBeTruthy();
+    expect(screen.getByLabelText('Red, 2 products')).toBeTruthy();
+  });
+
+  it('shows Gray and still sends grey', async () => {
+    const onChange = await renderCounted();
+    await fireEvent.press(screen.getByLabelText('Color filter'));
+    await fireEvent.press(screen.getByText('Gray (1)'));
+    const next = { ...EMPTY_FILTERS, colours: ['grey'] };
+    expect(onChange).toHaveBeenCalledWith(next);
+    expect(buildFilterArgs('', next).colours).toEqual(['grey']);
+  });
+
+  it('shows Gray on the chip of a chosen color', async () => {
+    await renderCounted({ ...EMPTY_FILTERS, colours: ['grey'] });
+    expect(screen.getByLabelText('Gray, tap to remove')).toBeTruthy();
   });
 });
 

@@ -82,6 +82,7 @@ describe('searchFilters', () => {
     expect(formatFacetValue('t-shirts')).toBe('T shirts');
     expect(formatFacetValue('womens')).toBe("Women's");
     expect(formatFacetValue('mens')).toBe("Men's");
+    expect(formatFacetValue('grey')).toBe('Gray');
   });
 
   it('adds the apostrophe to gender tags and leaves other tags as they are', () => {
