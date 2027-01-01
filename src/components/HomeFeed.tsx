@@ -43,6 +43,8 @@ interface HomeFeedProps {
   /** Android: push the pull-to-refresh spinner below a pinned header of this height. */
   refreshOffset?: number;
   onEndReached?: () => void;
+  /** Shown once, after the first products. */
+  inlineCard?: ReactElement | null;
 }
 
 const HomeFeed: React.FC<HomeFeedProps> = ({
@@ -58,12 +60,20 @@ const HomeFeed: React.FC<HomeFeedProps> = ({
   onScroll,
   refreshOffset,
   onEndReached,
+  inlineCard,
 }) => {
   const rows = useMemo(() => buildFeedRows(products, !hasMore), [products, hasMore]);
 
+  // After the second row, or after the only one.
+  const cardRow = Math.min(1, rows.length - 1);
   const renderRow = useCallback(
-    ({ item }: ListRenderItemInfo<FeedRow>) => <HomeFeedRow row={item} onProductPress={onProductPress} />,
-    [onProductPress],
+    ({ item, index }: ListRenderItemInfo<FeedRow>) => (
+      <>
+        <HomeFeedRow row={item} onProductPress={onProductPress} />
+        {index === cardRow ? inlineCard : null}
+      </>
+    ),
+    [onProductPress, inlineCard, cardRow],
   );
   const renderSkeleton = useCallback(
     ({ item }: ListRenderItemInfo<SkeletonRow>) => <HomeFeedRowSkeleton type={item.type} largeSide={item.largeSide} />,

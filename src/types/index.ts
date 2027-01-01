@@ -61,6 +61,8 @@ export type RootStackParamList = {
   ProductDetail: { product: Product };
   Settings: undefined;
   Stores: undefined;
+  /** Sign in or sign up from the signed-out app. */
+  Account: { start?: keyof AuthStackParamList } | undefined;
 };
 
 export type AuthStackParamList = {

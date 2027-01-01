@@ -17,6 +17,8 @@ import ProductDetailScreen from '../screens/ProductDetailScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 import StoresScreen from '../screens/StoresScreen';
+import AccountScreen from './AccountScreen';
+import AccountWatcher from './AccountWatcher';
 import { RootStackParamList, BottomTabParamList } from '../types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -111,46 +113,54 @@ const AppNavigator = () => {
   const { colors } = useTheme();
 
   return (
-    <Stack.Navigator>
-      <Stack.Screen
-        name="MainTabs"
-        component={TabNavigator}
-        options={{ headerShown: false }}
-      />
-      <Stack.Screen
-        name="ProductDetail"
-        component={ProductDetailScreen}
-        options={{
-          title: 'Product Details',
-          headerBackTitle: 'Back',
-          headerStyle: { backgroundColor: colors.headerBg },
-          headerTintColor: colors.headerText,
-          headerTitleStyle: { ...fontStyle('600'), color: colors.headerText },
-        }}
-      />
-      <Stack.Screen
-        name="Settings"
-        component={SettingsScreen}
-        options={{
-          title: 'Settings',
-          headerBackTitle: 'Back',
-          headerStyle: { backgroundColor: colors.headerBg },
-          headerTintColor: colors.headerText,
-          headerTitleStyle: { ...fontStyle('600'), color: colors.headerText },
-        }}
-      />
-      <Stack.Screen
-        name="Stores"
-        component={StoresScreen}
-        options={{
-          title: 'Stores',
-          headerBackTitle: 'Back',
-          headerStyle: { backgroundColor: colors.headerBg },
-          headerTintColor: colors.headerText,
-          headerTitleStyle: { ...fontStyle('600'), color: colors.headerText },
-        }}
-      />
-    </Stack.Navigator>
+    <>
+      <Stack.Navigator>
+        <Stack.Screen
+          name="MainTabs"
+          component={TabNavigator}
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen
+          name="ProductDetail"
+          component={ProductDetailScreen}
+          options={{
+            title: 'Product Details',
+            headerBackTitle: 'Back',
+            headerStyle: { backgroundColor: colors.headerBg },
+            headerTintColor: colors.headerText,
+            headerTitleStyle: { ...fontStyle('600'), color: colors.headerText },
+          }}
+        />
+        <Stack.Screen
+          name="Settings"
+          component={SettingsScreen}
+          options={{
+            title: 'Settings',
+            headerBackTitle: 'Back',
+            headerStyle: { backgroundColor: colors.headerBg },
+            headerTintColor: colors.headerText,
+            headerTitleStyle: { ...fontStyle('600'), color: colors.headerText },
+          }}
+        />
+        <Stack.Screen
+          name="Stores"
+          component={StoresScreen}
+          options={{
+            title: 'Stores',
+            headerBackTitle: 'Back',
+            headerStyle: { backgroundColor: colors.headerBg },
+            headerTintColor: colors.headerText,
+            headerTitleStyle: { ...fontStyle('600'), color: colors.headerText },
+          }}
+        />
+        <Stack.Screen
+          name="Account"
+          component={AccountScreen}
+          options={{ headerShown: false, animation: 'slide_from_bottom', gestureEnabled: false }}
+        />
+      </Stack.Navigator>
+      <AccountWatcher />
+    </>
   );
 };
 

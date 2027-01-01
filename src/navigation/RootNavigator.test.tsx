@@ -18,7 +18,6 @@ jest.mock('../context/UserContext', () => ({
   useUserSelector: (select: (values: unknown) => unknown) => select(mockUser()),
   useUserActions: () => mockUser(),
 }));
-jest.mock('./AuthNavigator', () => mockStub('AUTH_NAV'));
 jest.mock('./AppNavigator', () => mockStub('APP_NAV'));
 jest.mock('./OnboardingNavigator', () => mockStub('ONBOARDING_NAV'));
 
@@ -83,9 +82,27 @@ describe('RootNavigator gate', () => {
     await fireEvent.press(screen.getByLabelText('Retry'));
     expect(retryProfile).toHaveBeenCalledTimes(1);
   });
-  it('shows sign-in without a session', async () => {
+  it('shows the app without a session', async () => {
     mockAuth.mockReturnValue(auth({ session: null, profile: null }));
     await renderRoot();
-    expect(screen.getByText('AUTH_NAV')).toBeTruthy();
+    expect(screen.getByText('APP_NAV')).toBeTruthy();
+  });
+  it.each([
+    ['the profile loads', { profile: null, profileStatus: 'loading' }],
+    ['the profile fails', { profile: null, profileStatus: 'error' }],
+    ['a new account has no setup yet', {}],
+  ])('keeps the app in place after a sign-in from it, while %s', async (_name, after) => {
+    mockAuth.mockReturnValue(auth({ session: null, profile: null }));
+    const view = await renderRoot();
+    mockAuth.mockReturnValue(auth(after));
+    await view.rerender(<RootNavigator />);
+    expect(screen.getByText('APP_NAV')).toBeTruthy();
+  });
+  it('asks for the new password after a reset link, also from the signed-out app', async () => {
+    mockAuth.mockReturnValue(auth({ session: null, profile: null }));
+    const view = await renderRoot();
+    mockAuth.mockReturnValue(auth({ resettingPassword: true, user: { id: 'u1' } }));
+    await view.rerender(<RootNavigator />);
+    expect(screen.queryByText('APP_NAV')).toBeNull();
   });
 });

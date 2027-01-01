@@ -21,7 +21,13 @@ jest.mock('../components/ProfileSavedSection', () => () => null);
 jest.mock('../components/ProfileStoresSection', () => () => null);
 jest.mock('./ScreenHeader', () => () => null);
 jest.mock('../context/AuthContext', () => ({
-  useAuth: () => ({ user: { id: 'test-user' }, profile: null, refreshProfile: jest.fn() }),
+  useAuth: () => ({
+    session: {},
+    user: { id: 'test-user' },
+    profile: null,
+    profileStatus: 'ready',
+    refreshProfile: jest.fn(),
+  }),
 }));
 
 const seeded = { badge: ['Nike'], label: ['Nike'] };

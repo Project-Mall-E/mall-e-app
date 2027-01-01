@@ -1,6 +1,7 @@
 import React, { ReactNode } from 'react';
 import { act } from '@testing-library/react-native';
 import { ThemeProvider } from '../context/ThemeContext';
+import { AccountRequestProvider } from '../context/AccountRequestContext';
 import { SAVE_DELAY_MS, UserProvider } from '../context/UserContext';
 import { Product } from '../types';
 
@@ -8,7 +9,9 @@ export const TEST_USER_ID = 'test-user';
 
 export const Providers = ({ children }: { children: ReactNode }) => (
   <ThemeProvider>
-    <UserProvider userId={TEST_USER_ID}>{children}</UserProvider>
+    <AccountRequestProvider>
+      <UserProvider userId={TEST_USER_ID}>{children}</UserProvider>
+    </AccountRequestProvider>
   </ThemeProvider>
 );
 

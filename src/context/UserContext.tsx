@@ -22,6 +22,7 @@ import {
   SavedData,
   SavedItemsStore,
 } from '../lib/savedItems';
+import type { AccountAction } from './AccountRequestContext';
 
 export type AccountDataStatus = 'loading' | 'ready' | 'error';
 
@@ -48,6 +49,11 @@ interface UserValues {
 
 /** The functions keep their identity until the account changes, so a tap redraws no one through them. */
 interface UserActions {
+  /**
+   * For what needs an account and has no action here: true when signed in. Signed out, it asks the
+   * user to sign in and returns false. The actions below do the same check themselves.
+   */
+  requireAccount: (action: AccountAction) => boolean;
   /** Reads the saved items again after a failed load. */
   retryAccountData: () => void;
   toggleStoreSubscription: (storeName: string) => void;
@@ -108,16 +114,20 @@ interface AccountData extends SavedData {
 }
 
 const emptyData = (): AccountData => ({ ...emptySavedData(), owner: null });
+/** A signed-out user follows no store, so no default store narrows their feed. */
+const signedOutData = (): AccountData => ({ ...emptyData(), subscribedStores: [] });
 
 interface UserProviderProps {
   /** The signed-in account, or `null` when signed out. */
   userId: string | null;
   /** Where the saved items are kept: the phone, unless given. Read when the provider mounts. */
   savedItemsStore?: SavedItemsStore;
+  /** Called when a signed-out user does something that needs an account. Nothing is kept. */
+  onNeedsAccount?: (action: AccountAction) => void;
   children: ReactNode;
 }
 
-export const UserProvider = ({ userId, savedItemsStore, children }: UserProviderProps) => {
+export const UserProvider = ({ userId, savedItemsStore, onNeedsAccount, children }: UserProviderProps) => {
   const [savedItems] = useState(() => savedItemsStore ?? createPhoneSavedItemsStore());
   const [data, setData] = useState<AccountData>(emptyData);
   // Counts loads, so a slow read for an earlier account (or before a reset) is dropped.
@@ -132,7 +142,10 @@ export const UserProvider = ({ userId, savedItemsStore, children }: UserProvider
   const loaded = userId !== null && data.owner === userId;
   const accountDataStatus: AccountDataStatus =
     userId === null || loaded ? 'ready' : failedFor === userId ? 'error' : 'loading';
-  const shown = useMemo(() => (loaded ? data : emptyData()), [loaded, data]);
+  const shown = useMemo(
+    () => (userId === null ? signedOutData() : loaded ? data : emptyData()),
+    [userId, loaded, data]
+  );
   const favoriteLinks = useMemo(
     () => new Set(shown.favorites.map((p) => p.item_link)),
     [shown.favorites]
@@ -227,7 +240,14 @@ export const UserProvider = ({ userId, savedItemsStore, children }: UserProvider
       if (items !== null) update(() => items);
     };
 
+    const requireAccount = (action: AccountAction) => {
+      if (userId !== null) return true;
+      onNeedsAccount?.(action);
+      return false;
+    };
+
     return {
+      requireAccount,
       retryAccountData: () => {
         setFailedFor(null);
         setAttempt((n) => n + 1);
@@ -246,7 +266,10 @@ export const UserProvider = ({ userId, savedItemsStore, children }: UserProvider
         setData({ ...emptyData(), ...savedItems.clear(userId), owner: userId });
       },
       toggleStoreSubscription: (storeName) => {
-        if (userId === null) return;
+        if (userId === null) {
+          onNeedsAccount?.({ kind: 'follow', store: storeName });
+          return;
+        }
         const followed = savedItems.items(userId)?.subscribedStores.includes(storeName);
         show(
           followed
@@ -255,7 +278,10 @@ export const UserProvider = ({ userId, savedItemsStore, children }: UserProvider
         );
       },
       toggleFavorite: (product) => {
-        if (userId === null) return;
+        if (userId === null) {
+          onNeedsAccount?.({ kind: 'favorite', product });
+          return;
+        }
         const saved = savedItems
           .items(userId)
           ?.favorites.some((p) => p.item_link === product.item_link);
@@ -272,20 +298,20 @@ export const UserProvider = ({ userId, savedItemsStore, children }: UserProvider
           products: [],
           createdAt: new Date().toISOString(),
         };
-        if (userId !== null) show(savedItems.createList(userId, newList));
+        if (requireAccount({ kind: 'lists' })) show(savedItems.createList(userId!, newList));
         return newList.id;
       },
       deleteList: (listId) => {
         if (userId !== null) show(savedItems.deleteList(userId, listId));
       },
       addToList: (listId, product) => {
-        if (userId !== null) show(savedItems.addToList(userId, listId, product));
+        if (requireAccount({ kind: 'lists', product })) show(savedItems.addToList(userId!, listId, product));
       },
       removeFromList: (listId, product) => {
         if (userId !== null) show(savedItems.removeFromList(userId, listId, product));
       },
     };
-  }, [userId, savedItems]);
+  }, [userId, savedItems, onNeedsAccount]);
 
   const context = useMemo<UserContextType>(
     () => ({
@@ -341,3 +367,5 @@ export const useIsFavorite = (link: string) =>
   useUserSelector((values) => values.favoriteLinks.has(link));
 
 export const useSubscribedStores = () => useUserSelector((values) => values.subscribedStores);
+
+export const useIsSignedOut = () => useUserSelector((values) => values.accountId === null);

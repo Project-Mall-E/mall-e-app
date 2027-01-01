@@ -6,9 +6,10 @@ import type { AuthStackParamList } from '../types';
 
 const Stack = createNativeStackNavigator<AuthStackParamList>();
 
-export default function AuthNavigator() {
+export default function AuthNavigator({ initialScreen = 'SignIn' }: { initialScreen?: keyof AuthStackParamList }) {
   return (
     <Stack.Navigator
+      initialRouteName={initialScreen}
       screenOptions={{
         headerShown: false,
       }}

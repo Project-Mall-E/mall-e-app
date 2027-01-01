@@ -39,15 +39,15 @@ jest.mock('../context/UserContext', () => ({
   useUserSelector: (select: (values: unknown) => unknown) => select({ accountDataStatus: 'ready' }),
   useUserActions: () => ({ retryAccountData: jest.fn() }),
 }));
+// The signed-out app opens Sign in on top of itself, so here it is Sign in at once.
 jest.mock('./AppNavigator', () => {
   const { Text } = jest.requireActual('react-native');
-  return { __esModule: true, default: () => <Text>THE APP</Text> };
+  const SignIn = jest.requireActual('../screens/SignInScreen').default;
+  const { useAuth: useMockedAuth } = jest.requireActual('../context/AuthContext');
+  const App = () => (useMockedAuth().session ? <Text>THE APP</Text> : <SignIn />);
+  return { __esModule: true, default: App };
 });
 jest.mock('./OnboardingNavigator', () => ({ __esModule: true, default: () => null }));
-jest.mock('./AuthNavigator', () => {
-  const SignIn = jest.requireActual('../screens/SignInScreen').default;
-  return { __esModule: true, default: () => <SignIn /> };
-});
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn() }),
   useFocusEffect: jest.requireActual('react').useEffect,

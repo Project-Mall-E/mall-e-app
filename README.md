@@ -7,6 +7,7 @@ A React Native mobile shopping app that displays products from multiple clothing
 
 - **Authentication**: Email/password sign-up and sign-in via Supabase; sign-in with an emailed link; email confirmation; profile (username, first name, last name) stored in a secure `profiles` table
 - **Home Screen**: View products from stores you're subscribed to
+- **Browsing without an account**: Home, Explore, Search, Stores, the product page and "Shop now" work signed out. Saving, following, lists and the shopping profile ask the user to sign in, and finish the action afterwards
 - **Explore Screen**: Discover products in a full-screen feed, one product per page. A filter button lets you pick stores
 - **Search Tab**: Search across **stores** and **products**; subscribe to stores from results
 - **Favorites and lists**: Save products and organize them into custom lists. They live in the Profile tab, under the Lists, Favorites and Stores sections. Favorites, lists and followed stores are kept in the account, with a copy on the phone, and show the current catalog price

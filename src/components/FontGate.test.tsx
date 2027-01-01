@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useFonts } from 'expo-font';
 import App from '../../App';
 import { supabase } from '../lib/supabase';
@@ -22,6 +22,14 @@ beforeEach(() => {
   });
 });
 
+/** The app starts signed out, on Home. Sign in is on the Profile tab. */
+async function openSignIn() {
+  await render(<App />);
+  await fireEvent.press(await screen.findByRole('button', { name: /^Profile/ }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Sign in' }));
+  await screen.findByText('Welcome back');
+}
+
 const styleOf = (text: string | RegExp) => {
   return StyleSheet.flatten(screen.getByText(text).props.style);
 };
@@ -36,16 +44,14 @@ describe('app typeface', () => {
 
   it('uses Instrument Sans once the font is ready', async () => {
     fonts.mockReturnValue([true, null]);
-    await render(<App />);
-    await screen.findByText('Welcome back');
+    await openSignIn();
     expect(styleOf(/Don't have an account/).fontFamily).toBe('InstrumentSans_500Medium');
     expect(styleOf('Sign in').fontFamily).toBe('InstrumentSans_600SemiBold');
   });
 
   it('starts with the system font when the font fails to load', async () => {
     fonts.mockReturnValue([false, new Error('no font')]);
-    await render(<App />);
-    await screen.findByText('Welcome back');
+    await openSignIn();
     expect(styleOf('Welcome back').fontFamily).toBeUndefined();
     expect(styleOf('Sign in').fontWeight).toBe('600');
   });

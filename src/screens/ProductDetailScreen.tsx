@@ -1,5 +1,5 @@
 // src/screens/ProductDetailScreen.tsx
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -17,7 +17,9 @@ import { RouteProp, useRoute } from '@react-navigation/native';
 import { ADD_TO_LIST_LABEL } from '../utils/productActions';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useIsFavorite, useUserActions } from '../context/UserContext';
+import { useIsFavorite, useIsSignedOut, useUserActions } from '../context/UserContext';
+import { useAccountRequest } from '../context/AccountRequestContext';
+import Invitation from '../components/Invitation';
 import { useTheme } from '../context/ThemeContext';
 import AddToListSheet from '../components/AddToListSheet';
 import StoreFollowButton from '../components/StoreFollowButton';
@@ -49,8 +51,16 @@ const ProductDetailScreen = () => {
   const slideSize = { width, height: Math.round(width * 1.25) };
   const insets = useSafeAreaInsets();
   const s = makeStyles(colors);
-  const { toggleFavorite } = useUserActions();
+  const { toggleFavorite, requireAccount } = useUserActions();
+  const signedOut = useIsSignedOut();
   const [showListModal, setShowListModal] = useState(false);
+  // The list sheet that the user asked for before they signed in.
+  const { listSheetFor, setListSheetFor } = useAccountRequest();
+  useEffect(() => {
+    if (listSheetFor !== product.item_link) return;
+    setListSheetFor(null);
+    setShowListModal(true);
+  }, [listSheetFor, product.item_link, setListSheetFor]);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
 
   const [reached, setReached] = useState(0);
@@ -184,6 +194,14 @@ const ProductDetailScreen = () => {
           ) : null}
 
           <ProductSizes itemLink={product.item_link} store={product.store} tags={product.tags} />
+          {signedOut ? (
+            <Invitation
+              place="sizes"
+              text="Save your sizes to see what fits."
+              action={{ kind: 'shoppingProfile' }}
+              style={s.invitation}
+            />
+          ) : null}
 
           <Pressable style={s.shopButton} onPress={handleOpenLink} accessibilityRole="link">
             <Text style={s.shopButtonText}>Shop now</Text>
@@ -193,7 +211,9 @@ const ProductDetailScreen = () => {
           <View style={s.actionsSection}>
             <Pressable
               style={s.actionButton}
-              onPress={() => setShowListModal(true)}
+              onPress={() => {
+                if (requireAccount({ kind: 'lists', product })) setShowListModal(true);
+              }}
               accessibilityRole="button"
               accessibilityLabel={ADD_TO_LIST_LABEL}
             >
@@ -303,6 +323,9 @@ const makeStyles = (colors: ReturnType<typeof import('../context/ThemeContext').
       fontSize: 15,
       fontWeight: '600',
       color: colors.primaryText,
+    },
+    invitation: {
+      marginTop: FEED.columnGap,
     },
     actionsSection: {
       flexDirection: 'row',

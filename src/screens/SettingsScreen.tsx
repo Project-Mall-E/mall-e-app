@@ -1,7 +1,6 @@
 import React, { useState, useRef } from "react";
-import { ScrollView, Linking, View, StyleSheet } from "react-native";
+import { ScrollView, View, StyleSheet } from "react-native";
 import { Text } from "../components/AppText";
-import Constants from "expo-constants";
 import Toast from "react-native-toast-message";
 import { useAuth } from "../context/AuthContext";
 import { useNavigation } from "@react-navigation/native";
@@ -12,6 +11,7 @@ import { useSubscribedStores, useUserActions } from "../context/UserContext";
 import { useConfirm } from "../components/ConfirmDialog";
 import SettingsSection from "../components/SettingsSection";
 import SettingsRow from "../components/SettingsRow";
+import GeneralSettings from "../components/GeneralSettings";
 import EditProfileFieldModal, {
   type ProfileField,
 } from "../components/EditProfileFieldModal";
@@ -22,8 +22,6 @@ import { useShoppingProfile } from "../hooks/useShoppingProfile";
 import { profileRowValues } from "../utils/profileOptions";
 import ChangePasswordModal from "../components/ChangePasswordModal";
 import DeleteAccountModal from "../components/DeleteAccountModal";
-import ThemePickerModal, { THEME_LABELS } from "../components/ThemePickerModal";
-import { SUPPORT_EMAIL, TERMS_URL, PRIVACY_URL } from "../config/appLinks";
 import {
   requestAccountDeletion,
   type PasswordProof,
@@ -39,14 +37,6 @@ function showError(title: string, message: string) {
   });
 }
 
-async function openUrl(url: string, failTitle: string) {
-  try {
-    await Linking.openURL(url);
-  } catch {
-    showError(failTitle, "No app on this device can open that link.");
-  }
-}
-
 /** True when the signed-in user has a password (not only Apple or Google sign-in). */
 function hasPassword(identities: { provider: string }[] | undefined): boolean {
   if (!identities || identities.length === 0) return true;
@@ -55,7 +45,7 @@ function hasPassword(identities: { provider: string }[] | undefined): boolean {
 
 export default function SettingsScreen() {
   const { user, profile, signOut } = useAuth();
-  const { colors, themePreference } = useTheme();
+  const { colors } = useTheme();
   const { resetUserData } = useUserActions();
   const subscribedStores = useSubscribedStores();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -70,7 +60,6 @@ export default function SettingsScreen() {
   if (editField) lastField.current = editField;
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [themeOpen, setThemeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const { confirm, dialog } = useConfirm();
 
@@ -148,7 +137,6 @@ export default function SettingsScreen() {
     .map((n) => n?.trim())
     .filter(Boolean)
     .join(" ");
-  const version = Constants.expoConfig?.version ?? "—";
 
   return (
     <ScrollView
@@ -225,43 +213,7 @@ export default function SettingsScreen() {
         />
       </SettingsSection>
 
-      <SettingsSection title="Appearance">
-        <SettingsRow
-          icon="contrast-outline"
-          label="Theme"
-          value={THEME_LABELS[themePreference]}
-          chevron
-          onPress={() => setThemeOpen(true)}
-        />
-      </SettingsSection>
-
-      <SettingsSection title="Help and about">
-        <SettingsRow
-          icon="help-buoy-outline"
-          label="Contact support"
-          chevron
-          onPress={() =>
-            openUrl(`mailto:${SUPPORT_EMAIL}`, "Could not open email")
-          }
-        />
-        <SettingsRow
-          icon="document-text-outline"
-          label="Terms of Service"
-          chevron
-          onPress={() => openUrl(TERMS_URL, "Could not open link")}
-        />
-        <SettingsRow
-          icon="shield-checkmark-outline"
-          label="Privacy Policy"
-          chevron
-          onPress={() => openUrl(PRIVACY_URL, "Could not open link")}
-        />
-        <SettingsRow
-          icon="information-circle-outline"
-          label="Version"
-          value={version}
-        />
-      </SettingsSection>
+      <GeneralSettings />
 
       <SettingsSection>
         <SettingsRow
@@ -305,10 +257,6 @@ export default function SettingsScreen() {
         onDelete={(password) =>
           deleteAccount({ email: user?.email ?? "", password })
         }
-      />
-      <ThemePickerModal
-        visible={themeOpen}
-        onClose={() => setThemeOpen(false)}
       />
       {dialog}
     </ScrollView>

@@ -24,11 +24,13 @@ import SearchFilterBar, { FilterGroup } from '../components/SearchFilterBar';
 import SearchBar from '../components/SearchBar';
 import { useSupabaseProductSearch } from '../hooks/useSupabaseProductSearch';
 import { useProfileFilters, filtersKey } from '../hooks/useProfileFilters';
-import { useSubscribedStores } from '../context/UserContext';
+import { useIsSignedOut, useSubscribedStores } from '../context/UserContext';
+import Invitation from '../components/Invitation';
 import { useTheme } from '../context/ThemeContext';
 import { EMPTY_FILTERS, SearchFilters } from '../utils/searchFilters';
 import { describeFilters, describeSizes } from '../utils/filterChips';
 import SizeNotice from '../components/SizeNotice';
+import { FEED } from '../components/feedLayout';
 import FewMatchesNotice from '../components/FewMatchesNotice';
 import { fewMatches, usesSavedSizes } from '../utils/fewMatches';
 import SizePrompt from '../components/SizePrompt';
@@ -53,9 +55,19 @@ const WORDMARK_HEIGHT = WORDMARK_WIDTH / logoWidth('wordmark', 1);
 /** Pulls the icon buttons out so that the icons, not their touch areas, sit on the side margin. */
 const ICON_EDGE_PAD = HEADER_SIDE_PAD - (ICON_TOUCH_SIZE - ICON_SIZE) / 2;
 
+const homeInvitation = (
+  <Invitation
+    place="home"
+    text="Follow your favorite stores to make this feed yours."
+    action={{ kind: 'join' }}
+    style={{ marginBottom: FEED.groupGap }}
+  />
+);
+
 const HomeScreen = () => {
   const navigation = useNavigation<NavigationProp>();
   const subscribedStores = useSubscribedStores();
+  const signedOut = useIsSignedOut();
   const { colors } = useTheme();
   const [tab, setTab] = useState<HomeTab>('new');
   const toBase = useCallback((profile: SearchFilters) => tabFilters(tab, profile), [tab]);
@@ -372,6 +384,7 @@ const HomeScreen = () => {
         onProductPress={handleProductPress}
         emptyComponent={emptyComponent}
         listHeaderComponent={listHeaderSpacer}
+        inlineCard={signedOut ? homeInvitation : null}
         onScroll={onScroll}
         refreshOffset={topCover}
         onEndReached={loadMore}

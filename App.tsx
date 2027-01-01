@@ -12,6 +12,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { UserProvider } from './src/context/UserContext';
+import { AccountRequestProvider, useAccountRequest } from './src/context/AccountRequestContext';
+import { useSignOutCount } from './src/hooks/useSignOutCount';
 import { createAccountSavedItemsStore } from './src/lib/accountSavedItems';
 import RootNavigator from './src/navigation/RootNavigator';
 import { isAuthDeepLink } from './src/lib/authRedirect';
@@ -46,6 +48,8 @@ function AuthDeepLinks() {
 
 function ThemedNavigation() {
   const { dark, colors } = useTheme();
+  // A new container after each sign-out, so no screen keeps data of the old account.
+  const signOuts = useSignOutCount();
   const navigationTheme = useMemo((): NavigationTheme => {
     const base = dark ? DarkTheme : DefaultTheme;
     return {
@@ -64,7 +68,7 @@ function ThemedNavigation() {
   }, [dark, colors]);
 
   return (
-    <NavigationContainer theme={navigationTheme}>
+    <NavigationContainer key={signOuts} theme={navigationTheme}>
       <RootNavigator />
       <StatusBar style="auto" />
       <ThemedToast />
@@ -77,8 +81,9 @@ function ThemedNavigation() {
 function AccountUserProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [savedItemsStore] = useState(() => createAccountSavedItemsStore());
+  const { ask } = useAccountRequest();
   return (
-    <UserProvider userId={user?.id ?? null} savedItemsStore={savedItemsStore}>
+    <UserProvider userId={user?.id ?? null} savedItemsStore={savedItemsStore} onNeedsAccount={ask}>
       {children}
     </UserProvider>
   );
@@ -90,11 +95,13 @@ export default function App() {
       <ThemeProvider>
         <AuthProvider>
           <AuthDeepLinks />
-          <AccountUserProvider>
-            <FontGate>
-              <ThemedNavigation />
-            </FontGate>
-          </AccountUserProvider>
+          <AccountRequestProvider>
+            <AccountUserProvider>
+              <FontGate>
+                <ThemedNavigation />
+              </FontGate>
+            </AccountUserProvider>
+          </AccountRequestProvider>
         </AuthProvider>
       </ThemeProvider>
     </SafeAreaProvider>

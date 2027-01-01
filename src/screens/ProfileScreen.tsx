@@ -24,6 +24,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { useIsSignedOut } from '../context/UserContext';
+import GuestProfileScreen from './GuestProfileScreen';
 import {
   uploadProfileAvatar,
   PROFILE_AVATAR_UPLOAD_TIMEOUT_MS,
@@ -58,6 +60,10 @@ function showProfilePhotoErrorToast(title: string, message: string) {
 }
 
 export default function ProfileScreen() {
+  return useIsSignedOut() ? <GuestProfileScreen /> : <AccountProfileScreen />;
+}
+
+function AccountProfileScreen() {
   const { user, profile, refreshProfile } = useAuth();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { colors } = useTheme();
