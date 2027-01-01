@@ -6,10 +6,11 @@ pre-commit:
       run: npm run typecheck
     eslint:
       glob: '*.{js,ts,jsx,tsx}'
-      run: npm run lint:eslint:fix {all_files}
+      run: npm run lint:eslint:fix -- --no-warn-ignored {staged_files}
+      stage_fixed: true
     spelling:
       glob: '*.{js,ts,jsx,tsx}'
-      run: npx cspell {all_files}
+      run: npx --no-install cspell --no-progress --no-must-find-files {staged_files}
     coderabbit:
       glob: '*.{js,ts,jsx,tsx}'
       run: bash scripts/coderabbit-precommit.sh

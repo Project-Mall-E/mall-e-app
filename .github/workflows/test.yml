@@ -29,8 +29,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --ignore-scripts
-      # Not `expo lint`: it skips App.tsx, scripts/ and the root config files.
-      - run: npx --no-install eslint .
+      - run: npm run lint
 
   functions:
     runs-on: ubuntu-latest

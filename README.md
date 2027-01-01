@@ -237,7 +237,7 @@ npm ci
 
 ### Git hooks (Lefthook)
 
-Pre-commit hooks run checks before each commit so broken code is not committed. They use **TypeScript** (typecheck), **ESLint**, **cspell** (spelling), **CodeRabbit** (AI review) and the **tests**. All of these tools are installed as dev dependencies when you run `npm install`, except the CodeRabbit CLI. The hook skips that review if the CLI is not installed or not signed in.
+Pre-commit hooks run checks before each commit so broken code is not committed. They use **TypeScript** (typecheck), **ESLint**, **cspell** (spelling), **CodeRabbit** (AI review) and the **tests**. All of these tools are installed as dev dependencies when you run `npm install`, except the CodeRabbit CLI. The hook skips that review if the CLI is not installed or not signed in. ESLint and cspell check only the staged files, and the ESLint fixes are added to the commit.
 
 **Installation (all platforms):** No extra steps. When you run `npm install` in `mall-e-app` (Step 2 above), the `prepare` script automatically runs `lefthook install` and installs the Git hooks. This works the same on Linux, Mac, and Windows.
 
@@ -513,7 +513,7 @@ npm start          # Start Metro dev server (for dev builds / web)
 npm run web        # Run in web browser (no native build)
 npm test           # Run the Jest tests
 npm run typecheck  # Type-check with tsc
-npm run lint       # Lint with Expo ESLint
+npm run lint       # Lint the whole repo with ESLint, as CI does
 npm run update:agent-skills  # Sync the agent skills
 npx expo run:ios     # Build and run on iOS simulator (Mac only, developer build)
 npx expo run:android # Build and run on Android emulator (developer build)

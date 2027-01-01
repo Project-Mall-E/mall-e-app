@@ -30,7 +30,7 @@ Run these before you commit. CI runs them too (`.github/workflows/test.yml`).
 npm ci
 npm run typecheck
 npm test
-npx eslint .
+npm run lint
 npx cspell --no-progress "**/*.{js,ts,jsx,tsx}"
 npm run audit:check
 ```
