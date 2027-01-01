@@ -5,9 +5,16 @@ const WAS_NOW = /(^|[^a-z])(was|now)($|[^a-z])/i;
 
 export const isWasNowText = (text: string): boolean => WAS_NOW.test(text);
 
+/** A text such as "$33.95 - $65.00" or "From $10", which one amount cannot stand for. */
+const RANGE_OR_FROM = /^from\b|\d\s*(?:-|–|—|\bto\b)\s*\$?\s*\d/i;
+
+export const isRangeOrFromText = (text: string): boolean => RANGE_OR_FROM.test(text);
+
 export const formatAmount = (value: number | string): string => {
   const amount = Number(value);
-  return Number.isInteger(amount) ? `$${amount}` : `$${amount.toFixed(2)}`;
+  const [whole, cents] = (Number.isInteger(amount) ? String(amount) : amount.toFixed(2)).split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+$)/g, ',');
+  return cents === undefined ? `$${grouped}` : `$${grouped}.${cents}`;
 };
 
 function amountAfter(text: string, word: 'was' | 'now'): string | undefined {
@@ -29,6 +36,11 @@ export type PriceDisplay = {
  * are read out of the sentence for those.
  */
 export function getPriceDisplay(product: Pick<Product, 'price' | 'original_price' | 'on_sale'>): PriceDisplay {
+  const { current, original, onSale } = readPrices(product);
+  return { current: inOneFormat(current), original: original && inOneFormat(original), onSale };
+}
+
+function readPrices(product: Pick<Product, 'price' | 'original_price' | 'on_sale'>): PriceDisplay {
   if (!isWasNowText(product.price)) {
     return {
       current: product.price,
@@ -54,6 +66,17 @@ const WAS_THEN_NOW = new RegExp(
 );
 
 const amountOf = (whole: string, cents = '') => Number(whole.replace(/,/g, '') + cents);
+
+const ONE_DOLLARS = new RegExp(`^${AMOUNT}$`);
+
+/**
+ * Items saved by an earlier version hold the store's text, such as "100 USD". A text
+ * that is one amount is written like every other price. Any other text is kept.
+ */
+function inOneFormat(text: string): string {
+  const one = text.trim().match(USD) ?? text.trim().match(ONE_DOLLARS);
+  return one ? formatAmount(amountOf(one[1], one[2])) : text;
+}
 
 /**
  * The current price in a price text, or null when the form is not clear (a range,

@@ -183,8 +183,8 @@ it('shows the current price, and keeps a product that left the catalog', async (
   const { store, items } = await open(client);
 
   expect(items().favorites).toMatchObject([
-    { item_name: 'Item 2', price: '$2.00', unavailable: true },
-    { item_name: 'Item 1', price: '$99.00' },
+    { item_name: 'Item 2', price: '$2', unavailable: true },
+    { item_name: 'Item 1', price: '$99' },
   ]);
   expect(items().favorites[1].unavailable).toBeUndefined();
   expect(state.reads.filter((t) => t === 'products')).toHaveLength(1);
@@ -194,7 +194,7 @@ it('shows the current price, and keeps a product that left the catalog', async (
   store.close();
   const offline = await open(client);
   expect(offline.items().favorites[0].unavailable).toBe(true);
-  expect(offline.items().favorites[1].price).toBe('$99.00');
+  expect(offline.items().favorites[1].price).toBe('$99');
 });
 
 it('never shows or sends one account the items of another', async () => {
@@ -265,7 +265,7 @@ it('keeps the saved price apart from the current price, also over a restart', as
   store.addToList(A, 'l', makeProduct(4));
   await settle();
   const saved = () => [items().favorites[0], items().lists[0].products[0]];
-  expect(saved().map((p) => p.saved_price)).toEqual(['$3.00', '$4.00']);
+  expect(saved().map((p) => p.saved_price)).toEqual(['$3', '$4']);
 
   tables.products = [catalogRow(3, 2), catalogRow(4, 1)];
   store.refresh!();
@@ -273,8 +273,8 @@ it('keeps the saved price apart from the current price, also over a restart', as
   const prices = (products: { price: string; saved_price?: string }[]) =>
     products.map((p) => [p.price, p.saved_price]);
   expect(prices(saved())).toEqual([
-    ['$2.00', '$3.00'],
-    ['$1.00', '$4.00'],
+    ['$2', '$3'],
+    ['$1', '$4'],
   ]);
 
   // Started again with only the copy on the phone.
@@ -282,8 +282,8 @@ it('keeps the saved price apart from the current price, also over a restart', as
   state.offline = true;
   const restarted = await open(client);
   expect(prices([restarted.items().favorites[0], restarted.items().lists[0].products[0]])).toEqual([
-    ['$2.00', '$3.00'],
-    ['$1.00', '$4.00'],
+    ['$2', '$3'],
+    ['$1', '$4'],
   ]);
 });
 
@@ -308,7 +308,7 @@ it('keeps the saved price of a product that left the catalog', async () => {
   store.refresh!();
   await settle();
 
-  expect(items().favorites[0]).toMatchObject({ unavailable: true, saved_price: '$3.00' });
+  expect(items().favorites[0]).toMatchObject({ unavailable: true, saved_price: '$3' });
 });
 
 it('does not give a row with no price the saved price of another row', async () => {

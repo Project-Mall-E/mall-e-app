@@ -1,6 +1,6 @@
 import { Product, ProductSize } from '../types';
 import type { RpcRow } from '../types/db';
-import { formatAmount, isWasNowText } from './priceDisplay';
+import { formatAmount, isRangeOrFromText } from './priceDisplay';
 
 export type ProductTagRow = { id: number; name: string };
 
@@ -60,9 +60,10 @@ export function normalizeProduct(row: ProductRow): Product | null {
     row.on_sale ??
     (row.original_price != null && row.price != null && Number(row.original_price) > Number(row.price));
   const priceText = row.price_text?.trim() ?? '';
-  // Sale rows and "Was ... now ..." text are rebuilt from the numbers. With no number,
-  // the text is kept and `getPriceDisplay` reads the amounts out of it.
-  const useText = priceText !== '' && (row.price == null || (!onSale && !isWasNowText(priceText)));
+  // The price is written from the number, so that all stores look the same. A range or
+  // "From" text says more than the number, so it is kept, except on a sale. With no
+  // number, the text is kept and `getPriceDisplay` reads the amounts out of it.
+  const useText = priceText !== '' && (row.price == null || (!onSale && isRangeOrFromText(priceText)));
 
   return {
     store: row.store?.trim() ?? '',

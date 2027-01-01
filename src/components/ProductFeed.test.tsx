@@ -77,7 +77,7 @@ describe('ProductFeed', () => {
     // Only the product on sale that has an original price shows the badge.
     expect(screen.getAllByText('Sale')).toHaveLength(1);
     await view.rerender(feed([plain]));
-    expect(screen.getByLabelText('Price $5.00')).toBeTruthy();
+    expect(screen.getByLabelText('Price $5')).toBeTruthy();
   });
 });
 

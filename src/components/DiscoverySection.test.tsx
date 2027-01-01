@@ -22,7 +22,7 @@ describe('DiscoverySection', () => {
   it('shows name, store and price on each card', async () => {
     await renderSection({ products: [makeProduct(1), makeProduct(2)] });
     expect(screen.getByText('Item 1')).toBeTruthy();
-    expect(screen.getByText('$2.00')).toBeTruthy();
+    expect(screen.getByText('$2')).toBeTruthy();
     expect(screen.getByText('Store1')).toBeTruthy();
   });
 

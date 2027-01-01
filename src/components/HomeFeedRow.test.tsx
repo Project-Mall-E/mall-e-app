@@ -39,7 +39,7 @@ describe('HomeFeedRow', () => {
   it('reads store, name and prices to a screen reader', async () => {
     await renderGroup();
     expect(screen.getByLabelText(saleLabel)).toBeTruthy();
-    expect(screen.getByLabelText('Store3, Item 3, Price $3.00')).toBeTruthy();
+    expect(screen.getByLabelText('Store3, Item 3, Price $3')).toBeTruthy();
   });
 
   it('opens the product from its photo', async () => {

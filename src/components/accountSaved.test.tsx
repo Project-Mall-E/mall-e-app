@@ -67,7 +67,7 @@ const setUp = async (element: React.ReactElement) => {
 it('shows the account favorites, with the current price and the one that left the catalog', async () => {
   await setUp(<ProfileSavedSection contentTab="favorites" />);
 
-  expect(screen.getByRole('button', { name: /Item 1, price \$7\.00$/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Item 1, price \$7$/ })).toBeTruthy();
   expect(screen.getByRole('button', { name: /Item 2.*No longer available/ })).toBeTruthy();
   expect(screen.getAllByText('No longer available')).toHaveLength(1);
 });

@@ -17,7 +17,7 @@ export const makeProduct = (n: number): Product => ({
   item_name: `Item ${n}`,
   item_image_link: `https://example.test/${n}.png`,
   item_link: `https://example.test/item/${n}`,
-  price: `$${n}.00`,
+  price: `$${n}`,
   tags: [],
 });
 
