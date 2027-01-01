@@ -1,5 +1,6 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
+import { BackHandler } from 'react-native';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react-native';
 import SignInScreen from './SignInScreen';
 import { ThemeProvider } from '../context/ThemeContext';
 
@@ -8,17 +9,29 @@ const mockNavigate = jest.fn();
 const mockSendLink = jest.fn();
 const mockClearLinkError = jest.fn();
 const mockResend = jest.fn();
+const mockReset = jest.fn();
+let mockResetAsked = false;
 let mockLinkError: string | null = null;
 jest.mock('../context/AuthContext', () => ({
   useAuth: () => ({
     signIn: mockSignIn,
     sendMagicLink: mockSendLink,
     resendConfirmation: mockResend,
+    requestPasswordReset: mockReset,
+    resetAsked: mockResetAsked,
     linkError: mockLinkError,
     clearLinkError: mockClearLinkError,
   }),
 }));
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }) }));
+let mockFocused = true;
+jest.mock('@react-navigation/native', () => {
+  const { useEffect } = jest.requireActual('react');
+  return {
+    useNavigation: () => ({ navigate: mockNavigate }),
+    useFocusEffect: (effect: () => void | (() => void)) =>
+      useEffect(() => (mockFocused ? effect() : undefined), [effect]),
+  };
+});
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -28,7 +41,10 @@ beforeEach(async () => {
   mockSignIn.mockResolvedValue({ error: null });
   mockSendLink.mockResolvedValue({ error: null });
   mockResend.mockResolvedValue({ error: null });
+  mockReset.mockResolvedValue({ error: null });
   mockLinkError = null;
+  mockResetAsked = false;
+  mockFocused = true;
   await render(
     <ThemeProvider>
       <SignInScreen />
@@ -213,5 +229,101 @@ describe('SignInScreen after a link that failed', () => {
     mockLinkError = 'expired';
     await fireEvent.changeText(screen.getByPlaceholderText('Email'), 'kim@mail.org');
     expect(screen.queryByText('Please enter your email.')).toBeNull();
+  });
+});
+
+describe('SignInScreen Android Back', () => {
+  const handlers: Parameters<typeof BackHandler.addEventListener>[1][] = [];
+  beforeEach(() => {
+    handlers.length = 0;
+    jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+      handlers.push(handler);
+      return { remove: () => void handlers.splice(handlers.indexOf(handler), 1) };
+    });
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  /** Presses Back and says whether the screen took it. False means Android leaves the app. */
+  const back = async () => {
+    let taken = false;
+    await act(async () => {
+      taken = handlers[handlers.length - 1]?.({ type: 'hardwareBackPress', timeStamp: 0 }) === true;
+    });
+    return taken;
+  };
+  const typeEmail = () => fireEvent.changeText(screen.getByPlaceholderText('Email'), 'sam@mail.org');
+  const expectForm = () => {
+    expect(screen.getByText('Welcome back')).toBeTruthy();
+    expect(screen.getByPlaceholderText('Password')).toBeTruthy();
+  };
+  const failLink = async () => {
+    mockLinkError = 'expired';
+    mockClearLinkError.mockImplementation(() => {
+      mockLinkError = null;
+    });
+    await typeEmail();
+  };
+  afterEach(() => mockClearLinkError.mockReset());
+
+  it('leaves the app from the Sign in form', async () => {
+    expect(await back()).toBe(false);
+  });
+
+  it('returns from the password reset view and drops its error', async () => {
+    await fireEvent.press(screen.getByText('Forgot password?'));
+    await fireEvent.press(screen.getByText('Send reset link'));
+    expect(screen.getByText('Please enter your email.')).toBeTruthy();
+    expect(await back()).toBe(true);
+    expectForm();
+    expect(screen.queryByText('Please enter your email.')).toBeNull();
+    expect(await back()).toBe(false);
+  });
+
+  it.each([
+    ['a sent reset email', ['Forgot password?', 'Send reset link']],
+    ['a sent sign-in link', ['Email me a sign-in link']],
+  ])('returns from the message about %s', async (_name, presses) => {
+    await typeEmail();
+    for (const label of presses) await fireEvent.press(screen.getByText(label));
+    expect(screen.getByText('Check your email')).toBeTruthy();
+    expect(await back()).toBe(true);
+    expectForm();
+  });
+
+  it('returns from the message about a sent confirmation email', async () => {
+    await failLink();
+    await fireEvent.press(screen.getByText('Send new confirmation email'));
+    expect(screen.getByText(/waiting to be confirmed/)).toBeTruthy();
+    expect(await back()).toBe(true);
+    expectForm();
+  });
+
+  it.each([false, true])('returns from a link that did not work (reset asked: %s)', async (asked) => {
+    mockResetAsked = asked;
+    await failLink();
+    expect(screen.getByText('That link did not work')).toBeTruthy();
+    expect(await back()).toBe(true);
+    // The real context renders the screen again after it clears the link.
+    await fireEvent.changeText(screen.getByPlaceholderText('Email'), 'kim@mail.org');
+    expectForm();
+  });
+
+  it('stays on the view while the email is sending', async () => {
+    let resolve: (v: { error: null }) => void = () => {};
+    mockReset.mockReturnValue(new Promise((r) => (resolve = r)));
+    await typeEmail();
+    await fireEvent.press(screen.getByText('Forgot password?'));
+    void fireEvent.press(screen.getByText('Send reset link'));
+    await waitFor(() => expect(screen.queryByText('Send reset link')).toBeNull());
+    expect(await back()).toBe(true);
+    expect(screen.getByText('Reset your password')).toBeTruthy();
+    await act(async () => resolve({ error: null }));
+    expect(screen.getByText('Check your email')).toBeTruthy();
+  });
+
+  it('does not take Back while Sign up is on top', async () => {
+    mockFocused = false;
+    await fireEvent.press(screen.getByText('Forgot password?'));
+    expect(await back()).toBe(false);
   });
 });

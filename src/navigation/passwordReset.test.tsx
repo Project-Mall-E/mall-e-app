@@ -48,7 +48,10 @@ jest.mock('./AuthNavigator', () => {
   const SignIn = jest.requireActual('../screens/SignInScreen').default;
   return { __esModule: true, default: () => <SignIn /> };
 });
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn() }) }));
+jest.mock('@react-navigation/native', () => ({
+  useNavigation: () => ({ navigate: jest.fn() }),
+  useFocusEffect: jest.requireActual('react').useEffect,
+}));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
 }));

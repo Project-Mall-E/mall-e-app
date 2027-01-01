@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import React, { useCallback, useState } from 'react';
+import { BackHandler, Pressable, StyleSheet } from 'react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
 import { validateEmail } from '../lib/emailValidation';
@@ -168,6 +168,27 @@ export default function SignInScreen() {
     setError(null);
     clearLinkError();
   };
+
+  // These views are not screens of the navigator, so Android Back would leave the app from them.
+  const awayFromForm = Boolean(linkError || forgot || resetSentTo || confirmationSentTo || linkSentTo);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!awayFromForm) return;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        // The buttons that leave these views are off while an email is sending, so Back waits too.
+        if (sendingLink) return true;
+        setError(null);
+        clearLinkError();
+        setForgot(false);
+        setResetSentTo(null);
+        setConfirmationSentTo(null);
+        setLinkSentTo(null);
+        return true;
+      });
+      return () => sub.remove();
+    }, [awayFromForm, sendingLink, clearLinkError]),
+  );
 
   const goToSignUp = () => {
     setError(null);
