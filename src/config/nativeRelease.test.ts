@@ -67,6 +67,22 @@ describe('iOS release build', () => {
     expect(release).toContain(AUTH_SCHEME);
   });
 
+  // The native files are edited by hand, so nothing else copies these settings from app.json.
+  it.each(['Info.plist', 'Info-Debug.plist'])('takes the settings of app.json into %s', (file) => {
+    const { expo } = JSON.parse(read('app.json'));
+    const picker = expo.plugins.find(
+      (plugin: unknown) => Array.isArray(plugin) && plugin[0] === 'expo-image-picker',
+    );
+    const styles: Record<string, string> = { light: 'Light', dark: 'Dark', automatic: 'Automatic' };
+    const value = (key: string) =>
+      new RegExp(`<key>${key}</key>\\s*<string>([^<]*)</string>`).exec(
+        read(`ios/MallE/${file}`),
+      )?.[1];
+
+    expect(value('NSPhotoLibraryUsageDescription')).toBe(picker[1].photosPermission);
+    expect(value('UIUserInterfaceStyle')).toBe(styles[expo.userInterfaceStyle]);
+  });
+
   it('points only the Debug configuration at the debug Info.plist', () => {
     const project = read('ios/MallE.xcodeproj/project.pbxproj');
     const configs = project.split('isa = XCBuildConfiguration;').slice(1);

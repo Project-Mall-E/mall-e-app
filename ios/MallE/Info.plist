@@ -42,6 +42,8 @@
       <key>NSAllowsArbitraryLoads</key>
       <false/>
     </dict>
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>Allow Mall-E to access your photos to set your profile picture.</string>
     <key>UIApplicationSceneManifest</key>
     <dict>
         <key>UIApplicationSupportsMultipleScenes</key>
@@ -82,7 +84,7 @@
       <string>UIInterfaceOrientationLandscapeRight</string>
     </array>
     <key>UIUserInterfaceStyle</key>
-    <string>Light</string>
+    <string>Automatic</string>
     <key>UIViewControllerBasedStatusBarAppearance</key>
     <true/>
   </dict>
