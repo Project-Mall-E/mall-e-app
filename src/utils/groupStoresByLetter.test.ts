@@ -17,6 +17,15 @@ describe('groupStoresByLetter', () => {
     ]);
   });
 
+  it('keeps a brand that starts with a small letter under its capital letter', () => {
+    const sections = groupStoresByLetter(['KendraScott', 'JohnnieO', 'JCrew']);
+    expect(sections.map((s) => s.title)).toEqual(['J', 'K']);
+    expect(sections[0].data).toEqual([
+      { name: 'JCrew', display: 'J.Crew' },
+      { name: 'JohnnieO', display: 'johnnie-O' },
+    ]);
+  });
+
   it('ignores case when sorting and grouping', () => {
     const sections = groupStoresByLetter(['nike', 'Adidas', 'amazon']);
     expect(sections.map((s) => s.title)).toEqual(['A', 'N']);

@@ -37,6 +37,17 @@ describe('formatStoreName', () => {
     expect(formatStoreName('Saucony')).toBe('Saucony');
   });
 
+  it.each([
+    ['BuckMason', 'Buck Mason'],
+    ['KendraScott', 'Kendra Scott'],
+    ['MackWeldon', 'Mack Weldon'],
+    ['PsychoBunny', 'Psycho Bunny'],
+    ['JohnnieO', 'johnnie-O'],
+    ['UNTUCKit', 'UNTUCKit'],
+  ])('shows %s as "%s"', (stored, shown) => {
+    expect(formatStoreName(stored)).toBe(shown);
+  });
+
   it('treats a name that matches an object property as an ordinary name', () => {
     expect(formatStoreName('constructor')).toBe('Constructor');
   });

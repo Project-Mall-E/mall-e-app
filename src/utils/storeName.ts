@@ -4,11 +4,16 @@ const DISPLAY_NAMES = new Map([
   ['americaneagle', 'American Eagle'],
   ['bananarepublic', 'Banana Republic'],
   ['brandymelville', 'Brandy Melville'],
+  ['buckmason', 'Buck Mason'],
   ['dolcevita', 'Dolce Vita'],
   ['drmartens', 'Dr. Martens'],
   ['jcrew', 'J.Crew'],
+  ['johnnieo', 'johnnie-O'],
+  ['kendrascott', 'Kendra Scott'],
+  ['mackweldon', 'Mack Weldon'],
   ['oldnavy', 'Old Navy'],
   ['princesspolly', 'Princess Polly'],
+  ['psychobunny', 'Psycho Bunny'],
   ['stevemadden', 'Steve Madden'],
 ]);
 

@@ -206,7 +206,7 @@ describe("FilterModal store order", () => {
 
   it("lists every store from A to Z by the name the user sees", async () => {
     await renderModal([], jest.fn(), ["puma"], false);
-    expect(rowNames()).toEqual(["JohnnieO", "Old Navy", "Oldham", "Puma", "Skims", "Steve Madden"]);
+    expect(rowNames()).toEqual(["johnnie-O", "Old Navy", "Oldham", "Puma", "Skims", "Steve Madden"]);
     expect(mockStores).toEqual(["stevemadden", "Oldham", "puma", "oldnavy", "Skims", "JohnnieO"]);
   });
 
@@ -215,6 +215,6 @@ describe("FilterModal store order", () => {
     await fireEvent(screen.getByRole("switch"), "valueChange", true);
     expect(rowNames()).toEqual(["Old Navy", "Puma", "Steve Madden"]);
     await fireEvent(screen.getByRole("switch"), "valueChange", false);
-    expect(rowNames()).toEqual(["JohnnieO", "Old Navy", "Oldham", "Puma", "Skims", "Steve Madden"]);
+    expect(rowNames()).toEqual(["johnnie-O", "Old Navy", "Oldham", "Puma", "Skims", "Steve Madden"]);
   });
 });
