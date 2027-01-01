@@ -11,7 +11,7 @@
     "prepare": "lefthook install",
     "typecheck": "tsc --noEmit",
     "audit:check": "node scripts/check-audit.js",
-    "validate:hooks": "lefthook run pre-commit --all-files",
+    "validate:hooks": "lefthook run pre-commit --all-files --no-stage-fixed",
     "lint": "eslint .",
     "lint:eslint:fix": "eslint --fix",
     "update:agent-skills": "./scripts/sync-react-native-skills.sh",
