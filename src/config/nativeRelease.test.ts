@@ -67,20 +67,16 @@ describe('iOS release build', () => {
     expect(release).toContain(AUTH_SCHEME);
   });
 
-  // The native files are edited by hand, so nothing else copies these settings from app.json.
-  it.each(['Info.plist', 'Info-Debug.plist'])('takes the settings of app.json into %s', (file) => {
+  it.each(['Info.plist', 'Info-Debug.plist'])('takes the photo text of app.json into %s', (file) => {
     const { expo } = JSON.parse(read('app.json'));
     const picker = expo.plugins.find(
       (plugin: unknown) => Array.isArray(plugin) && plugin[0] === 'expo-image-picker',
     );
-    const styles: Record<string, string> = { light: 'Light', dark: 'Dark', automatic: 'Automatic' };
-    const value = (key: string) =>
-      new RegExp(`<key>${key}</key>\\s*<string>([^<]*)</string>`).exec(
-        read(`ios/MallE/${file}`),
-      )?.[1];
+    const text = /<key>NSPhotoLibraryUsageDescription<\/key>\s*<string>([^<]*)<\/string>/.exec(
+      read(`ios/MallE/${file}`),
+    )?.[1];
 
-    expect(value('NSPhotoLibraryUsageDescription')).toBe(picker[1].photosPermission);
-    expect(value('UIUserInterfaceStyle')).toBe(styles[expo.userInterfaceStyle]);
+    expect(text).toBe(picker[1].photosPermission);
   });
 
   it('points only the Debug configuration at the debug Info.plist', () => {
@@ -95,5 +91,94 @@ describe('iOS release build', () => {
       ['Debug', 'MallE/Info-Debug.plist'],
       ['Release', 'MallE/Info.plist'],
     ]);
+  });
+});
+
+// The native files are edited by hand and `expo prebuild` must not be run over them, so nothing
+// copies a setting from app.json. A change to one side without the other has to fail here.
+describe('app.json and the native files agree on', () => {
+  const { expo } = JSON.parse(read('app.json'));
+  const manifest = read('android/app/src/main/AndroidManifest.xml');
+  const gradle = read('android/app/build.gradle');
+  const plists = ['Info.plist', 'Info-Debug.plist'].map((file) => read(`ios/MallE/${file}`));
+
+  const all = (text: string, pattern: RegExp) => Array.from(text.matchAll(pattern), (m) => m[1]);
+  const plistString = (plist: string, key: string) =>
+    new RegExp(`<key>${key}</key>\\s*<string>([^<]*)</string>`).exec(plist)?.[1];
+  const plistArray = (plist: string, key: string) =>
+    all(
+      new RegExp(`<key>${key}</key>\\s*<array>([\\s\\S]*?)</array>`).exec(plist)?.[1] ?? '',
+      /<string>([^<]*)<\/string>/g,
+    );
+
+  it('the app name', () => {
+    const strings = read('android/app/src/main/res/values/strings.xml');
+    expect(all(strings, /<string name="app_name">([^<]*)<\/string>/g)).toEqual([expo.name]);
+    expect(all(read('android/settings.gradle'), /rootProject\.name = '([^']*)'/g)).toEqual([
+      expo.name,
+    ]);
+    for (const plist of plists) {
+      expect(plistString(plist, 'CFBundleDisplayName')).toBe(expo.name);
+    }
+  });
+
+  it('the version', () => {
+    expect(all(gradle, /versionName "([^"]*)"/g)).toEqual([expo.version]);
+    for (const plist of plists) {
+      expect(plistString(plist, 'CFBundleShortVersionString')).toBe(expo.version);
+    }
+  });
+
+  it('the app id', () => {
+    expect(all(gradle, /applicationId '([^']*)'/g)).toEqual([expo.android.package]);
+    expect(all(gradle, /namespace '([^']*)'/g)).toEqual([expo.android.package]);
+    const project = read('ios/MallE.xcodeproj/project.pbxproj');
+    const ids = all(project, /PRODUCT_BUNDLE_IDENTIFIER = "?([^";]+)"?;/g);
+    expect(ids).toEqual([expo.ios.bundleIdentifier, expo.ios.bundleIdentifier]);
+  });
+
+  it('the link scheme', () => {
+    // Only the activity: the `queries` block above it names the schemes of other apps.
+    const activity = manifest.slice(manifest.indexOf('<activity'));
+    expect(all(activity, /android:scheme="([^"]*)"/g)).toEqual([expo.scheme]);
+    for (const plist of plists) {
+      const schemes = all(
+        plist,
+        /<key>CFBundleURLSchemes<\/key>\s*<array>\s*<string>([^<]*)<\/string>/g,
+      );
+      expect(schemes.filter((scheme) => scheme !== DEV_SCHEME)).toEqual([expo.scheme]);
+    }
+  });
+
+  it('the orientation', () => {
+    expect(all(manifest, /android:screenOrientation="([^"]*)"/g)).toEqual([expo.orientation]);
+    const prefix: Record<string, string> = {
+      portrait: 'UIInterfaceOrientationPortrait',
+      landscape: 'UIInterfaceOrientationLandscape',
+    };
+    for (const plist of plists) {
+      // The iPhone list. The iPad list also has landscape, which iPad multitasking needs.
+      const orientations = plistArray(plist, 'UISupportedInterfaceOrientations');
+      expect(orientations.length).toBeGreaterThan(0);
+      for (const orientation of orientations) {
+        expect(orientation.startsWith(prefix[expo.orientation])).toBe(true);
+      }
+    }
+  });
+
+  it('the interface style', () => {
+    const android: Record<string, string> = {
+      light: 'Theme.AppCompat.Light.NoActionBar',
+      dark: 'Theme.AppCompat.NoActionBar',
+      automatic: 'Theme.AppCompat.DayNight.NoActionBar',
+    };
+    const ios: Record<string, string> = { light: 'Light', dark: 'Dark', automatic: 'Automatic' };
+    const styles = read('android/app/src/main/res/values/styles.xml');
+    expect(all(styles, /<style name="AppTheme" parent="([^"]*)"/g)).toEqual([
+      android[expo.userInterfaceStyle],
+    ]);
+    for (const plist of plists) {
+      expect(plistString(plist, 'UIUserInterfaceStyle')).toBe(ios[expo.userInterfaceStyle]);
+    }
   });
 });

@@ -146,9 +146,33 @@ A report holds the place and type of the error, a short error code, the stack, t
 
 The library has native code. After you pull this change, build the app again (`npx expo run:android`).
 
+## Native folders
+
+The committed `android/` and `ios/` folders are the source of truth for the native apps. Edit the native files by hand. **Do not run `npx expo prebuild`** (with or without `--clean`) in this repository: it writes the folders again from `app.json` and removes the hand-made changes, such as release signing, removed permissions, backup rules and the splash screen. If it ran by mistake, do not commit the result. Restore the two folders from git.
+
+A change in `app.json` alone does not reach the native build. When you change one of these settings, change the native files in the same commit:
+
+| `app.json` setting | Native files |
+|---|---|
+| `name` | `android/app/src/main/res/values/strings.xml`, `android/settings.gradle`, `CFBundleDisplayName` in `ios/MallE/Info.plist` and `ios/MallE/Info-Debug.plist` |
+| `version` | `versionName` in `android/app/build.gradle`, `CFBundleShortVersionString` in both `Info.plist` files |
+| `android.package`, `ios.bundleIdentifier` | `applicationId` and `namespace` in `android/app/build.gradle` (a new package also moves the Kotlin files), `PRODUCT_BUNDLE_IDENTIFIER` in `ios/MallE.xcodeproj/project.pbxproj` |
+| `scheme` | `android/app/src/main/AndroidManifest.xml`, `CFBundleURLSchemes` in both `Info.plist` files. The sign-in redirect address in the app and in Supabase uses it too |
+| `orientation` | `android:screenOrientation` in `android/app/src/main/AndroidManifest.xml`, `UISupportedInterfaceOrientations` in both `Info.plist` files |
+| `userInterfaceStyle` | the parent of `AppTheme` in `android/app/src/main/res/values/styles.xml`, `UIUserInterfaceStyle` in both `Info.plist` files |
+| `icon`, `android.adaptiveIcon` | the `mipmap` and `drawable` folders and `values/colors.xml` in `android/app/src/main/res/`, `ios/MallE/Images.xcassets/AppIcon.appiconset/` |
+| `ios.supportsTablet` | `TARGETED_DEVICE_FAMILY` in the Xcode project |
+| `android.allowBackup` | `android/app/src/main/AndroidManifest.xml` |
+| `expo-build-properties` | `ios/Podfile.properties.json`, `IPHONEOS_DEPLOYMENT_TARGET` in the Xcode project |
+| `expo-image-picker` texts | `NSPhotoLibraryUsageDescription` in both `Info.plist` files. The app does not open the camera, so there is no camera text |
+
+`src/config/nativeRelease.test.ts` (part of `npm test`, which CI runs) fails if the name, version, app id, link scheme, orientation, interface style or photo text differ. It does not check the other rows.
+
 ## Project Structure
 ```markdown
 mall-e-app/
+   ├── android/             # Native Android project, edited by hand
+   ├── ios/                 # Native iOS project, edited by hand
    ├── src/
    │   ├── components/      # Reusable UI components
    │   ├── config/          # App configuration (for example app links)

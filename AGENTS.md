@@ -7,6 +7,13 @@ This repo is an **Expo / React Native** mobile app (Mall-E). When writing or ref
 
 These files are synced from [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills). To update them, run `npm run update:agent-skills` (see README).
 
+## Native folders
+
+- The committed `android/` and `ios/` folders are the source of truth for the native apps. Edit them by hand.
+- Do **not** run `expo prebuild` (with or without `--clean`) over them. It removes the hand-made changes.
+- A change in `app.json` alone does not reach the build. If you change `name`, `version`, `android.package`, `ios.bundleIdentifier`, `scheme`, `orientation`, `userInterfaceStyle`, `icon`, `android.adaptiveIcon`, `android.allowBackup`, `ios.supportsTablet`, the `expo-build-properties` values or the `expo-image-picker` texts, change the native files in the same commit. The "Native folders" section of `README.md` says which files.
+- `src/config/nativeRelease.test.ts` checks name, version, app id, link scheme, orientation, interface style and photo text. The other settings have no check.
+
 ## Database
 
 - New database files (migrations, rollbacks, SQL checks) go in the `supabase/` folder of the `Project-Mall-E/scripts` repository. It defines the whole database: catalog, profiles and avatar storage. Its README says how to build and check it.
