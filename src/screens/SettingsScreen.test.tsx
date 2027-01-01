@@ -24,10 +24,10 @@ type MockProfile = {
 let mockProfile: MockProfile | null = null;
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }) }));
-let mockFacets = { loading: false, error: false };
+let mockFacets = { loading: false, failed: false };
 const mockRetry = jest.fn();
-jest.mock('../hooks/useProfileFacets', () => ({
-  useProfileFacets: () => ({
+jest.mock('../hooks/useCatalogFacets', () => ({
+  useCatalogFacets: () => ({
     ...mockFacets,
     retry: mockRetry,
     genders: [{ value: 'mens', count: 1 }, { value: 'womens', count: 1 }],
@@ -64,7 +64,7 @@ const fns = () => (supabase as unknown as { functions: { invoke: jest.Mock } }).
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockFacets = { loading: false, error: false };
+  mockFacets = { loading: false, failed: false };
   mockIdentities = [{ provider: 'email' }];
   mockProfile = { username: 'sam_shops', first_name: 'Sam', last_name: 'Lee' };
   mockRefresh.mockResolvedValue(undefined);
@@ -253,7 +253,7 @@ describe('SettingsScreen', () => {
 
     it('shows a retry when categories fail to load, and an empty message with no categories', async () => {
       mockProfile = saved;
-      mockFacets = { loading: false, error: true };
+      mockFacets = { loading: false, failed: true };
       await renderScreen();
       await fireEvent.press(screen.getByLabelText('Categories, Outerwear'));
       expect(screen.getByText('Could not load categories.')).toBeTruthy();

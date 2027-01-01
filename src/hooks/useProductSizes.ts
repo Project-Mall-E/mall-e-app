@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { reportError } from '../lib/errorReporting';
 import { supabase } from '../lib/supabase';
 import { ProductSize } from '../types';
 import { normalizeSizes } from '../utils/normalizeProduct';
@@ -30,7 +31,7 @@ export function useProductSizes(itemLink: string): ProductSizes {
           .eq('item_link', itemLink)
           .maybeSingle();
         if (error) {
-          console.warn('Could not read the sizes:', error.message);
+          reportError('Could not read the sizes', error);
           found = { ...NOTHING, failed: true };
         } else if (data) {
           found = {
@@ -41,7 +42,7 @@ export function useProductSizes(itemLink: string): ProductSizes {
         }
       } catch (error) {
         if (!(error instanceof Error)) throw error;
-        console.warn('Could not read the sizes:', error.message);
+        reportError('Could not read the sizes', error);
         found = { ...NOTHING, failed: true };
       }
       if (active) setRead({ link: itemLink, attempt, ...found });

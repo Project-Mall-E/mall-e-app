@@ -7,6 +7,7 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AESEncryptionKey, AESSealedData, aesDecryptAsync, aesEncryptAsync } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
+import { reportError } from './errorReporting';
 
 const PREFIX = 'enc:v1:';
 
@@ -21,7 +22,7 @@ async function readKey(name: string): Promise<AESEncryptionKey | null> {
     const saved = await SecureStore.getItemAsync(name, KEY_OPTIONS);
     return saved ? await AESEncryptionKey.import(saved, 'base64') : null;
   } catch (error) {
-    console.warn('Could not read the session key', error);
+    reportError('Could not read the session key', error);
     return null;
   }
 }
@@ -86,13 +87,13 @@ export const encryptedStorage = {
         // Replace the old plain text with the encrypted form. If that fails, keep the user
         // signed in and try again on the next read.
         await encrypt(name, stored).catch((error) => {
-          console.warn('Could not encrypt the saved session', error);
+          reportError('Could not encrypt the saved session', error);
         });
         return stored;
       } catch (error) {
         // Nothing is deleted: a failure that passes must not sign the user out for good.
         // A new sign-in overwrites the value.
-        console.warn('Could not read the saved session', error);
+        reportError('Could not read the saved session', error);
         return null;
       }
     });

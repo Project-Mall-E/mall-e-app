@@ -20,7 +20,7 @@ const loadedFacets = {
   retry: jest.fn(),
 };
 const mockFacets = jest.fn(() => loadedFacets);
-jest.mock('../hooks/useOnboardingFacets', () => ({ useOnboardingFacets: () => mockFacets() }));
+jest.mock('../hooks/useCatalogFacets', () => ({ useCatalogFacets: () => mockFacets() }));
 
 const press = (label: string) => fireEvent.press(screen.getByLabelText(label));
 const mount = async () => {

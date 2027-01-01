@@ -6,7 +6,7 @@ import { ErrorBox, PrimaryButton, SecondaryButton } from './Form';
 import { useTheme } from '../context/ThemeContext';
 import { sameValue, useShoppingProfile, type ShoppingProfileValues } from '../hooks/useShoppingProfile';
 import { profileFailureText } from '../lib/profileStore';
-import { useProfileFacets } from '../hooks/useProfileFacets';
+import { useCatalogFacets } from '../hooks/useCatalogFacets';
 import { formatFacetValue, PRICE_BANDS } from '../utils/searchFilters';
 import { priceBandIndex, priceLabel } from '../utils/profileOptions';
 import SizeFields from './SizeFields';
@@ -39,7 +39,7 @@ interface Props {
 export default function ShoppingProfileModal({ visible, field, onClose }: Props) {
   const { colors } = useTheme();
   const profile = useShoppingProfile();
-  const { categories, loading, error: facetError, retry } = useProfileFacets(visible && field === 'categories');
+  const { categories, loading, failed: facetsFailed, retry } = useCatalogFacets(visible && field === 'categories');
   const [sections, setSections] = useState<Section[]>([]);
   const [sizes, setSizes] = useState<SizePreferences>({});
   const [everything, setEverything] = useState(false);
@@ -148,7 +148,7 @@ export default function ShoppingProfileModal({ visible, field, onClose }: Props)
   } else if (field === 'categories') {
     body = loading ? (
       <ActivityIndicator style={styles.loading} color={colors.tabActive} accessibilityLabel="Loading categories" />
-    ) : facetError ? (
+    ) : facetsFailed ? (
       <ErrorBox message="Could not load categories." onRetry={retry} />
     ) : categoryOptions.length === 0 ? (
       <Text style={{ color: colors.textSecondary, fontSize: 16 }}>No categories are available yet.</Text>

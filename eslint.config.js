@@ -34,6 +34,14 @@ module.exports = defineConfig([
     },
   },
   {
+    // A console warning or error is seen by nobody in a release build: use reportError.
+    files: ["App.tsx", "src/**/*.{js,jsx,ts,tsx}"],
+    ignores: ["src/lib/errorReporting.ts", "src/**/*.test.{ts,tsx}", "src/testUtils/**"],
+    rules: {
+      "no-console": ["error", { allow: ["debug", "info", "log"] }],
+    },
+  },
+  {
     plugins: {
       "@typescript-eslint": tseslint,
       react: reactPlugin,

@@ -9,7 +9,7 @@ import { useTheme } from '../context/ThemeContext';
 import { ErrorBox, PrimaryButton } from '../components/Form';
 import KeyboardView from '../components/KeyboardView';
 import { useSubscribedStores, useUserActions, useUserSelector } from '../context/UserContext';
-import { useOnboardingFacets } from '../hooks/useOnboardingFacets';
+import { useCatalogFacets } from '../hooks/useCatalogFacets';
 import { useShoppingProfile } from '../hooks/useShoppingProfile';
 import { useStores } from '../hooks/useStores';
 import { profileFailureText } from '../lib/profileStore';
@@ -32,7 +32,7 @@ export default function OnboardingNavigator() {
     loading: categoriesLoading,
     failed: categoriesFailed,
     retry: retryCategories,
-  } = useOnboardingFacets();
+  } = useCatalogFacets();
 
   const [step, setStep] = useState(0);
   // No section means "Show me everything".

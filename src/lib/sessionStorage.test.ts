@@ -47,6 +47,9 @@ jest.mock('expo-secure-store', () => {
   };
 });
 
+const mockReport = jest.fn();
+jest.mock('./errorReporting', () => ({ reportError: (...args: unknown[]) => mockReport(...args) }));
+
 const keys = (SecureStore as unknown as { keys: Map<string, string> }).keys;
 const NAME = 'sb-test-auth-token';
 const SESSION = JSON.stringify({ access_token: 'access-aaa', refresh_token: 'refresh-bbb', name: 'Zoë 東京' });
@@ -56,7 +59,6 @@ beforeEach(async () => {
   jest.clearAllMocks();
   keys.clear();
   await AsyncStorage.clear();
-  jest.spyOn(console, 'warn').mockImplementation(() => {});
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -95,6 +97,27 @@ it('keeps the user signed in when the old session cannot be encrypted yet', asyn
 
   expect(await encryptedStorage.getItem(NAME)).toBe(SESSION);
   expect(await raw()).toBe(SESSION);
+  expect(mockReport.mock.calls).toEqual([['Could not encrypt the saved session', expect.any(Error)]]);
+});
+
+it('reports a key that cannot be read, and the session it could not open, without their values', async () => {
+  await encryptedStorage.setItem(NAME, SESSION);
+  const failure = new Error('keystore busy');
+  jest.mocked(SecureStore.getItemAsync).mockRejectedValueOnce(failure);
+
+  expect(await encryptedStorage.getItem(NAME)).toBeNull();
+
+  expect(mockReport.mock.calls).toEqual([
+    ['Could not read the session key', failure],
+    ['Could not read the saved session', expect.objectContaining({ message: 'No key for the saved session' })],
+  ]);
+});
+
+it('reports nothing when the session is read and written without trouble', async () => {
+  await encryptedStorage.setItem(NAME, SESSION);
+  await encryptedStorage.getItem(NAME);
+
+  expect(mockReport).not.toHaveBeenCalled();
 });
 
 it('removes the value and its key, and only those', async () => {
