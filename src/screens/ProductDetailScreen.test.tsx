@@ -10,7 +10,18 @@ const mockProduct = { ...makeProduct(1), price: '$70', original_price: '$100', o
 jest.mock('@react-navigation/native', () => ({
   useRoute: () => ({ params: { product: mockProduct } }),
 }));
-jest.mock('../components/AddToListSheet', () => () => null);
+jest.mock('../components/AddToListSheet', () => {
+  const { Text } = jest.requireActual('react-native');
+  const Sheet = ({ visible }: { visible: boolean }) => (visible ? <Text>LIST SHEET</Text> : null);
+  return { __esModule: true, default: Sheet };
+});
+// Stands in for the request that a signed-out user made before signing in.
+const mockSetListSheetFor = jest.fn();
+let mockListSheetFor: string | null = null;
+jest.mock('../context/AccountRequestContext', () => ({
+  AccountRequestProvider: ({ children }: { children: unknown }) => children,
+  useAccountRequest: () => ({ listSheetFor: mockListSheetFor, setListSheetFor: mockSetListSheetFor }),
+}));
 
 type SizeRead = { data: unknown; error: { message: string } | null };
 const mockRead = jest.fn<Promise<SizeRead>, [string, string]>();
@@ -56,6 +67,20 @@ describe('ProductDetailScreen', () => {
     mockRead.mockResolvedValue({ data: null, error: null });
     mockSavedSizes.mockReturnValue([]);
     mockCount.mockResolvedValue({ error: null });
+    mockListSheetFor = null;
+  });
+
+  it('opens the list sheet that was asked for before sign-in, once', async () => {
+    mockListSheetFor = mockProduct.item_link;
+    await renderScreen();
+    expect(screen.getByText('LIST SHEET')).toBeTruthy();
+    expect(mockSetListSheetFor.mock.calls).toEqual([[null]]);
+  });
+
+  it('keeps the list sheet closed for a request about another product', async () => {
+    mockListSheetFor = 'https://example.test/item/other';
+    await renderScreen();
+    expect(screen.queryByText('LIST SHEET')).toBeNull();
   });
 
   const spokenSizes = () => screen.getAllByLabelText(/^Size /).map(node => node.props.accessibilityLabel);

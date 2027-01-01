@@ -194,6 +194,13 @@ const ProductDetailScreen = () => {
           ) : null}
 
           <ProductSizes itemLink={product.item_link} store={product.store} tags={product.tags} />
+
+          <Pressable style={s.shopButton} onPress={handleOpenLink} accessibilityRole="link">
+            <Text style={s.shopButtonText}>Shop now</Text>
+            <Ionicons name="arrow-forward" size={18} color={colors.primaryText} />
+          </Pressable>
+
+          {/* Under "Shop now", so it never pushes the button off the screen. */}
           {signedOut ? (
             <Invitation
               place="sizes"
@@ -202,11 +209,6 @@ const ProductDetailScreen = () => {
               style={s.invitation}
             />
           ) : null}
-
-          <Pressable style={s.shopButton} onPress={handleOpenLink} accessibilityRole="link">
-            <Text style={s.shopButtonText}>Shop now</Text>
-            <Ionicons name="arrow-forward" size={18} color={colors.primaryText} />
-          </Pressable>
 
           <View style={s.actionsSection}>
             <Pressable

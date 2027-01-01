@@ -8,11 +8,11 @@ import { ThemeProvider } from '../context/ThemeContext';
 import { AccountRequestProvider, useAccountRequest } from '../context/AccountRequestContext';
 import { UserProvider } from '../context/UserContext';
 
-type Auth = { userId: string | null; onboarded: boolean };
+type Auth = { userId: string | null; onboarded: boolean; linkError?: 'expired' | null };
 
 let mockState: Auth = { userId: null, onboarded: true };
 const mockListeners = new Set<() => void>();
-function setAuth(next: Auth) {
+function mockSetAuth(next: Auth) {
   mockState = next;
   mockListeners.forEach((listener) => listener());
 }
@@ -24,14 +24,15 @@ const mockSubscribe = (listener: () => void) => {
 jest.mock('../context/AuthContext', () => ({
   useAuth: () => {
     const { useSyncExternalStore: useStore } = jest.requireActual('react');
-    const { userId, onboarded } = useStore(mockSubscribe, () => mockState);
+    const { userId, onboarded, linkError = null } = useStore(mockSubscribe, () => mockState);
     return {
       session: userId ? {} : null,
       user: userId ? { id: userId } : null,
       profile: userId ? { onboarded_at: onboarded ? '2026-12-01' : null } : null,
       profileStatus: 'ready',
       loading: false,
-      linkError: null,
+      linkError,
+      clearLinkError: () => mockSetAuth({ ...mockState, linkError: null }),
     };
   },
 }));
@@ -61,8 +62,10 @@ jest.mock('../screens/HomeScreen', () => {
 jest.mock('../screens/ProductDetailScreen', () => {
   const { Pressable, Text, View } = jest.requireActual('react-native');
   const { useUserActions, useIsFavorite, useUserSelector } = jest.requireActual('../context/UserContext');
+  const { useAccountRequest } = jest.requireActual('../context/AccountRequestContext');
   const Detail = () => {
-    const { toggleFavorite, toggleStoreSubscription } = useUserActions();
+    const { toggleFavorite, toggleStoreSubscription, requireAccount } = useUserActions();
+    const { listSheetFor } = useAccountRequest();
     const saved = useIsFavorite(mockProduct.item_link);
     const follows = useUserSelector((v: { subscribedStores: string[] }) => v.subscribedStores.includes('Gap'));
     return (
@@ -75,6 +78,13 @@ jest.mock('../screens/ProductDetailScreen', () => {
         <Pressable onPress={() => toggleStoreSubscription('Gap')}>
           <Text>FOLLOW</Text>
         </Pressable>
+        <Pressable onPress={() => requireAccount({ kind: 'lists', product: mockProduct })}>
+          <Text>ADD TO LIST</Text>
+        </Pressable>
+        <Pressable onPress={() => requireAccount({ kind: 'shoppingProfile' })}>
+          <Text>SIZES</Text>
+        </Pressable>
+        {listSheetFor === mockProduct.item_link ? <Text>LIST SHEET</Text> : null}
       </View>
     );
   };
@@ -83,7 +93,10 @@ jest.mock('../screens/ProductDetailScreen', () => {
 jest.mock('../screens/ExploreScreen', () => () => null);
 jest.mock('../screens/SearchScreen', () => () => null);
 jest.mock('../screens/ProfileScreen', () => () => null);
-jest.mock('../screens/SettingsScreen', () => () => null);
+jest.mock('../screens/SettingsScreen', () => {
+  const { Text } = jest.requireActual('react-native');
+  return { __esModule: true, default: () => <Text>SETTINGS</Text> };
+});
 jest.mock('../screens/StoresScreen', () => () => null);
 jest.mock('../hooks/useNewStores', () => ({ useNewStores: () => ({ hasNewStores: false }) }));
 jest.mock('./AuthNavigator', () => {
@@ -118,7 +131,7 @@ const press = async (label: string) => {
   await settle();
 };
 const signIn = async (onboarded = true) => {
-  await act(async () => setAuth({ userId: 'u1', onboarded }));
+  await act(async () => mockSetAuth({ userId: 'u1', onboarded }));
   await settle();
 };
 
@@ -169,6 +182,18 @@ describe('browsing signed out', () => {
     expect(screen.getByText('FOLLOWING')).toBeTruthy();
   });
 
+  it.each([
+    ['ADD TO LIST', 'LIST SHEET'],
+    ['SIZES', 'SETTINGS'],
+  ])('goes on with %s after sign-in', async (tapped, shown) => {
+    await openProduct();
+    await press(tapped);
+    await press('Sign in');
+    await signIn();
+    expect(screen.queryByText(/AUTH/)).toBeNull();
+    expect(screen.getByText(shown)).toBeTruthy();
+  });
+
   it('drops the action when the request is closed', async () => {
     await openProduct();
     await press('HEART');
@@ -176,6 +201,18 @@ describe('browsing signed out', () => {
     expect(screen.queryByText('Sign in to continue')).toBeNull();
     await signIn();
     expect(screen.getByText('NOT SAVED')).toBeTruthy();
+  });
+
+  it('opens the sign-in screens for each email link that fails', async () => {
+    await openProduct();
+    for (let link = 0; link < 2; link++) {
+      await act(async () => mockSetAuth({ ...mockState, linkError: 'expired' }));
+      await settle();
+      expect(screen.getByText('AUTH SignIn')).toBeTruthy();
+      await act(async () => goBack());
+      await settle();
+      expect(screen.queryByText(/AUTH/)).toBeNull();
+    }
   });
 
   it('drops the action when the sign-in screens are closed', async () => {

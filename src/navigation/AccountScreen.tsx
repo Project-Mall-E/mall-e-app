@@ -3,6 +3,7 @@
 import React, { useEffect, useRef } from 'react';
 import { useNavigation, usePreventRemove, useRoute, type RouteProp } from '@react-navigation/native';
 import { useAccountRequest } from '../context/AccountRequestContext';
+import { useAuth } from '../context/AuthContext';
 import { CloseAccountScreen } from '../context/CloseAccountScreenContext';
 import { useAccountGate } from '../hooks/useAccountGate';
 import AccountGateView from './AccountGateView';
@@ -14,6 +15,7 @@ export default function AccountScreen() {
   const route = useRoute<RouteProp<RootStackParamList, 'Account'>>();
   const gate = useAccountGate();
   const { setPending } = useAccountRequest();
+  const { clearLinkError } = useAuth();
 
   // A signed-in account that is not ready must not get back to the app behind it.
   usePreventRemove(gate !== 'signedOut' && gate !== 'ready', () => {});
@@ -22,14 +24,17 @@ export default function AccountScreen() {
     if (gate === 'ready') navigation.goBack();
   }, [gate, navigation]);
 
-  // Closed without signing in: the action the user started is dropped.
+  // Closed without signing in: the action the user started is dropped, and so is a failed link,
+  // so that the next one opens this screen again.
   const gateRef = useRef(gate);
   gateRef.current = gate;
   useEffect(
     () => () => {
-      if (gateRef.current === 'signedOut') setPending(null);
+      if (gateRef.current !== 'signedOut') return;
+      setPending(null);
+      clearLinkError();
     },
-    [setPending]
+    [setPending, clearLinkError]
   );
 
   if (gate === 'signedOut') {
